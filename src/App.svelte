@@ -1,5 +1,5 @@
 <main>
-  <h1>City Scape</h1>
+  <h1>City Kings</h1>
   <p>A city simulator, under construction.</p>
 </main>
 
