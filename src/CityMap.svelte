@@ -81,6 +81,8 @@
 
   function move(event: PointerEvent) {
     pointer = { x: event.offsetX, y: event.offsetY };
+    // A context menu can swallow the button coming up.
+    if (!event.buttons) release();
     if (!press) return;
     const [x, y] = [pointer.x - press.x, pointer.y - press.y];
     if (!dragging && Math.hypot(x, y) <= SLIP) return;
