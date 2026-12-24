@@ -1,0 +1,11 @@
+/* Every color, size and font used in styles. Add one here when something needs it. */
+:root {
+  color-scheme: light dark;
+
+  --font-sans: system-ui, sans-serif;
+  --leading-normal: 1.5;
+  --space-6: 2.5rem;
+
+  --color-bg: light-dark(#f4f6f1, #14181a);
+  --color-text: light-dark(#1b2422, #e8eeea);
+}

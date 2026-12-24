@@ -1,0 +1,8 @@
+/* What every part of the screen shares. Anything used by one component belongs in it. */
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  line-height: var(--leading-normal);
+}
