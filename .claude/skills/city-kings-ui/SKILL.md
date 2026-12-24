@@ -1,0 +1,56 @@
+---
+name: city-kings-ui
+description: Use when building or changing anything the player sees in City Kings - a screen, dialog, control, toast, map tile, icon or the logo - so it matches the agreed UI kit.
+---
+
+# City Kings UI
+
+Sleek and modern, like a sports app. Not medieval, not cartoon. Dark is the main design; light must work too.
+
+**Reference:** the [UI kit](https://claude.ai/artifact/YRy3xtbvtzTaYYFB3vMyW3#page-kit) canvas, page "UI kit"
+(game screen, dialogs, controls, each dark and light). It is private to the owner: open it with the artifact
+tools, and if you can't, follow this file. Other pages on the canvas are rejected explorations.
+
+## Rules
+
+- Every value comes from `src/styles/tokens.css`. Add a token there before using a new color or size.
+- Lexend is bundled (`@fontsource-variable/lexend`). No font or asset may load from the network.
+- Headings are bold uppercase (`base.css` does it). Numbers that change use `font-variant-numeric: tabular-nums`.
+- Plain words for the player. Zones are Homes, Shops and Works. No SimCity or DraftKings names, art or wording.
+
+## Parts
+
+| Part                    | How it looks                                                                                                                                                     |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Panel                   | `--color-surface`, `--border-width` `--color-border`, `--radius-lg`, `--space-4` to `--space-5` padding                                                          |
+| Button                  | 2.75rem tall, `--radius-md`, bold `--text-sm`. Variants: primary (accent fill), default (outline), ghost, danger (outline); destructive confirm is a danger fill |
+| Button states           | hover brightens, focus is a 3px accent outline offset 2px, disabled is 45% opacity                                                                               |
+| Segmented control       | `--color-bg` track with border, selected segment in accent. Speed, theme, tabs                                                                                   |
+| Switch                  | pill, accent when on, `<button role="switch" aria-checked>`                                                                                                      |
+| Slider, checkbox, radio | native inputs with `accent-color: var(--color-accent)`                                                                                                           |
+| Field                   | 2.75rem, `--radius-sm`, `--color-bg`; label above in muted small text; error in `--color-danger` below                                                           |
+| Dialog                  | `<dialog>`: title and close button, body, actions bottom right with the primary last                                                                             |
+| Toast                   | `--color-surface-raised`, status dot (`ok`, `warn`, `danger`, `highlight`), optional action in accent                                                            |
+| Sound                   | header button swaps speaker and muted-speaker icons; panel has Music, Effects and Mute all                                                                       |
+| Empty state             | dashed border, logo, one line, one primary button                                                                                                                |
+| Icons                   | inline SVG, 24 viewBox, stroke `currentColor` width 2, round caps; `aria-label` on icon-only buttons                                                             |
+
+## Game screen
+
+Header (logo, city name and save state, funds, month, people, date, speed, sound, settings), tool rail on the
+left with prices and demand meters under it, map filling the rest. Over the map: lot details bottom right,
+zoom and layers bottom left, toasts beside them.
+
+## Map
+
+40px tiles with a 1px grid, `--color-map-*` tokens. A zoned empty lot is a 20% tint of its zone color with a
+1px inner line; a built lot adds a solid shape. Color is never the only cue: Homes are circles, Shops rounded
+squares, Works wide bars, trees triangles. The selected tile gets a 2px `--color-highlight` outline.
+
+## Logo
+
+Three towers in `--color-accent`, beside "CITY KINGS".
+
+```svg
+<svg viewBox="0 0 48 48"><path fill="currentColor" d="M4 42V14l12 11v17zM19 42V6h10v36zM32 42V25l12-11v28z"/></svg>
+```
