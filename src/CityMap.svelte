@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { City, Tile } from "./city";
+  import { COMMANDS, runKey, tooltip, type Actions } from "./commands";
   import { drawMap, mapColors, type Colors } from "./draw";
   import {
     CLOSEST,
@@ -101,14 +102,7 @@
     dragging = false;
   }
 
-  const ARROWS: Record<string, [number, number]> = {
-    ArrowLeft: [-1, 0],
-    ArrowRight: [1, 0],
-    ArrowUp: [0, -1],
-    ArrowDown: [0, 1],
-  };
-
-  function step([cols, rows]: [number, number]) {
+  function step(cols: number, rows: number) {
     if (!view || !screen) return;
     selected = selected
       ? {
@@ -146,20 +140,30 @@
     });
   }
 
+  const zooms = {
+    "zoom-in": () => zoom(STEP),
+    "zoom-out": () => zoom(1 / STEP),
+    "zoom-whole": () => zoom(0),
+  } satisfies Actions;
+
+  const actions: Actions = {
+    ...zooms,
+    "select-left": () => step(-1, 0),
+    "select-right": () => step(1, 0),
+    "select-up": () => step(0, -1),
+    "select-down": () => step(0, 1),
+    deselect: () => (selected = null),
+  };
+
   function keydown(event: KeyboardEvent) {
-    // Browser shortcuts stay the browser's. A Mac also never says a key came up while Cmd is down.
-    if (event.metaKey || event.ctrlKey || event.altKey) return held.clear();
-    const arrow = ARROWS[event.key];
-    if (arrow) step(arrow);
+    // A Mac never says a key came up while Cmd is down.
+    if (event.metaKey || event.ctrlKey || event.altKey) held.clear();
     else if (GLIDE[event.code]) {
       held.add(event.code);
       if (!gliding) glide(performance.now());
-    } else if (event.key === "+" || event.key === "=") zoom(STEP);
-    else if (event.key === "-") zoom(1 / STEP);
-    else if (event.key === "0") zoom(0);
-    else if (event.key === "Escape") selected = null;
-    else return;
-    event.preventDefault();
+      event.preventDefault();
+    }
+    runKey(event, actions);
   }
 </script>
 
@@ -183,20 +187,25 @@
     onblur={() => held.clear()}
   ></canvas>
 
+  <!-- At the limit these are aria-disabled, because a disabled button loses focus and its keys with it. -->
   <div class="zoom">
     <button
       type="button"
-      aria-label="Zoom in"
-      disabled={!!view && view.scale >= CLOSEST}
-      onclick={() => zoom(STEP)}
+      aria-label={COMMANDS["zoom-in"].label}
+      title={tooltip("zoom-in")}
+      aria-disabled={!!view && view.scale >= CLOSEST}
+      onclick={zooms["zoom-in"]}
+      onkeydown={(event) => runKey(event, zooms)}
     >
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
     </button>
     <button
       type="button"
-      aria-label="Zoom out"
-      disabled={!!view && !!screen && view.scale <= farthest(city, screen)}
-      onclick={() => zoom(1 / STEP)}
+      aria-label={COMMANDS["zoom-out"].label}
+      title={tooltip("zoom-out")}
+      aria-disabled={!!view && !!screen && view.scale <= farthest(city, screen)}
+      onclick={zooms["zoom-out"]}
+      onkeydown={(event) => runKey(event, zooms)}
     >
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /></svg>
     </button>
@@ -271,7 +280,7 @@
     outline-offset: 2px;
   }
 
-  button:disabled {
+  button[aria-disabled="true"] {
     opacity: 0.45;
     filter: none;
     cursor: default;

@@ -1,0 +1,71 @@
+import { expect, test, vi } from "vite-plus/test";
+import { combo, COMMANDS, keyLabel, runKey, tooltip } from "./commands";
+
+const press = (key: string, more: object = {}) => ({
+  key,
+  metaKey: false,
+  ctrlKey: false,
+  altKey: false,
+  shiftKey: false,
+  ...more,
+});
+
+/** A key press on the page, aimed at a text field or not. */
+const event = (key: string, more: object = {}, typing = false) => {
+  const target = { closest: () => (typing ? {} : null) };
+  const preventDefault = vi.fn();
+  const pressed = { ...press(key, more), target, preventDefault } as unknown as KeyboardEvent;
+  return { pressed, preventDefault };
+};
+
+test("a key goes by the character typed, whatever Shift or Caps Lock did", () => {
+  expect(combo(press("+", { shiftKey: true }))).toBe("+");
+  expect(combo(press("+"))).toBe("+");
+  expect(combo(press("B"))).toBe("b");
+  expect(combo(press(" "))).toBe("Space");
+  expect(combo(press("ArrowUp", { shiftKey: true }))).toBe("ArrowUp");
+});
+
+test("mod is Cmd on a Mac and Ctrl elsewhere, and other modifiers are never commands", () => {
+  expect(combo(press("z", { metaKey: true }), true)).toBe("mod+z");
+  expect(combo(press("z", { ctrlKey: true }), false)).toBe("mod+z");
+  expect(combo(press("Z", { metaKey: true, shiftKey: true }), true)).toBe("mod+shift+z");
+  expect(combo(press("z", { ctrlKey: true }), true)).toBeNull();
+  expect(combo(press("z", { metaKey: true }), false)).toBeNull();
+  expect(combo(press("z", { altKey: true }))).toBeNull();
+});
+
+test("every key in the table is written the way a key press reads", () => {
+  for (const { keys } of Object.values(COMMANDS))
+    for (const key of keys) expect(key).toMatch(/^(mod\+(shift\+)?)?([^A-Z\s]|[A-Z][A-Za-z0-9]+)$/);
+});
+
+test("a command's key runs its action and is kept from the browser", () => {
+  const zoomIn = vi.fn();
+  for (const key of COMMANDS["zoom-in"].keys) {
+    const { pressed, preventDefault } = event(key);
+    runKey(pressed, { "zoom-in": zoomIn, deselect: () => expect.unreachable() });
+    expect(preventDefault).toHaveBeenCalledOnce();
+  }
+  expect(zoomIn).toHaveBeenCalledTimes(2);
+});
+
+test("a key is left alone when no action has it, something else took it, or you are typing", () => {
+  for (const { pressed, preventDefault } of [
+    event("-"),
+    event("+", { metaKey: true }),
+    event("+", { ctrlKey: true }),
+    event("+", { defaultPrevented: true }),
+    event("+", {}, true),
+  ]) {
+    runKey(pressed, { "zoom-in": () => expect.unreachable() });
+    expect(preventDefault).not.toHaveBeenCalled();
+  }
+});
+
+test("keys are shown the way the player's computer writes them", () => {
+  expect(keyLabel("mod+shift+z", true)).toBe("⇧⌘Z");
+  expect(keyLabel("mod+shift+z", false)).toBe("Ctrl+Shift+Z");
+  expect(keyLabel("mod++", true)).toBe("⌘+");
+  expect(tooltip("zoom-in")).toBe("Zoom in (+)");
+});
