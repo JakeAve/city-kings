@@ -10,5 +10,5 @@ npm run dev
 `npm run check` checks formatting, lint and types, `npm test` runs the tests, and `npm run build` makes the
 site. Merging to `main` publishes it.
 
-This is major version 1. A new major version gets its own repo and address, so cities made here keep
-working here.
+Each major version has its own address, like `/city-scape/1/`, and stays online when the next one starts, so
+cities made in it keep working.
