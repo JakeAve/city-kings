@@ -14,3 +14,9 @@ h3 {
   line-height: var(--leading-tight);
   text-transform: uppercase;
 }
+
+.panel {
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
