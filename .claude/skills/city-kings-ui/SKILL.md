@@ -45,7 +45,8 @@ zoom and layers bottom left, toasts beside them.
 
 40px tiles with a 1px grid, `--color-map-*` tokens. A zoned empty lot is a 20% tint of its zone color with a
 1px inner line; a built lot adds a solid shape. Color is never the only cue: Homes are circles, Shops rounded
-squares, Works wide bars, trees triangles. The selected tile gets a 2px `--color-highlight` outline.
+squares, Works wide bars, trees triangles. The selected tile gets a 2px `--color-highlight` outline. The tile under
+the pointer gets a 16% `--color-highlight` tint. Below 6px a tile the grid is not drawn.
 
 ## Logo
 

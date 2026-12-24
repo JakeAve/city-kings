@@ -6,8 +6,6 @@ export default defineConfig({
     "*": "vp check --fix",
   },
   fmt: {},
-  // Nothing to test until the map exists. Remove this with the first test.
-  test: { passWithNoTests: true },
   lint: {
     rules: {
       "vite-plus/prefer-vite-plus-imports": "error",
