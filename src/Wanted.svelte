@@ -1,9 +1,9 @@
 <script lang="ts">
   import { NAMES } from "./build";
   import { ZONES, type Zone } from "./city";
-  import type { Demand } from "./simulate";
+  import type { Demand, Lack } from "./simulate";
 
-  let { demand }: { demand: Record<Zone, Demand> } = $props();
+  let { demand, lacks }: { demand: Record<Zone, Demand>; lacks: Record<Zone, Lack> } = $props();
 
   /** A bar is full when this part of what the city has, or wants, is missing or too many. */
   const FULL = 0.2;
@@ -22,7 +22,12 @@
   {#each rows as { zone, now } (zone)}
     <div class="row">
       <span>{NAMES[zone]}</span>
-      <span class="muted">{now > 0 ? "More" : now < 0 ? "Too many" : "Enough"}</span>
+      <!-- The land is there. What its lots are waiting for is power. -->
+      {#if lacks[zone]}
+        <span class="lacks">Needs power</span>
+      {:else}
+        <span class="muted">{now > 0 ? "More" : now < 0 ? "Too many" : "Enough"}</span>
+      {/if}
     </div>
     <div class="bar" aria-hidden="true">
       <div
@@ -49,6 +54,10 @@
   .row {
     display: flex;
     justify-content: space-between;
+  }
+
+  .lacks {
+    color: var(--color-warn);
   }
 
   .bar {

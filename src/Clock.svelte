@@ -10,12 +10,18 @@
   const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
   const date = $derived(dateOf(game.day));
 
-  /** How much power is in use, in words that change before it runs out. */
-  const power = $derived.by(() => {
+  /** How much power is in use, in words that change before it runs out and when a lack of it stops the city. */
+  const power = $derived.by((): { state: string; says: string; uses?: string } => {
     const { makes, needs, spare, short } = game.power;
     // Power left over means that it only lacks a road to where it is needed.
     if (short) return { state: "short", says: spare ? "some not joined" : "short of power" };
-    if (!makes) return { state: "", says: "power" };
+    const lacks = Object.values(game.lacks);
+    if (!makes)
+      return lacks.some(Boolean)
+        ? { state: "low", uses: "Needs power", says: "to keep growing" }
+        : { state: "", uses: "None", says: "power" };
+    if (lacks.includes("supply")) return { state: "low", says: "more power needed" };
+    if (lacks.includes("road")) return { state: "low", says: "some not joined" };
     if (!spare) return { state: "low", says: "power full" };
     if (needs >= makes * POWER_WARNING) return { state: "low", says: "power nearly full" };
     return { state: "", says: "power used" };
@@ -56,11 +62,7 @@
 </div>
 <div class={["stat", "power", power.state]}>
   <strong>
-    {#if game.power.makes || game.power.needs}
-      {game.power.needs.toLocaleString()} / {game.power.makes.toLocaleString()}
-    {:else}
-      None
-    {/if}
+    {power.uses ?? `${game.power.needs.toLocaleString()} / ${game.power.makes.toLocaleString()}`}
   </strong>
   <span>{power.says}</span>
 </div>
@@ -107,7 +109,7 @@
   }
 
   .power {
-    min-width: 8rem;
+    min-width: 8.75rem;
   }
 
   .low,

@@ -104,9 +104,9 @@ export function powerOf(city: City): Power {
   return { makes, needs, spare: ranOut ? 0 : spare, short: needs > makes - spare, lots, carries };
 }
 
-/** For a city from before there was power: out of debt, and enough for the coal plants it needs. */
+/** For a city from before there was power: out of debt, and enough for the coal plants it needs after its free one. */
 export function fundsForPower(city: City): number {
   const { funds } = city.money;
   const plants = Math.ceil(powerOf(city).needs / PLANTS.coal.makes);
-  return plants ? Math.max(0, funds) + plants * PRICES.coal : funds;
+  return plants ? Math.max(0, funds) + (plants - 1) * PRICES.coal : funds;
 }

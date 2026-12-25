@@ -233,7 +233,7 @@ test("a lot does what it says", () => {
     );
     tick(city);
     city.sizes.forEach((size, at) => {
-      if (size > before[at]!) expect(said[at]).toBe("Wanted. It will grow soon.");
+      if (size > before[at]!) expect(said[at]).toMatch(/^Wanted/);
       if (size < before[at]!) expect(said[at]).toMatch(/^Shrinking/);
     });
   }

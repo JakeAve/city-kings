@@ -108,6 +108,8 @@ const LINES = [
 
 /** Refuses anything missing or wrong, because a guess would be saved over the real one. */
 function fromMoney({ format, funds, tax, ...rest }: Fields): Money {
+  // Nobody could build a plant before there was power, so an older city still has its free one.
+  const freePlant = (format as number) < POWER_FROM || rest.freePlant;
   // Before there were parks or power, no month could have any.
   const none = {
     ...((format as number) < PARKS_FROM && { parks: 0 }),
@@ -121,11 +123,18 @@ function fromMoney({ format, funds, tax, ...rest }: Fields): Money {
   if (
     !whole(funds) ||
     !isWhole(tax, 0, MOST_TAX) ||
+    typeof freePlant !== "boolean" ||
     !has(month, COUNTS) ||
     !(last === null || has(last, LINES))
   )
     throw unreadable(MONEY);
-  return { funds: funds as number, tax, month: month as Counts, last: last as Bill | null };
+  return {
+    funds: funds as number,
+    tax,
+    freePlant,
+    month: month as Counts,
+    last: last as Bill | null,
+  };
 }
 
 /** One line of text for each row of the map, a letter a tile. */

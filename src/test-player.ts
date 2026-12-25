@@ -1,6 +1,7 @@
 import { DAYS_IN_MONTH, HOLDS, PRICES, SIDES } from "./balance";
 import { build, type Tool } from "./build";
 import { ZONES, type Big, type City, type Zone } from "./city";
+import { priceOf } from "./money";
 import { powerOf } from "./power";
 import { demand, tick } from "./simulate";
 import { cityOf } from "./test-city";
@@ -91,7 +92,7 @@ export function careful(years: number, { tax = 10, plant = "coal" as Big } = {})
       const now = demand(city);
       const { needs, makes } = powerOf(city);
       if (people(city) > 150 && makes - needs < Math.max(30, needs / 8)) {
-        if (!canPay(PRICES[plant])) return result.forMoney++;
+        if (!canPay(priceOf(city.money, plant))) return result.forMoney++;
         buyPlant();
         continue;
       }

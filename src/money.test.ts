@@ -153,6 +153,7 @@ test("a careful city pays its way, and waits for money more often than for peopl
 
 test("a careless city runs short, and clearing roads gets it out of debt within a year", () => {
   const city = land(63, 7);
+  city.money.funds = 10_000;
   for (let at = 0; block(city, at, "homes"); at++);
   let broke = 0;
   months(city, 36, (month) => {
@@ -219,7 +220,8 @@ test("a lot says when taxes are why it isn't growing", () => {
   };
   const high = "taxes are too high. Lower them in the budget.";
   // 90 people, where 100 would come at the usual rate.
-  expect(say([2, 2, 2], 10)).toBe("Wanted. It will grow soon.");
+  expect(say([2, 2, 2], 10)).toBe("Wanted, but only a little. It could take years.");
+  expect(say([2], 10)).toBe("Wanted. It will grow soon.");
   expect(say([2, 2, 2], 20)).toBe(`Shrinking: ${high}`);
   expect(say([2, 2, 2], 15)).toBe(`Not growing: ${high}`);
   expect(say([2, 2, 2, 2, 2, 2], 20)).toBe("Shrinking: not enough jobs. Add Shops or Works.");
@@ -237,8 +239,8 @@ const older = (city: City): City => {
 test("cities from before money open with enough to carry on", () => {
   const settled = streets(64, "HHSW");
   settled.sizes = settled.tiles.map((each) => (each === "road" ? 0 : 3));
-  // Only the plants it needs: 2 power for each of its Homes and Shops, and 5 for its Works.
-  expect(older(settled).money).toEqual({ ...newMoney(), funds: START_FUNDS + 14 * PRICES.coal });
+  // Only the plants it needs: 2 power for each of its Homes and Shops, and 5 for its Works. The first of the 14 is free.
+  expect(older(settled).money).toEqual({ ...newMoney(), funds: START_FUNDS + 13 * PRICES.coal });
 
   // Nothing built yet on a whole map of streets, which costs more than anyone starts with now.
   for (const [zones, size, years] of [

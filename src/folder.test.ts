@@ -1,5 +1,4 @@
 import { expect, test, vi } from "vite-plus/test";
-import { PRICES } from "./balance";
 import { bigBuildings, emptyLand, newCity, newMoney, noBuildings, type Land } from "./city";
 import {
   copyCity,
@@ -461,9 +460,10 @@ test("a city from the first release with money opens with it, partway through a 
   const open = await openCity(root, "Harbor Point");
   expect(open.city).toMatchObject({ name: "Harbor Point", seed: 3985445510, day: 279 });
   expect(open.city.money).toEqual({
-    // What it was saved with, and the coal plant that its buildings need now.
-    funds: 7960 + PRICES.coal,
+    // What it was saved with. The one coal plant that its buildings need now is free.
+    funds: 7960,
     tax: 12,
+    freePlant: true,
     month: {
       homes: 130680,
       shops: 29340,
@@ -501,9 +501,10 @@ test("a city from the first release with parks opens as it was saved", async () 
   const count = (size: number) => city.sizes.filter((each) => each === size).length;
   expect([count(1), count(2), count(3), count(4)]).toEqual([23, 25, 27, 1]);
   expect(city.money).toEqual({
-    // What it was saved with, and the coal plant that its buildings need now.
-    funds: 9122 + PRICES.coal,
+    // What it was saved with. The one coal plant that its buildings need now is free.
+    funds: 9122,
     tax: 10,
+    freePlant: true,
     month: {
       homes: 102200,
       shops: 14350,
@@ -536,15 +537,16 @@ test("a city from the first release with power opens exactly as it was saved", a
   const { root } = folderWith({ "Cedar Point": files });
   const open = await openCity(root, "Cedar Point");
   const { city } = open;
-  expect(city).toMatchObject({ name: "Cedar Point", seed: 2993763036, day: 470 });
+  expect(city).toMatchObject({ name: "Cedar Point", seed: 2993763036, day: 525 });
   expect(bigBuildings(city)).toEqual([{ kind: "coal", left: 40, top: 29, right: 42, bottom: 31 }]);
   const count = (size: number) => city.sizes.filter((each) => each === size).length;
-  expect([count(1), count(2), count(3), count(4)]).toEqual([15, 32, 48, 1]);
+  expect([count(1), count(2), count(3), count(4)]).toEqual([13, 29, 53, 1]);
   expect(city.money).toMatchObject({
-    funds: 4011,
+    funds: 4417,
     tax: 10,
-    month: { homes: 434200, parks: 20, power: 3000 },
-    last: { homes: 214, parks: -40, power: -150 },
+    freePlant: false,
+    month: { homes: 334200, parks: 15, power: 1500 },
+    last: { homes: 219, parks: -40, power: -100 },
   });
   await open.close();
 });

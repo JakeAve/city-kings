@@ -37,6 +37,11 @@ export const OUTSIDE_JOBS = 50;
 export const FASTEST = 0.02;
 /** The part of what is missing that a day tries to add. */
 export const CATCH_UP = 0.05;
+/**
+ * The longest a lot takes on average, in days, for the game to say that it will grow soon. The biggest take this long even
+ * when far more are wanted.
+ */
+export const SOON = 200;
 /** Lots shrink this much more slowly than they grow. */
 export const SHRINK_PACE = 0.5;
 /** Nothing shrinks until there is this many times what is wanted, and this many people or jobs more. */
@@ -100,12 +105,15 @@ export const SIDES = { coal: 3, solar: 4 } as const;
  * Coal is cheap to build and small. Solar is cheap to run and clean, but dear, and needs twice the land for its power.
  */
 export const PLANTS = {
-  coal: { makes: 600, upkeep: 150, pollution: 4 },
+  coal: { makes: 600, upkeep: 100, pollution: 4 },
   solar: { makes: 500, upkeep: 50, pollution: 0 },
 } as const;
 
-/** What a new city starts with, in dollars. Every amount of money is in whole dollars. */
-export const START_FUNDS = 10_000;
+/**
+ * What a new city starts with, in dollars. Every amount of money is in whole dollars. Its first coal plant is free on top of
+ * this, so that spending it all on zones first never leaves a city stuck without power.
+ */
+export const START_FUNDS = 7500;
 /**
  * What each tool costs for every lot it changes, or for the whole building if it covers several (`SIDES`). Clearing is
  * free, so a city in debt can always cut its costs.

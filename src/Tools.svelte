@@ -1,10 +1,9 @@
 <script lang="ts">
   import { NAMES, TOOLS, type Tool } from "./build";
-  import { PRICES } from "./balance";
   import { COMMANDS, keyLabel, tooltip } from "./commands";
 
   import type { Game } from "./game.svelte";
-  import { dollars } from "./money";
+  import { dollars, priceOf } from "./money";
   import Wanted from "./Wanted.svelte";
 
   let {
@@ -12,6 +11,11 @@
     tool,
     onpick,
   }: { game: Game; tool: Tool | null; onpick: (tool: Tool | null) => void } = $props();
+
+  const priceTag = (tool: Tool) => {
+    const price = priceOf(game.money, tool);
+    return price ? dollars(price) : "Free";
+  };
 </script>
 
 <div class="rail panel">
@@ -44,12 +48,12 @@
           {/if}
         </svg>
         <span class="name">{NAMES[each]}</span>
-        <span class="price">{PRICES[each] ? dollars(PRICES[each]) : "Free"}</span>
+        <span class="price">{priceTag(each)}</span>
         <kbd aria-hidden="true">{keyLabel(COMMANDS[`tool-${each}`].keys[0])}</kbd>
       </button>
     {/each}
   </nav>
-  <Wanted demand={game.demand} />
+  <Wanted demand={game.demand} lacks={game.lacks} />
 </div>
 
 <style>

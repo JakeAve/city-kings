@@ -155,6 +155,7 @@ test("a building of several lots goes down whole, wherever the drag ends, and ne
 test("it costs one price, clears what grows there, and undo brings everything back", () => {
   const on = city("HP.#", "SW.#", "...#");
   on.sizes = [3, 0, 0, 0, 1, 2, 0, 0, 0, 0, 0, 0];
+  on.money.freePlant = false;
   const [land, sizes, funds] = [rows(on), [...on.sizes], on.money.funds];
   const { before, ...result } = place(on, "coal", [1, 1]);
   expect(result).toMatchObject({ changed: 9, cleared: 3, clearedParks: 1, cost: PRICES.coal });
@@ -179,6 +180,7 @@ test("a road or another big building in the way stops it, and so does a price th
     expect(rows(on)).toEqual(start);
   }
   const poor = city("...", "...", "...");
+  poor.money.freePlant = false;
   poor.money.funds = PRICES.coal - 1;
   expect(place(poor, "coal", [1, 1])).toMatchObject({ blocked: false, before: null });
   expect(rows(poor)).toEqual(["...", "...", "..."]);

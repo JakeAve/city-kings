@@ -6,23 +6,27 @@ import {
   POWER_USE,
   PRICES,
   ROAD_REACH,
+  SIDES,
   START_FUNDS,
 } from "./balance";
+import { tally, undo } from "./build";
 import { bigBuildings, isZone, ZONES, type City } from "./city";
 import { Game } from "./game.svelte";
 import { fromFiles, toFiles } from "./kings";
 import { landOf } from "./land";
 import { expected, total } from "./money";
 import { GOES_WITHOUT, NOT_JOINED, POWERED, powerOf, type Power } from "./power";
-import { demand, outlook, tick } from "./simulate";
+import { demand, lacking, outlook, tick } from "./simulate";
 import { cityOf, powered, streets } from "./test-city";
 import { careful, drag, months, people } from "./test-player";
 
 const net = (city: City) => total(expected(city, demand(city)));
-const days = (city: City, count: number, each = () => {}) => {
+const days = (city: City, count: number, each = () => {}, grew = (_at: number) => {}) => {
   let busy = 0;
   for (let day = 0; day < count; day++) {
+    const before = [...city.sizes];
     if (tick(city)) busy++;
+    city.sizes.forEach((size, at) => size > before[at]! && grew(at));
     each();
   }
   return busy;
@@ -225,7 +229,7 @@ test("a lot does what it says when power is short", () => {
       );
       tick(city);
       city.sizes.forEach((size, at) => {
-        if (size > before[at]!) expect(says[at]).toBe("Wanted. It will grow soon.");
+        if (size > before[at]!) expect(says[at]).toMatch(/^Wanted/);
         if (size < before[at]!) expect(says[at]).toMatch(/^Shrinking/);
       });
       for (const each of says) said.add(each);
@@ -251,6 +255,173 @@ test("a lot that no road joins to a plant says so, though there is one", () => {
   expect(say()).toBe("Not growing: bigger ones need power. Join it by road to a plant.");
 });
 
+test("the first coal plant is free once: undo gives it back, and clearing it doesn't", () => {
+  const city = cityOf(...Array<string>(10).fill(".".repeat(10)));
+  const costs = (tool: "coal" | "solar") =>
+    tally(city, tool, { left: 6, top: 6, right: 6 + SIDES[tool] - 1, bottom: 6 + SIDES[tool] - 1 })
+      .cost;
+  expect([costs("coal"), costs("solar")]).toEqual([0, PRICES.solar]);
+  // Even in debt.
+  city.money.funds = -1;
+  const first = drag(city, "coal", [0, 0, 2, 2])!;
+  expect([city.money.funds, costs("coal")]).toEqual([-1, PRICES.coal]);
+  expect(drag(city, "coal", [3, 0, 5, 2])).toBe(null);
+
+  undo(city, first);
+  expect([city.money.funds, costs("coal")]).toEqual([-1, 0]);
+  drag(city, "coal", [0, 0, 2, 2]);
+  const cleared = drag(city, "bulldoze", [0, 0, 0, 0])!;
+  expect(bigBuildings(city)).toEqual([]);
+  expect(costs("coal")).toBe(PRICES.coal);
+  undo(city, cleared);
+  expect(costs("coal")).toBe(PRICES.coal);
+
+  // The next one is paid for, and undoing it gives back the money instead.
+  city.money.funds = 5000;
+  const second = drag(city, "coal", [3, 0, 5, 2])!;
+  expect(city.money.funds).toBe(5000 - PRICES.coal);
+  undo(city, second);
+  expect([city.money.funds, costs("coal")]).toEqual([5000, PRICES.coal]);
+});
+
+test("a city keeps its free plant when it is saved, and doesn't get another", () => {
+  const reopen = (city: City) => fromFiles(toFiles(city), "Test");
+  const city = cityOf("...", "...", "...");
+  expect(reopen(city).money.freePlant).toBe(true);
+  // A solar farm is no reason to lose it.
+  const sunny = cityOf(...Array<string>(4).fill("...."));
+  sunny.money.funds = PRICES.solar;
+  expect(drag(sunny, "solar", [0, 0, 3, 3])).not.toBe(null);
+  expect(reopen(sunny).money.freePlant).toBe(true);
+  drag(city, "coal", [0, 0, 2, 2]);
+  expect(reopen(city).money.freePlant).toBe(false);
+  drag(city, "bulldoze", [0, 0, 0, 0]);
+  expect(reopen(city).money.freePlant).toBe(false);
+  // The release before power had no plants, so it can't have been used.
+  expect(before(city).money.freePlant).toBe(true);
+
+  const { "money.kings": money, ...files } = toFiles(city);
+  const broken = money!.replace('"freePlant": false', '"freePlant": 0');
+  expect(broken).not.toBe(money);
+  expect(() => fromFiles({ ...files, "money.kings": broken }, "Test")).toThrow(
+    "money.kings can't be read.",
+  );
+});
+
+/** A town that a real player drew by hand. It spends nearly everything on roads and zones before thinking of power. */
+function eager(seed: number): City {
+  const city = { ...cityOf(...Array<string>(64).fill(".".repeat(64))), seed };
+  for (const [tool, area] of [
+    ["road", [24, 32, 40, 32]],
+    ["road", [24, 25, 40, 25]],
+    ["road", [24, 26, 24, 31]],
+    ["road", [32, 26, 32, 31]],
+    ["road", [40, 26, 40, 31]],
+    ["homes", [25, 26, 31, 31]],
+    ["shops", [33, 26, 35, 31]],
+    ["works", [36, 26, 39, 31]],
+    ["homes", [25, 33, 40, 35]],
+    ["homes", [25, 22, 33, 24]],
+    ["shops", [34, 22, 40, 24]],
+    ["road", [24, 39, 40, 39]],
+    ["works", [25, 36, 40, 36]],
+  ] as const)
+    expect(drag(city, tool, [...area])).not.toBe(null);
+  return city;
+}
+
+test("a player who spends nearly everything on zones first still gets a plant, and the city grows", () => {
+  for (const seed of [7, 11, 23]) {
+    const city = eager(seed);
+    expect(city.money.funds).toBeLessThan(PRICES.coal);
+    const look = () => {
+      const [today, power] = [demand(city), powerOf(city)];
+      return lacking(city, today, power);
+    };
+    // Nothing needs power yet, so nothing asks for it.
+    expect(look()).toEqual({ homes: null, shops: null, works: null });
+    months(city, 12);
+    expect(Object.values(look())).toContain("road");
+    const had = people(city);
+    expect(city.money.funds).toBeLessThan(PRICES.coal);
+    expect(drag(city, "coal", [41, 33, 43, 35])).not.toBe(null);
+    expect(look()).toEqual({ homes: null, shops: null, works: null });
+    months(city, 24);
+    expect(people(city)).toBeGreaterThan(1.5 * had);
+  }
+});
+
+test("a zone lacks power only while more is wanted and most lots that could grow can't have it", () => {
+  const says = (city: City) => lacking(city, demand(city), powerOf(city));
+  const row = "HHHHHHHHSSWW";
+  const plant = ["CCC.........", "CCC.........", "CCC........."];
+  const town = (...rows: string[]) => {
+    const city = cityOf(...rows);
+    city.sizes = city.tiles.map((land) => (isZone(land) ? 1 : 0));
+    return city;
+  };
+  // Without a plant, with one, and with one whose road doesn't get here.
+  const none = town(row, "############");
+  expect(says(none)).toEqual({ homes: "road", shops: "road", works: "road" });
+  expect(says(town(row, "############", ...plant))).toEqual({
+    homes: null,
+    shops: null,
+    works: null,
+  });
+  const apart = town(
+    row,
+    "############",
+    ...Array<string>(6).fill("............"),
+    "####........",
+    ...plant,
+  );
+  expect(powerOf(apart).makes).toBe(PLANTS.coal.makes);
+  expect(says(apart).homes).toBe("road");
+  // Land that is still empty can fill up without power.
+  none.sizes.fill(0, 0, 5);
+  expect(says(none).homes).toBe(null);
+  // More Homes than there are jobs for isn't about power.
+  expect(says(town("HHHHHHHHHHHH", "############")).homes).toBe(null);
+  // Neither is a zone with no road at all.
+  expect(says(town("HHHHHHSSSWWW")).homes).toBe(null);
+
+  const full = hungry(1);
+  days(full, 8 * DAYS_IN_YEAR);
+  expect(Object.values(says(full))).toContain("supply");
+  expect(drag(full, "coal", [36, 8, 38, 10])).not.toBe(null);
+  expect(says(full)).toEqual({ homes: null, shops: null, works: null });
+});
+
+test("a lot that says it will grow soon nearly always does within a year, in a town short of power too", () => {
+  const city = eager(7);
+  const grew = city.tiles.map((): number[] => []);
+  const said: { day: number; at: number; soon: boolean }[] = [];
+  days(
+    city,
+    5 * DAYS_IN_YEAR,
+    () => {
+      const { day } = city;
+      if (day % 30 || day > 4 * DAYS_IN_YEAR) return;
+      const [today, land, power] = [demand(city), landOf(city), powerOf(city)];
+      city.tiles.forEach((on, at) => {
+        const says = isZone(on) && outlook(city, at, on, today[on], land(at).value, power);
+        if (says && says.startsWith("Wanted")) said.push({ day, at, soon: says.includes("soon") });
+      });
+    },
+    (at) => grew[at]!.push(city.day),
+  );
+  const part = (soon: boolean) => {
+    const lots = said.filter((each) => each.soon === soon);
+    expect(lots.length).toBeGreaterThan(200);
+    const right = lots.filter(({ day, at }) =>
+      grew[at]!.some((on) => on > day && on <= day + DAYS_IN_YEAR),
+    );
+    return right.length / lots.length;
+  };
+  expect(part(true)).toBeGreaterThan(0.8);
+  expect(part(false)).toBeLessThan(0.6);
+});
+
 test("a careful city can afford power, grows, and has far less left over", () => {
   const { city, lowest, plants, full } = careful(15);
   expect(lowest).toBeGreaterThan(500);
@@ -259,10 +430,10 @@ test("a careful city can afford power, grows, and has far less left over", () =>
   expect(full).toBeLessThan(9 * 12);
   const { homes, shops, works, power } = city.money.last!;
   const share = -power / (homes + shops + works);
-  expect(share).toBeGreaterThan(0.2);
-  expect(share).toBeLessThan(0.35);
+  expect(share).toBeGreaterThan(0.15);
+  expect(share).toBeLessThan(0.3);
   // The same player without power had more than a million.
-  expect(city.money.funds).toBeLessThan(600_000);
+  expect(city.money.funds).toBeLessThan(700_000);
   expect(net(city)).toBeGreaterThan(3000);
 });
 
@@ -283,7 +454,7 @@ function standing(kind: "coal" | "solar", col: number): City {
 test("neither plant is best every time: coal wins by the Works for years, and solar among the Homes", () => {
   const [byWorks, amongHomes] = [36, 1].map((col) => {
     const [coal, solar] = [standing("coal", col), standing("solar", col)];
-    for (const city of [coal, solar]) months(city, 5 * 12);
+    for (const city of [coal, solar]) months(city, 8 * 12);
     return { coal, solar };
   }) as [Record<"coal" | "solar", City>, Record<"coal" | "solar", City>];
   expect(byWorks.coal.money.funds).toBeGreaterThan(1.05 * byWorks.solar.money.funds);
@@ -302,7 +473,7 @@ test("a town that can't pay for its plants gets out of debt by clearing them, an
   for (const left of [28, 31, 34, 37]) drag(city, "coal", [left, 8, left + 2, 10]);
   months(city, 12);
   city.money.funds = 0;
-  months(city, 12);
+  months(city, 24);
   expect(city.money.funds).toBe(-MOST_OWED);
   expect(drag(city, "coal", [38, 1, 40, 3])).toBe(null);
   // All of them, the one it needs as well.
@@ -335,7 +506,9 @@ test("a city from before power opens with what the plants it needs would cost, a
   city.sizes = city.tiles.map((land) => (isZone(land) ? 3 : 0));
   const { needs, makes, short } = powerOf(city);
   expect([makes, short]).toEqual([0, true]);
-  const help = Math.ceil(needs / PLANTS.coal.makes) * PRICES.coal;
+  // The first is free.
+  const help = (Math.ceil(needs / PLANTS.coal.makes) - 1) * PRICES.coal;
+  expect(help).toBeGreaterThan(0);
   expect(before(city).money).toMatchObject({ funds: START_FUNDS + help, month: { power: 0 } });
   city.money.funds = -300;
   const poor = before(city);

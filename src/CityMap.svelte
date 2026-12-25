@@ -11,13 +11,12 @@
     PLANTS,
     POLLUTION_GRADES,
     POLLUTION_REACH,
-    PRICES,
     ROAD_REACH,
   } from "./balance";
   import { drawMap, LAYER_TINTS, mapColors, type Colors, type Layer } from "./draw";
   import type { Game } from "./game.svelte";
   import { gradeOf, landOf } from "./land";
-  import { change, dollars } from "./money";
+  import { change, dollars, priceOf } from "./money";
   import { roadsNear } from "./power";
   import { outlook } from "./simulate";
   import Tools from "./Tools.svelte";
@@ -386,7 +385,10 @@
   });
   const headline = $derived.by(() => {
     if (!tool || !result) return tool && NAMES[tool];
-    if (isBig(tool)) return `${NAMES[tool]}, ${dollars(PRICES[tool])}`;
+    if (isBig(tool)) {
+      const price = priceOf(game.money, tool);
+      return `${NAMES[tool]}, ${price ? dollars(price) : "first one free"}`;
+    }
     if (tool === "bulldoze")
       return result.changed ? `Clear ${count(result.changed, "lot")}, free` : "Nothing to clear";
     if (!result.changed) return "Nothing to build";

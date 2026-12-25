@@ -9,6 +9,7 @@ import {
   MOST_OWED,
   PARK_UPKEEP,
   PLANTS,
+  PRICES,
   ROAD_UPKEEP,
 } from "./balance";
 import {
@@ -19,6 +20,7 @@ import {
   type City,
   type Counts,
   type Land,
+  type Money,
   type Zone,
 } from "./city";
 
@@ -86,6 +88,12 @@ export function expected(city: City, has: Has): Bill {
 /** More for a city from before there was money, if it would lose some, so that the player has time to act. */
 export const helpFor = (city: City, has: Has) =>
   Math.max(0, -total(expected(city, has))) * MONTHS_TO_ADJUST;
+
+/** What a tool costs this city now, for each lot or for the whole building. */
+export const priceOf = (
+  { freePlant }: Pick<Money, "freePlant">,
+  tool: keyof typeof PRICES,
+): number => (tool === "coal" && freePlant ? 0 : PRICES[tool]);
 
 /** Whether a build can be paid for. A free one always can, even in debt. */
 export const canPay = ({ money }: City, cost: number) => cost === 0 || cost <= money.funds;

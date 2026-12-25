@@ -1,6 +1,6 @@
 // What each tool does to the land. No DOM, no canvas, no Svelte: the simulation builds on it too.
 
-import { DAYS_IN_YEAR, PRICES, SIDES } from "./balance";
+import { DAYS_IN_YEAR, SIDES } from "./balance";
 import {
   bigIn,
   isBig,
@@ -11,7 +11,7 @@ import {
   type Land,
   type Tile,
 } from "./city";
-import { canPay, pay } from "./money";
+import { canPay, pay, priceOf } from "./money";
 
 export const TOOLS = [
   "road",
@@ -139,24 +139,33 @@ export function tally(city: City, tool: Tool, area: Area): Tally {
     else if (land === "park") result.parks++;
     else if (size) result.buildings++;
   }
-  if (!isBig(tool)) return { ...result, cost: result.changed * PRICES[tool] };
+  if (!isBig(tool)) return { ...result, cost: result.changed * priceOf(city.money, tool) };
   if (result.roads || big.length)
     return { ...result, blocked: true, changed: 0, cleared: 0, clearedParks: 0 };
-  return { ...result, cost: PRICES[tool] };
+  return { ...result, cost: priceOf(city.money, tool) };
 }
 
-/** The lots a build changed as they were before it, the day it was built and what it cost. */
+/**
+ * The lots a build changed as they were before it, the day it was built, what it cost, and whether the city still had its
+ * free plant.
+ */
 export type Before = {
   lots: { at: number; land: Land; size: number }[];
   day: number;
   cost: number;
+  freePlant: boolean;
 };
 
 /** Changes the city and pays for it. Returns what `undo` needs, or null if nothing changed or it costs too much. */
 export function build(city: City, tool: Tool, area: Area): Before | null {
   const { changed, cost, big } = tally(city, tool, area);
   if (!changed || !canPay(city, cost)) return null;
-  const before: Before = { lots: [], day: city.day, cost };
+  const before: Before = {
+    lots: [],
+    day: city.day,
+    cost,
+    freePlant: city.money.freePlant,
+  };
   for (const at of lotsFor(city, tool, area, big)) {
     const [land, size] = [city.tiles[at]!, city.sizes[at]!];
     const next = after(tool, land, size);
@@ -166,6 +175,7 @@ export function build(city: City, tool: Tool, area: Area): Before | null {
     city.sizes[at] = 0;
   }
   pay(city, cost);
+  if (tool === "coal") city.money.freePlant = false;
   return before;
 }
 
@@ -176,8 +186,9 @@ export const canUndo = (city: City, { day }: Before) => city.day - day <= DAYS_I
  * Puts back what a build changed, with the buildings that were there, and gives back exactly what it cost. Only right
  * for the latest build that hasn't been undone. Lots the build left alone stay as time has made them.
  */
-export function undo(city: City, { lots, cost }: Before) {
+export function undo(city: City, { lots, cost, freePlant }: Before) {
   pay(city, -cost);
+  city.money.freePlant = freePlant;
   for (const { at, land, size } of lots) {
     city.tiles[at] = land;
     city.sizes[at] = size;

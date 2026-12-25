@@ -50,6 +50,8 @@ export type Money = {
   funds: number;
   /** The tax rate, in percent. */
   tax: number;
+  /** Whether the city still has its free coal plant to build. Every city gets one, once. */
+  freePlant: boolean;
   month: Counts;
   /** The last whole month, or null before the first has ended. */
   last: Bill | null;
@@ -132,6 +134,7 @@ export const noBuildings = (width: number, height: number): number[] =>
 export const newMoney = (): Money => ({
   funds: START_FUNDS,
   tax: USUAL_TAX,
+  freePlant: true,
   month: { homes: 0, shops: 0, works: 0, roads: 0, parks: 0, power: 0, building: 0 },
   last: null,
 });

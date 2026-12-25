@@ -1,7 +1,9 @@
 import { expect, test } from "vite-plus/test";
 import { Game, type Speed } from "./game.svelte";
-import { MOST_OWED } from "./balance";
+import { DAYS_IN_MONTH, MOST_OWED } from "./balance";
 import { toFiles } from "./kings";
+import { powerOf } from "./power";
+import { demand, lacking } from "./simulate";
 import { streets } from "./test-city";
 
 const quiet = { changed: () => {}, aged: () => {} };
@@ -99,4 +101,22 @@ test("changing taxes shows what they will bring, and saves", () => {
   game.setTax(20);
   expect([made.money.tax, game.money.tax, game.money.next.homes]).toEqual([20, 20, 2 * before]);
   expect(calls).toEqual(["changed"]);
+});
+
+test("what lacks power is up to date after every build and at the start of every month", () => {
+  const game = new Game(streets(20, "HHSW"), quiet);
+  const now = () => lacking(game.city, demand(game.city), powerOf(game.city));
+  expect(game.lacks).toEqual({ homes: null, shops: null, works: null });
+  const seen = new Set<string>();
+  while (game.day < 300) {
+    game.pass(250);
+    if (game.day % DAYS_IN_MONTH) continue;
+    expect(game.lacks).toEqual(now());
+    seen.add(`${game.lacks.homes}`);
+  }
+  expect(seen).toEqual(new Set(["null", "road"]));
+  game.city.tiles.fill("empty");
+  game.city.sizes.fill(0);
+  game.changed();
+  expect(game.lacks.homes).toBe(null);
 });

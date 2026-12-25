@@ -63,8 +63,8 @@
   {#if money.funds < 0}
     <p class="error">
       <strong>You owe {dollars(-money.funds)}.</strong>
-      You can't build until you're back above $0. Raise taxes, clear roads, parks and plants you
-      don't need, or undo.
+      You can't pay for anything until you're back above $0. Raise taxes, clear roads, parks and
+      plants you don't need, or undo.
     </p>
   {/if}
   <table>
