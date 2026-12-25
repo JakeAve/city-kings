@@ -347,8 +347,12 @@
     void game.edits;
     void game.day;
     if (result) {
-      const { cleared, roads, parks, buildings } = result;
-      if (cleared) return `Clears ${count(cleared, "building")}`;
+      const { cleared, clearedParks, roads, parks, buildings } = result;
+      const going = [
+        ...(cleared ? [count(cleared, "building")] : []),
+        ...(clearedParks ? [count(clearedParks, "park")] : []),
+      ];
+      if (going.length) return `Clears ${going.join(", ")}`;
       const staying = [
         ...(roads ? [count(roads, "road")] : []),
         ...(parks ? [count(parks, "park")] : []),

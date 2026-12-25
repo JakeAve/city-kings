@@ -53,8 +53,12 @@ test("a park goes on anything but roads, and zones go around it", () => {
   expect([rows(on), on.sizes]).toEqual([["PPP#", "...P"], Array(8).fill(0)]);
   expect(drag(on, "homes", [0, 0], [3, 1])).toMatchObject({ changed: 3, roads: 1, parks: 4 });
   expect(rows(on)).toEqual(["PPP#", "HHHP"]);
-  expect(drag(on, "road", [0, 0], [3, 0])).toMatchObject({ changed: 3, parks: 0 });
-  expect(drag(on, "bulldoze", [3, 1], [3, 1])).toMatchObject({ changed: 1, cost: 0 });
+  expect(drag(on, "road", [0, 0], [3, 0])).toMatchObject({ changed: 3, clearedParks: 3 });
+  expect(drag(on, "bulldoze", [3, 1], [3, 1])).toMatchObject({
+    changed: 1,
+    cost: 0,
+    clearedParks: 1,
+  });
   expect(rows(on)).toEqual(["####", "HHH."]);
 
   const back = city(".HW#", "...P");

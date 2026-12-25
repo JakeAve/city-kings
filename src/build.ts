@@ -62,8 +62,9 @@ export type Tally = {
   changed: number;
   /** In dollars. */
   cost: number;
-  /** Buildings that go. */
+  /** Buildings, and parks, that go. */
   cleared: number;
+  clearedParks: number;
   /** What a zone or a park goes around: roads, parks and other zones' buildings. */
   roads: number;
   parks: number;
@@ -72,12 +73,21 @@ export type Tally = {
 
 /** What a build would do. */
 export function tally(city: City, tool: Tool, area: Area): Tally {
-  const result = { changed: 0, cost: 0, cleared: 0, roads: 0, parks: 0, buildings: 0 };
+  const result = {
+    changed: 0,
+    cost: 0,
+    cleared: 0,
+    clearedParks: 0,
+    roads: 0,
+    parks: 0,
+    buildings: 0,
+  };
   for (const at of indexes(city, area)) {
     const [land, size] = [city.tiles[at]!, city.sizes[at]!];
     if (after(tool, land, size) !== land) {
       result.changed++;
       if (size) result.cleared++;
+      if (land === "park") result.clearedParks++;
     } else if (land === tool) continue;
     else if (land === "road") result.roads++;
     else if (land === "park") result.parks++;
