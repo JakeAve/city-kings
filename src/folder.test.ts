@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vite-plus/test";
-import { newCity } from "./city";
+import { emptyLand, newCity, type Land } from "./city";
 import {
   copyCity,
   createCity,
@@ -116,18 +116,19 @@ const contents = (root: FakeFolder, city: string): Contents =>
 const kings = (fields: object) =>
   JSON.stringify({ game: "city-kings", version: 1, format: 1, ...fields });
 
-/** A second file, as later releases will have. This release only checks that it is one of ours. */
-const later = (n: number) => kings({ n });
+/** A whole map with one letter on every tile. */
+const mapOf = (letter: string, width = 64, height = 64) =>
+  kings({ format: 2, tiles: Array<string>(height).fill(letter.repeat(width)) });
 
 test("a city opens as it was left", async () => {
   const { root, fake } = folderWith();
   const made = await createCity(root, newCity("Riverton"));
-  made.city.width = 90;
+  made.city.tiles.splice(0, 6, "road", "homes", "empty", "shops", "works", "road");
   await made.save();
   await made.close();
   const open = await openCity(root, "Riverton");
   expect(open.city).toEqual(made.city);
-  expect(Object.keys(contents(fake, "Riverton"))).toEqual(["city.kings"]);
+  expect(Object.keys(contents(fake, "Riverton"))).toEqual(["city.kings", "map.kings"]);
   await open.close();
 });
 
@@ -146,7 +147,8 @@ test("a page that dies at any step of a save leaves the old city or the new one"
   for (; ; step++) {
     const { root, disk } = folderWith();
     const open = await createCity(root, { ...newCity("Riverton"), seed: 1 });
-    Object.assign(open.city, { seed: 2, width: 90 });
+    open.city.seed = 2;
+    open.city.tiles[4095] = "road";
     disk.failAt = disk.steps + step;
     disk.dead = true;
     const died = await open.save().then(
@@ -160,7 +162,7 @@ test("a page that dies at any step of a save leaves the old city or the new one"
     const reopened = await openCity(root, "Riverton");
     const { city } = reopened;
     expect(listed).toMatchObject({ name: "Riverton", refused: null });
-    expect([city.seed, city.width]).toEqual(city.seed === 1 ? [1, 64] : [2, 90]);
+    expect(city.tiles[4095]).toBe(city.seed === 1 ? "empty" : "road");
     seen.add(died ? `died, ${city.seed}` : `saved, ${city.seed}`);
     await reopened.close();
     if (!died) break;
@@ -171,9 +173,9 @@ test("a page that dies at any step of a save leaves the old city or the new one"
 
 test("a save cut off between two files is finished when the city opens", async () => {
   const [before, after] = [kings({ name: "Riverton", seed: 1 }), kings({ name: "New", seed: 2 })];
-  const files = { "city.kings": after, "map.kings": later(2) };
+  const files = { "city.kings": after, "map.kings": mapOf("H") };
   const { root, fake, disk } = folderWith({
-    Riverton: { "city.kings": before, "map.kings": later(2), [SAVE]: toSave(files) },
+    Riverton: { "city.kings": before, "map.kings": mapOf("."), [SAVE]: toSave(files) },
   });
   // Looking at the list must not write anything.
   expect((await listCities(root))[0]).toMatchObject({ name: "New" });
@@ -187,20 +189,23 @@ test("a save cut off between two files is finished when the city opens", async (
   }
   const open = await openCity(root, "Riverton");
   expect(open.city).toMatchObject({ name: "New", seed: 2 });
+  expect(new Set(open.city.tiles)).toEqual(new Set(["homes"]));
   expect(contents(fake, "Riverton")).toEqual(files);
   await open.close();
 });
 
 test("a save that failed part way is written whole by the next one", async () => {
-  for (let step = 1; step <= 4; step++) {
+  for (let step = 1; step <= 5; step++) {
     const { root, fake, disk } = folderWith();
     const open = await createCity(root, { ...newCity("Riverton"), seed: 1 });
     const first = contents(fake, "Riverton");
     open.city.seed = 2;
+    open.city.tiles[0] = "road";
     disk.failAt = disk.steps + step;
     await expect(open.save()).rejects.toThrow();
     // Back to what was last saved, though the disk may already hold the newer one.
     open.city.seed = 1;
+    open.city.tiles[0] = "empty";
     await open.save();
     expect(contents(fake, "Riverton")).toEqual(first);
     await open.close();
@@ -241,9 +246,24 @@ test("a city with a file it can't use is listed with the reason and never writte
     [{ "city.kings": kings({ format: null }) }, "city.kings can't be read."],
     [{ "city.kings": good, "map.kings": "\0\0" }, "map.kings can't be read."],
     [
-      { "city.kings": good, "map.kings": kings({ format: 2 }) },
+      { "city.kings": good, "map.kings": kings({ format: 3 }) },
       "Made with a newer release. Reload the page to update.",
     ],
+    [{ "city.kings": kings({ format: 2 }) }, "map.kings is missing."],
+    ...[
+      kings({ format: 2 }),
+      kings({ format: 2, tiles: "." }),
+      kings({ format: 2, tiles: [] }),
+      kings({ format: 2, tiles: Array(64).fill(null) }),
+      mapOf(".", 64, 63),
+      mapOf(".", 63, 64),
+      mapOf(".", 65, 65),
+      mapOf("h"),
+      mapOf("?"),
+    ].map((map): [Contents, string] => [
+      { "city.kings": good, "map.kings": map },
+      "map.kings can't be read.",
+    ]),
     [{ "city.kings": kings({ version: 2 }) }, "Made with City Kings 2."],
     [{ "city.kings": good, [SAVE]: kings({ version: 2 }) }, "Made with City Kings 2."],
     [{ "city.kings": good, [SAVE]: kings({ files: { "../x.kings": "" } }) }, `${SAVE} can't`],
@@ -271,7 +291,7 @@ test("a file the browser can't read is not taken for a missing one", async () =>
   expect(disk.steps).toBe(0);
 });
 
-// Saved by the first release that could save. Never change these files: add a folder for each new format.
+// Each saved by the release that brought in that format. Never change these files: add a folder for each new format.
 const samples = import.meta.glob<string>("./samples/*/*.kings", {
   query: "?raw",
   import: "default",
@@ -283,20 +303,42 @@ test("a city from the first release still opens", async () => {
     Riverton: { "city.kings": samples["./samples/format-1/city.kings"]! },
   });
   const open = await openCity(root, "Riverton");
-  expect(open.city).toEqual({ name: "Riverton", seed: 526829584, width: 64, height: 64 });
+  expect(open.city).toEqual({
+    name: "Riverton",
+    seed: 526829584,
+    width: 64,
+    height: 64,
+    tiles: emptyLand(64, 64),
+  });
+  await open.close();
+});
+
+test("a city from the first release with a map opens exactly as it was saved", async () => {
+  const files = {
+    "city.kings": samples["./samples/format-2/city.kings"]!,
+    "map.kings": samples["./samples/format-2/map.kings"]!,
+  };
+  const { root } = folderWith({ Riverton: files });
+  const open = await openCity(root, "Riverton");
+  const { city } = open;
+  const count = (land: Land) => city.tiles.filter((tile) => tile === land).length;
+  expect(city).toMatchObject({ name: "Riverton", seed: 526829584, width: 64, height: 64 });
+  expect([count("road"), count("homes"), count("shops"), count("works")]).toEqual([39, 37, 6, 6]);
+  // Which way round it is: this road runs across, near the middle.
+  expect(city.tiles.slice(30 * 64 + 24, 30 * 64 + 39)).toEqual(Array(15).fill("road"));
   await open.close();
 });
 
 test("missing files and fields get defaults, and other files are left alone", async () => {
   const { root, fake } = folderWith({
     Old: { "city.kings": kings({}), "notes.txt": "mine", "._city.kings": "\0" },
-    NoCityFile: { "map.kings": later(1) },
+    NoCityFile: { "map.kings": mapOf("#") },
     Holiday: { "photo.jpg": "" },
   });
   expect((await listCities(root)).map((city) => city.folder).sort()).toEqual(["NoCityFile", "Old"]);
   const open = await openCity(root, "Old");
-  expect(open.city).toEqual({ name: "Old", seed: 0, width: 64, height: 64 });
-  open.city.width = 65;
+  expect(open.city).toEqual({ ...newCity("Old"), seed: 0 });
+  open.city.tiles[0] = "road";
   await open.save();
   expect(contents(fake, "Old")).toMatchObject({ "notes.txt": "mine", "._city.kings": "\0" });
   await open.close();

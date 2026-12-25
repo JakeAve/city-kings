@@ -12,7 +12,14 @@ export const COMMANDS = {
   "select-right": { label: "Select the lot to the right", keys: ["ArrowRight"] },
   "select-up": { label: "Select the lot above", keys: ["ArrowUp"] },
   "select-down": { label: "Select the lot below", keys: ["ArrowDown"] },
-  deselect: { label: "Clear the selection", keys: ["Escape"] },
+  "tool-road": { label: "Draw roads", keys: ["r"] },
+  "tool-homes": { label: "Mark land for Homes", keys: ["h"] },
+  "tool-shops": { label: "Mark land for Shops", keys: ["p"] },
+  "tool-works": { label: "Mark land for Works", keys: ["k"] },
+  "tool-bulldoze": { label: "Clear land", keys: ["b"] },
+  build: { label: "Start building, then build", keys: ["Enter"] },
+  cancel: { label: "Cancel, put the tool down or clear the selection", keys: ["Escape"] },
+  undo: { label: "Undo", keys: ["mod+z"] },
 } satisfies Record<string, Command>;
 
 export type CommandId = keyof typeof COMMANDS;
@@ -38,9 +45,13 @@ export function combo(event: Press, mac = onMac): string | null {
 
 const FIELDS = "input, textarea, select, [contenteditable]";
 
-/** Runs the action whose command has this key. Leaves the key alone if there is none, or if you are typing. */
+/**
+ * Runs the action whose command has this key. Leaves the key alone if there is none, if you are typing, or
+ * if a dialog is open over the page.
+ */
 export function runKey(event: KeyboardEvent, actions: Actions, mac = onMac) {
   if (event.defaultPrevented || (event.target as Element | null)?.closest?.(FIELDS)) return;
+  if (globalThis.document?.querySelector("dialog:modal")) return;
   const pressed = combo(event, mac);
   for (const [id, run] of Object.entries(actions)) {
     const { keys }: Command = COMMANDS[id as CommandId];

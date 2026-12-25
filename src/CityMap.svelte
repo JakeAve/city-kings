@@ -1,10 +1,13 @@
 <script lang="ts">
+  import { areaOf, build, NAMES, tally, undo, type Before, type Tool } from "./build";
   import type { City, Tile } from "./city";
-  import { COMMANDS, runKey, tooltip, type Actions } from "./commands";
+  import { COMMANDS, keyLabel, runKey, tooltip, type Actions } from "./commands";
   import { drawMap, mapColors, type Colors } from "./draw";
+  import Tools from "./Tools.svelte";
   import {
     CLOSEST,
     farthest,
+    nearestTile,
     openView,
     reveal,
     settle,
@@ -15,7 +18,8 @@
     type View,
   } from "./view";
 
-  let { city }: { city: City } = $props();
+  /** `onchange` is called after every change to the city. */
+  let { city, onchange }: { city: City; onchange: () => void } = $props();
 
   /** The canvas in CSS pixels, and in the screen's own. Null until it has been measured. */
   let screen = $state.raw<(Size & { pixels: Size; density: number }) | null>(null);
@@ -24,6 +28,31 @@
   let dragging = $state(false);
   let selected = $state.raw<Tile | null>(null);
   const hover = $derived(view && pointer && !dragging ? tileAt(view, pointer, city) : null);
+
+  let tool = $state.raw<Tool | null>(null);
+  /** Where a build began, with the mouse or with the keyboard. It isn't built until the player finishes it. */
+  let start = $state.raw<(Tile & { by: "mouse" | "keys" }) | null>(null);
+  const end = $derived.by(() => {
+    if (!start || !view) return null;
+    if (start.by === "keys") return selected;
+    return pointer && nearestTile(view, pointer, city);
+  });
+  /** The tiles the tool would change now, or the one under the pointer before a build has begun. */
+  const area = $derived.by(() => {
+    if (!tool) return null;
+    if (start) return end && areaOf(tool, start, end);
+    return hover && areaOf(tool, hover, hover);
+  });
+  /** Goes up with every change to the city, because Svelte can't see inside it. */
+  let edits = $state(0);
+  const result = $derived.by(() => {
+    void edits;
+    return tool && start && area ? tally(city, tool, area) : null;
+  });
+  const selectedLand = $derived.by(() => {
+    void edits;
+    return selected && NAMES[city.tiles[selected.row * city.width + selected.col]!];
+  });
 
   function live(canvas: HTMLCanvasElement) {
     let colors = $state.raw<Colors>(mapColors(canvas));
@@ -41,7 +70,11 @@
     const recolor = () => (colors = mapColors(canvas));
     theme.addEventListener("change", recolor);
     $effect(() => {
-      if (screen && view) drawMap(canvas, { city, view, ...screen, colors, hover, selected });
+      void edits;
+      const preview = tool && area && { tool, area, begun: !!start };
+      const under = start ? null : hover;
+      if (screen && view)
+        drawMap(canvas, { city, view, ...screen, colors, hover: under, selected, preview });
     });
     return () => {
       observer.disconnect();
@@ -70,18 +103,72 @@
     zoom(Math.exp(-by / 100), { x: event.offsetX, y: event.offsetY });
   }
 
+  function pick(next: Tool | null) {
+    tool = next;
+    start = null;
+  }
+
+  /** What was there before each build, latest last. Gone when the city is closed. */
+  const history: Before[] = [];
+
+  function changed() {
+    edits++;
+    onchange();
+  }
+
+  function finish() {
+    const before = tool && area && build(city, tool, area);
+    start = null;
+    if (!before) return;
+    history.push(before);
+    changed();
+  }
+
+  function takeBack() {
+    const before = history.pop();
+    if (!before) return;
+    undo(city, before);
+    changed();
+  }
+
+  /** The keyboard's way to drag: once to begin at the selected lot, and again to build. */
+  function use() {
+    if (!selected) step(0, 0);
+    if (start) finish();
+    else if (selected) start = { ...selected, by: "keys" };
+  }
+
+  function cancel() {
+    if (start) start = null;
+    else if (tool) tool = null;
+    else selected = null;
+  }
+
   /** Where a press began, or where a drag last was. */
   let press: Point | null = null;
   const SLIP = 4;
+  /** As `event.buttons` counts them. */
+  const [LEFT, MIDDLE] = [1, 4];
 
   function down(event: PointerEvent & { currentTarget: HTMLCanvasElement }) {
     if (event.button > 1) return;
-    press = { x: event.offsetX, y: event.offsetY };
+    pointer = { x: event.offsetX, y: event.offsetY };
+    if (tool && event.button === 0) {
+      const at = view && tileAt(view, pointer, city);
+      start = at && { ...at, by: "mouse" };
+      selected = null;
+    } else press = pointer;
     event.currentTarget.setPointerCapture(event.pointerId);
   }
 
   function move(event: PointerEvent) {
+    const last = pointer;
     pointer = { x: event.offsetX, y: event.offsetY };
+    if (start?.by === "mouse") {
+      // With two buttons down, letting go of one arrives here instead of as a button coming up.
+      if (event.button === 0 && !(event.buttons & LEFT)) finish();
+      else if (last && event.buttons & MIDDLE) pan(pointer.x - last.x, pointer.y - last.y);
+    }
     // A context menu can swallow the button coming up.
     if (!event.buttons) release();
     if (!press) return;
@@ -93,6 +180,10 @@
   }
 
   function up(event: PointerEvent) {
+    if (start?.by === "mouse" && event.button === 0) {
+      pointer = { x: event.offsetX, y: event.offsetY };
+      return finish();
+    }
     if (!press || dragging || event.button !== 0 || !view) return;
     selected = tileAt(view, { x: event.offsetX, y: event.offsetY }, city);
   }
@@ -100,6 +191,8 @@
   function release() {
     press = null;
     dragging = false;
+    // Already finished if the button came up on its own. Anything else must never build.
+    if (start?.by === "mouse") start = null;
   }
 
   function step(cols: number, rows: number) {
@@ -152,7 +245,15 @@
     "select-right": () => step(1, 0),
     "select-up": () => step(0, -1),
     "select-down": () => step(0, 1),
-    deselect: () => (selected = null),
+  };
+
+  const everywhere: Actions = {
+    "tool-road": () => pick("road"),
+    "tool-homes": () => pick("homes"),
+    "tool-shops": () => pick("shops"),
+    "tool-works": () => pick("works"),
+    "tool-bulldoze": () => pick("bulldoze"),
+    undo: takeBack,
   };
 
   function keydown(event: KeyboardEvent) {
@@ -163,69 +264,121 @@
       if (!gliding) glide(performance.now());
       event.preventDefault();
     }
-    runKey(event, actions);
+    runKey(event, tool ? { ...actions, build: use } : actions);
   }
+
+  const key = (id: "build" | "cancel" | "undo") => keyLabel(COMMANDS[id].keys[0]);
+  const lots = (count: number) => (count === 1 ? "1 lot" : `${count.toLocaleString()} lots`);
+  const headline = $derived.by(() => {
+    if (!tool || !result) return tool && NAMES[tool];
+    if (tool === "bulldoze")
+      return result.changed ? `Clear ${lots(result.changed)}` : "Nothing to clear";
+    return result.changed ? `${NAMES[tool]}: ${lots(result.changed)}` : "Nothing to build";
+  });
+
+  const lotName = ({ col, row }: Tile) => `Lot ${col + 1} · ${row + 1}`;
+  /** Beside the headline, whichever matters most now. */
+  const aside = $derived.by(() => {
+    void edits;
+    if (result) {
+      if (!result.roads) return "";
+      return result.roads === 1 ? "1 road stays" : `${result.roads.toLocaleString()} roads stay`;
+    }
+    if (selected) return `${selectedLand}, ${lotName(selected).toLowerCase()}`;
+    return history.length ? `${key("undo")} undoes` : "";
+  });
 </script>
 
-<main class="panel">
-  <!-- Without this role a screen reader keeps the arrow keys for itself. -->
-  <!-- svelte-ignore a11y_no_interactive_element_to_noninteractive_role -->
-  <canvas
-    class={{ dragging }}
-    tabindex="0"
-    role="application"
-    aria-label="City map. Arrow keys select a lot."
-    {@attach live}
-    onwheel={wheel}
-    onpointerdown={down}
-    onpointermove={move}
-    onpointerup={up}
-    onlostpointercapture={release}
-    onpointerleave={() => (pointer = null)}
-    onkeydown={keydown}
-    onkeyup={(event) => held.delete(event.code)}
-    onblur={() => held.clear()}
-  ></canvas>
+<svelte:window
+  onkeydown={(event) => runKey(event, tool || selected ? { ...everywhere, cancel } : everywhere)}
+/>
 
-  <!-- At the limit these are aria-disabled, because a disabled button loses focus and its keys with it. -->
-  <div class="zoom">
-    <button
-      type="button"
-      aria-label={COMMANDS["zoom-in"].label}
-      title={tooltip("zoom-in")}
-      aria-disabled={!!view && view.scale >= CLOSEST}
-      onclick={zooms["zoom-in"]}
-      onkeydown={(event) => runKey(event, zooms)}
-    >
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-    </button>
-    <button
-      type="button"
-      aria-label={COMMANDS["zoom-out"].label}
-      title={tooltip("zoom-out")}
-      aria-disabled={!!view && !!screen && view.scale <= farthest(city, screen)}
-      onclick={zooms["zoom-out"]}
-      onkeydown={(event) => runKey(event, zooms)}
-    >
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /></svg>
-    </button>
-  </div>
+<div class="play">
+  <Tools {tool} onpick={pick} />
+  <main class="panel">
+    <!-- Without this role a screen reader keeps the arrow keys for itself. -->
+    <!-- svelte-ignore a11y_no_interactive_element_to_noninteractive_role -->
+    <canvas
+      class={{ dragging, building: tool }}
+      tabindex="0"
+      role="application"
+      aria-label="City map. Arrow keys select a lot. With a tool, {key(
+        'build',
+      )} starts and finishes a build."
+      {@attach live}
+      onwheel={wheel}
+      onpointerdown={down}
+      onpointermove={move}
+      onpointerup={up}
+      onlostpointercapture={release}
+      onpointerleave={() => (pointer = null)}
+      onkeydown={keydown}
+      onkeyup={(event) => held.delete(event.code)}
+      onblur={() => held.clear()}
+    ></canvas>
 
-  <div class="lot" role="status">
-    {#if selected}
-      <div class="panel">
-        <strong>Empty land</strong>
-        <span>Lot {selected.col + 1} · {selected.row + 1}</span>
-      </div>
-    {/if}
-  </div>
-</main>
+    <!-- At the limit these are aria-disabled, because a disabled button loses focus and its keys with it. -->
+    <div class="zoom">
+      <button
+        type="button"
+        aria-label={COMMANDS["zoom-in"].label}
+        title={tooltip("zoom-in")}
+        aria-disabled={!!view && view.scale >= CLOSEST}
+        onclick={zooms["zoom-in"]}
+        onkeydown={(event) => runKey(event, zooms)}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+      </button>
+      <button
+        type="button"
+        aria-label={COMMANDS["zoom-out"].label}
+        title={tooltip("zoom-out")}
+        aria-disabled={!!view && !!screen && view.scale <= farthest(city, screen)}
+        onclick={zooms["zoom-out"]}
+        onkeydown={(event) => runKey(event, zooms)}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /></svg>
+      </button>
+    </div>
+
+    <div class="lot" role="status">
+      {#if tool}
+        <div class="panel tool">
+          <div class="row">
+            <strong>{headline}</strong>
+            <span>{aside}</span>
+          </div>
+          {#if start}
+            <span>
+              {start.by === "mouse" ? "Let go" : `Press ${key("build")}`} to
+              {tool === "bulldoze" ? "clear" : "build"}. {key("cancel")} cancels.
+            </span>
+          {:else}
+            <span>Drag on the map or press {key("build")}. {key("cancel")} puts it down.</span>
+          {/if}
+        </div>
+      {:else if selected}
+        <div class="panel row">
+          <strong>{selectedLand}</strong>
+          <span>{lotName(selected)}</span>
+        </div>
+      {/if}
+    </div>
+  </main>
+</div>
 
 <style>
+  .play {
+    display: flex;
+    flex: 1;
+    gap: var(--space-3);
+    min-height: 0;
+  }
+
   main {
     position: relative;
     flex: 1;
-    min-height: 0;
+    min-width: 0;
     overflow: hidden;
   }
 
@@ -235,6 +388,10 @@
     width: 100%;
     height: 100%;
     border-radius: calc(var(--radius-lg) - var(--border-width));
+  }
+
+  canvas.building {
+    cursor: crosshair;
   }
 
   canvas.dragging {
@@ -296,20 +453,36 @@
 
   .lot {
     right: var(--space-3);
+    /* Nothing here can be clicked, so a drag goes on under it. */
+    pointer-events: none;
   }
 
   .lot .panel {
+    box-sizing: border-box;
+    width: 16rem;
+    padding: var(--space-4);
+  }
+
+  /* Two lines have to fit in the map's margin, or they would hide its corner. */
+  .lot .tool {
+    width: 26rem;
+    padding: var(--space-2) var(--space-4);
+    white-space: nowrap;
+  }
+
+  .row {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    width: 16rem;
-    box-sizing: border-box;
-    padding: var(--space-4);
+  }
+
+  .lot strong,
+  .lot span {
+    font-variant-numeric: tabular-nums;
   }
 
   .lot span {
     color: var(--color-text-muted);
     font-size: var(--text-sm);
-    font-variant-numeric: tabular-nums;
   }
 </style>

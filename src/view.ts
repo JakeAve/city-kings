@@ -59,6 +59,12 @@ export function tileAt(view: View, at: Point, city: City): Tile | null {
   return onMap ? { col, row } : null;
 }
 
+/** The tile a drag has reached. Past the map's edge that is the closest one. */
+export function nearestTile(view: View, at: Point, city: City): Tile {
+  const index = (from: number, count: number) => clamp(Math.floor(from / view.scale), 0, count - 1);
+  return { col: index(at.x - view.x, city.width), row: index(at.y - view.y, city.height) };
+}
+
 /** Moves the view just enough to show a tile clear of the screen's edges. */
 export function reveal(view: View, tile: Tile, city: City, screen: Size): View {
   const { scale } = view;

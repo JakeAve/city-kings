@@ -44,7 +44,7 @@ test("a command's key runs its action and is kept from the browser", () => {
   const zoomIn = vi.fn();
   for (const key of COMMANDS["zoom-in"].keys) {
     const { pressed, preventDefault } = event(key);
-    runKey(pressed, { "zoom-in": zoomIn, deselect: () => expect.unreachable() });
+    runKey(pressed, { "zoom-in": zoomIn, cancel: () => expect.unreachable() });
     expect(preventDefault).toHaveBeenCalledOnce();
   }
   expect(zoomIn).toHaveBeenCalledTimes(2);
