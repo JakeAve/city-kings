@@ -1,7 +1,15 @@
 <script lang="ts">
   import { Autosave } from "./autosave.svelte";
   import CityMap from "./CityMap.svelte";
-  import { copyCity, explain, mayWrite, pickFolder, type Folder, type OpenCity } from "./folder";
+  import {
+    copyCity,
+    explain,
+    mayWrite,
+    pickFolder,
+    rememberFolder,
+    type Folder,
+    type OpenCity,
+  } from "./folder";
   import Start from "./Start.svelte";
 
   let root = $state.raw<Folder | null>(null);
@@ -43,6 +51,7 @@
       const old = open!;
       open = await copyCity(folder, old.city);
       root = folder;
+      await rememberFolder(folder);
       await old.close();
       await autosave.now();
     });

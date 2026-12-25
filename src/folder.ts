@@ -232,7 +232,7 @@ export function folderName(name: string): string {
 
 export const canPickFolder = () => "showDirectoryPicker" in globalThis;
 
-/** Lets the player choose the cities folder, and remembers it. */
+/** Lets the player choose the cities folder. Call `rememberFolder` once it has proved usable. */
 export async function pickFolder(): Promise<Folder> {
   const root = await showDirectoryPicker({
     mode: "readwrite",
@@ -242,10 +242,12 @@ export async function pickFolder(): Promise<Folder> {
   for await (const [name, handle] of root.entries())
     if (handle.kind === "file" && isKings(name))
       throw new Refused("That's a city's own folder. Choose the folder that holds it.");
-  // If storage is blocked, the player only has to choose again next time.
-  await storage("readwrite", (store) => store.put(root, "cities")).catch(() => {});
   return root;
 }
+
+/** If storage is blocked, the player only has to choose again next time. */
+export const rememberFolder = (root: Folder): Promise<unknown> =>
+  storage("readwrite", (store) => store.put(root, "cities")).catch(() => {});
 
 export const rememberedFolder = (): Promise<Folder | null> =>
   storage<Folder | undefined>("readonly", (store) => store.get("cities")).then(

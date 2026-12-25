@@ -9,6 +9,7 @@
     openCity,
     pickFolder,
     rememberedFolder,
+    rememberFolder,
     type Folder,
     type Listed,
     type OpenCity,
@@ -69,7 +70,11 @@
   if (canPickFolder()) void begin();
 
   async function choose() {
-    error = await attempt("that folder", async () => list(await pickFolder()));
+    error = await attempt("that folder", async () => {
+      const folder = await pickFolder();
+      await list(folder);
+      await rememberFolder(folder);
+    });
   }
 
   async function reopen() {
@@ -101,7 +106,10 @@
           onopen(await createCity(folder, newCity(name.trim()))),
         )
       : "Give your city a name.";
-    if (nameError) field?.focus();
+    if (!nameError) return;
+    field?.focus();
+    // A first save that failed late has still left a city that opens.
+    cities = await listCities(folder).catch(() => cities);
   }
 </script>
 
