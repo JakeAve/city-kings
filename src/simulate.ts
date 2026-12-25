@@ -27,18 +27,14 @@ export type Demand = {
   wants: number;
   /** Lots shrink above this. Between `wants` and here nothing changes, so they don't flicker. */
   most: number;
-  lots: number;
 };
 
 /** Worked out from the buildings each time and never kept, so it can't disagree with them. */
 export function demand({ tiles, sizes }: City): Record<Zone, Demand> {
   const has = { homes: 0, shops: 0, works: 0 };
-  const lots = { homes: 0, shops: 0, works: 0 };
   for (let at = 0; at < tiles.length; at++) {
     const land = tiles[at]!;
-    if (!isZone(land)) continue;
-    has[land] += HOLDS[land][sizes[at]!]!;
-    lots[land]++;
+    if (isZone(land)) has[land] += HOLDS[land][sizes[at]!]!;
   }
   const wants = {
     homes: (has.shops + has.works) * PEOPLE_PER_JOB + SETTLERS,
@@ -49,7 +45,6 @@ export function demand({ tiles, sizes }: City): Record<Zone, Demand> {
     has: has[zone],
     wants: wants[zone],
     most: wants[zone] * SPARE + SPARE_ROOM[zone],
-    lots: lots[zone],
   });
   return { homes: of("homes"), shops: of("shops"), works: of("works") };
 }
@@ -86,12 +81,18 @@ export function tick(city: City): boolean {
   const { seed, day, tiles, sizes } = city;
   // Everything is decided from the city as the day began, so no lot can matter to a later one.
   const today = demand(city);
+  // Lots no road reaches don't count, or zoning a lot of land early would slow down the rest.
+  const near = tiles.map((land, at) => isZone(land) && nearRoad(city, at));
+  const lots = { homes: 0, shops: 0, works: 0 };
+  tiles.forEach((land, at) => {
+    if (near[at] && isZone(land)) lots[land]++;
+  });
   const grow = { homes: 0, shops: 0, works: 0 };
   const shrink = { homes: 0, shops: 0, works: 0 };
   for (const zone of ZONES) {
-    const { has, wants, most, lots } = today[zone];
-    grow[zone] = pace(wants - has, zone, lots);
-    shrink[zone] = pace(has - most, zone, lots) * SHRINK_PACE;
+    const { has, wants, most } = today[zone];
+    grow[zone] = pace(wants - has, zone, lots[zone]);
+    shrink[zone] = pace(has - most, zone, lots[zone]) * SHRINK_PACE;
   }
 
   let changed = false;
@@ -101,7 +102,7 @@ export function tick(city: City): boolean {
     const luck = chance(seed, day, at);
     if (luck >= FASTEST) continue;
     const size = sizes[at]!;
-    const road = nearRoad(city, at);
+    const road = near[at]!;
     if (road && size < BIGGEST && luck < grow[land] / (size + 1)) sizes[at] = size + 1;
     else if (size && luck < (road ? shrink[land] : FASTEST * SHRINK_PACE)) sizes[at] = size - 1;
     else continue;

@@ -33,7 +33,8 @@
   });
 </script>
 
-<svelte:window onkeydown={(event) => runKey(event, actions)} />
+<!-- Holding Space must not pause and carry on over and over. -->
+<svelte:window onkeydown={(event) => !event.repeat && runKey(event, actions)} />
 
 <div class="stat">
   <strong>{game.demand.homes.has.toLocaleString()}</strong>

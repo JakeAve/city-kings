@@ -98,6 +98,16 @@ test("without a road nothing grows, and what is there empties", () => {
   expect(city.sizes).toEqual(Array(8).fill(0));
 });
 
+test("zoned land that no road reaches doesn't slow down the rest", () => {
+  const rows = (zoned: number) =>
+    Array.from({ length: 64 }, (_, row) => (row ? (row <= zoned ? "H" : ".") : "#").repeat(64));
+  const [strip, whole] = [cityOf(...rows(3)), cityOf(...rows(63))];
+  run(strip, 60);
+  run(whole, 60);
+  expect(people(strip)).toBeGreaterThan(50);
+  expect(whole.sizes).toEqual(strip.sizes);
+});
+
 test("land and roads never change by themselves, and only zones have buildings", () => {
   const city = streets(32, "H.SW");
   const land = [...city.tiles];

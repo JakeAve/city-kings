@@ -65,6 +65,8 @@
   }
 
   async function leave() {
+    // Days that passed while it was being saved would be lost.
+    game?.setSpeed(0);
     await autosave.now();
     if (autosave.state === "failed") return showNotSaved();
     const old = open;
