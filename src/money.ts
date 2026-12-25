@@ -23,10 +23,10 @@ function count(into: Counts, city: City, has: Has, days = 1) {
   into.roads += roadsIn(city) * days;
 }
 
-/** Turns counts into dollars. What the city pays is below 0. */
-function billFor({ homes, shops, works, roads, building }: Counts): Bill {
+/** Turns counts into dollars, for a city with these funds. What the city pays is below 0. */
+function billFor({ homes, shops, works, roads, building }: Counts, funds: number): Bill {
   const tax = (counted: number) => Math.round((counted * FULL_TAX) / 100 / DAYS_IN_MONTH);
-  return {
+  const bill = {
     homes: tax(homes),
     shops: tax(shops),
     works: tax(works),
@@ -36,22 +36,23 @@ function billFor({ homes, shops, works, roads, building }: Counts): Bill {
     building: 0 - building,
     letOff: 0,
   };
+  bill.letOff = Math.max(0, -MOST_OWED - funds - toPay(bill));
+  return bill;
 }
 
 /** How much a bill changes the funds by. */
 export const total = (bill: Bill) => Object.values(bill).reduce((sum, line) => sum + line, 0);
+
+/** The same, without what was built, because that was paid for at the time. */
+const toPay = (bill: Bill) => total(bill) - bill.building;
 
 /** Counts a day that has just gone by, from what the city had as it began. The last day of a month pays it all. */
 export function passDay(city: City, has: Has) {
   const { money } = city;
   count(money.month, city, has);
   if (city.day % DAYS_IN_MONTH) return;
-  const bill = billFor(money.month);
-  // Builds were paid for as they were built.
-  const funds = money.funds + total(bill) - bill.building;
-  bill.letOff = Math.max(0, -MOST_OWED - funds);
-  money.funds = funds + bill.letOff;
-  money.last = bill;
+  money.last = billFor(money.month, money.funds);
+  money.funds += toPay(money.last);
   money.month = newMoney().month;
 }
 
@@ -59,7 +60,7 @@ export function passDay(city: City, has: Has) {
 export function expected(city: City, has: Has): Bill {
   const { month } = newMoney();
   count(month, city, has, DAYS_IN_MONTH);
-  return billFor(month);
+  return billFor(month, city.money.funds);
 }
 
 /** More for a city from before there was money, if it would lose some, so that the player has time to act. */

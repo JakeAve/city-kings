@@ -188,6 +188,7 @@ test("a careless city runs short, and clearing roads gets it out of debt within 
   expect(broke).toBeLessThan(18);
   expect(city.money.funds).toBe(-MOST_OWED);
   expect(city.money.last!.letOff).toBeGreaterThan(0);
+  expect(next(city)).toBe(0);
   drag(city, "bulldoze", [0, 0, 62, 6]);
   months(city, 11);
   expect(city.money.funds).toBeGreaterThan(0);

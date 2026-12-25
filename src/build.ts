@@ -108,8 +108,9 @@ export function build(city: City, tool: Tool, area: Area): Before | null {
 export const canUndo = (city: City, { day }: Before) => city.day - day <= DAYS_IN_YEAR;
 
 /**
- * Puts back what a build changed, with the buildings that were there, and gives back exactly what it cost. Only right for the latest build that hasn't
- * been undone. Time changes only sizes, so any other land in the area is as the build found it and stays as it is.
+ * Puts back what a build changed, with the buildings that were there, and gives back exactly what it cost. Only right
+ * for the latest build that hasn't been undone. Time changes only sizes, so any other land in the area is as the build
+ * found it and stays as it is.
  */
 export function undo(city: City, { area, tiles, sizes, cost }: Before) {
   pay(city, -cost);

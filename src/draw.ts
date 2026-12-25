@@ -38,7 +38,10 @@ export type Scene = {
   colors: Colors;
   hover: Tile | null;
   selected: Tile | null;
-  /** What the tool would build now. `begun` once a drag has started, before that it only follows the pointer. `refused` if it costs too much. */
+  /**
+   * What the tool would build now. `begun` once a drag has started, before that it only follows the pointer.
+   * `refused` if it costs too much.
+   */
   preview: { tool: Tool; area: Area; begun: boolean; refused: boolean } | null;
 };
 

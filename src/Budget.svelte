@@ -32,7 +32,9 @@
     { line: "letOff", label: "Upkeep let off" },
   ];
   /** Most cities never have any upkeep let off, so that line only shows when there was some. */
-  const lines = $derived(LINES.filter(({ line }) => line !== "letOff" || money.last?.letOff));
+  const lines = $derived(
+    LINES.filter(({ line }) => line !== "letOff" || money.last?.letOff || money.next.letOff),
+  );
 </script>
 
 <svelte:window onkeydown={(event) => runKey(event, { budget: show })} />
@@ -75,7 +77,7 @@
         <tr>
           <th scope="row">{label}</th>
           <td>{money.last ? change(money.last[line]) : "–"}</td>
-          <td>{line === "building" || line === "letOff" ? "–" : change(money.next[line])}</td>
+          <td>{line === "building" ? "–" : change(money.next[line])}</td>
         </tr>
       {/each}
     </tbody>

@@ -279,7 +279,10 @@
     runKey(event, tool && start?.by !== "mouse" ? { ...actions, build: use } : actions);
   }
 
-  /** Gives the keys back to the map after a mouse click, or Space would press that button instead of pausing. */
+  /**
+   * Gives the keys back to the map after a mouse click, or Space would press that button instead of pausing. Runs before
+   * the button's own click, because a dialog that it opens gives the focus back to whatever had it.
+   */
   function clicked(event: MouseEvent) {
     // A button pressed with the keyboard also clicks, but counts no clicks, and it keeps its focus.
     if (event.detail && (event.target as Element).closest("button")) map?.focus();
@@ -319,7 +322,7 @@
 </script>
 
 <svelte:window
-  onclick={clicked}
+  onclickcapture={clicked}
   onkeydown={(event) => runKey(event, tool || selected ? { ...everywhere, cancel } : everywhere)}
 />
 
