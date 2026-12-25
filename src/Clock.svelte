@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { POWER_WARNING } from "./balance";
   import Budget from "./Budget.svelte";
   import { COMMANDS, runKey, tooltip, type Actions, type CommandId } from "./commands";
   import type { Game, Speed } from "./game.svelte";
@@ -8,6 +9,17 @@
 
   const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
   const date = $derived(dateOf(game.day));
+
+  /** How much power is in use, in words that change before it runs out. */
+  const power = $derived.by(() => {
+    const { makes, needs, spare, short } = game.power;
+    if (short)
+      return { state: "short", says: needs > makes ? "short of power" : "some not joined" };
+    if (!makes) return { state: "", says: "power" };
+    if (!spare) return { state: "low", says: "power full" };
+    if (needs >= makes * POWER_WARNING) return { state: "low", says: "power nearly full" };
+    return { state: "", says: "power used" };
+  });
 
   const SPEEDS: { id: CommandId; speed: Speed }[] = [
     { id: "speed-1", speed: 1 },
@@ -41,6 +53,16 @@
 <div class="stat">
   <strong>{game.demand.homes.has.toLocaleString()}</strong>
   <span>people</span>
+</div>
+<div class={["stat", "power", power.state]}>
+  <strong>
+    {#if game.power.makes || game.power.needs}
+      {game.power.needs.toLocaleString()} / {game.power.makes.toLocaleString()}
+    {:else}
+      None
+    {/if}
+  </strong>
+  <span>{power.says}</span>
 </div>
 <div class="stat">
   <strong>{date.day + 1} {MONTHS[date.month]}</strong>
@@ -82,6 +104,20 @@
   .stat span {
     color: var(--color-text-muted);
     font-size: var(--text-sm);
+  }
+
+  .power {
+    min-width: 8rem;
+  }
+
+  .low,
+  .low span {
+    color: var(--color-warn);
+  }
+
+  .short,
+  .short span {
+    color: var(--color-danger);
   }
 
   .speeds {

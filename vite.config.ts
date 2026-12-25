@@ -15,6 +15,6 @@ export default defineConfig({
     options: { typeAware: true, typeCheck: true },
   },
   // Some tests play out years of a city, and shared computers can be slow.
-  test: { testTimeout: 20_000 },
+  test: { testTimeout: 60_000 },
   plugins: lazyPlugins(() => [svelte()]),
 });

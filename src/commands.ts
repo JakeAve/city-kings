@@ -25,6 +25,7 @@ export const COMMANDS = {
   undo: { label: "Undo", keys: ["mod+z"] },
   "layer-value": { label: "Show land value", keys: ["v"] },
   "layer-pollution": { label: "Show pollution", keys: ["o"] },
+  "layer-power": { label: "Show power", keys: ["e"] },
   budget: { label: "Monthly budget", keys: ["m"] },
   pause: { label: "Pause or carry on", keys: ["Space"] },
   "speed-1": { label: "Speed 1", keys: ["1"] },

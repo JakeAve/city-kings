@@ -13,7 +13,7 @@ export const isZone = (land: Land): land is Zone =>
 
 /** Buildings that cover several lots. */
 export type Big = keyof typeof SIDES;
-export const isBig = (land: string): land is Big => land in SIDES;
+export const isBig = (land: string): land is Big => land === "coal" || land === "solar";
 
 /** What this month has come to so far, all whole numbers. */
 export type Counts = {
@@ -25,6 +25,8 @@ export type Counts = {
   roads: number;
   /** The same for parks. */
   parks: number;
+  /** Every day's upkeep for plants, in dollars a month, added up. */
+  power: number;
   /** Dollars spent on building, less what undo gave back. */
   building: number;
 };
@@ -37,6 +39,7 @@ export type Bill = {
   grant: number;
   roads: number;
   parks: number;
+  power: number;
   building: number;
   /** Upkeep the city didn't have to pay, because it already owed the most it can. */
   letOff: number;
@@ -129,7 +132,7 @@ export const noBuildings = (width: number, height: number): number[] =>
 export const newMoney = (): Money => ({
   funds: START_FUNDS,
   tax: USUAL_TAX,
-  month: { homes: 0, shops: 0, works: 0, roads: 0, parks: 0, building: 0 },
+  month: { homes: 0, shops: 0, works: 0, roads: 0, parks: 0, power: 0, building: 0 },
   last: null,
 });
 

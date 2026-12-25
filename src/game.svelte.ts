@@ -2,6 +2,7 @@ import type { Autosave } from "./autosave.svelte";
 import { DAYS_A_SECOND } from "./balance";
 import type { Bill, City, Money, Zone } from "./city";
 import { expected } from "./money";
+import { powerOf, type Power } from "./power";
 import { demand, tick, type Demand } from "./simulate";
 
 export type Speed = 0 | 1 | 2 | 3;
@@ -16,6 +17,7 @@ export class Game {
   /** Goes up when land or buildings change, because Svelte can't see inside the city. */
   edits = $state.raw(0);
   demand = $state.raw<Record<Zone, Demand>>()!;
+  power = $state.raw<Power>()!;
 
   /** The city's money, and what a month like today would bring. */
   money = $state.raw<Pick<Money, "funds" | "tax" | "last"> & { next: Bill }>()!;
@@ -31,9 +33,10 @@ export class Game {
   constructor(city: City, autosave: Pick<Autosave, "changed" | "aged">) {
     this.city = city;
     this.day = city.day;
-    this.demand = demand(city);
-    this.#count();
+    this.#look();
     this.#autosave = autosave;
+    // The player may not know yet that it needs a plant, as in a city from before there was power.
+    if (this.power.short) this.speed = 0;
   }
 
   /** Call this after every change the player makes to the city. */
@@ -44,7 +47,12 @@ export class Game {
 
   #edited() {
     this.edits++;
+    this.#look();
+  }
+
+  #look() {
     this.demand = demand(this.city);
+    this.power = powerOf(this.city);
     this.#count();
   }
 

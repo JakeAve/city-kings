@@ -56,7 +56,7 @@
   .rail {
     flex: none;
     box-sizing: border-box;
-    width: 13rem;
+    width: 14rem;
     overflow-y: auto;
   }
 
@@ -103,12 +103,13 @@
 
   .ghost .coal,
   .ghost .solar {
-    color: var(--color-map-plant);
+    color: var(--color-map-power);
   }
 
   .name {
     flex: 1;
     text-align: left;
+    white-space: nowrap;
   }
 
   .price,

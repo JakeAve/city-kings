@@ -58,9 +58,9 @@ export const LAND_GRADES = [
 /** Land can drop this far below what a building's size needs before it shrinks, so buildings don't flicker. */
 export const LAND_SLACK = 5;
 
-/** How far Works pollute, in lots, diagonals included. */
+/** How far Works and coal plants pollute, in lots, diagonals included. */
 export const POLLUTION_REACH = 5;
-/** What Works take off the land value for each size they are and each lot they are nearer than just out of reach. */
+/** What Works take off the land value for each size they are, and plants for each point of `pollution`, for each lot they are nearer than just out of reach. */
 export const POLLUTION_STEP = 0.3;
 /** What pollution is called, by what it takes off the land value. */
 export const POLLUTION_GRADES = [
@@ -75,8 +75,31 @@ export const PARK_REACH = 3;
 /** What a park adds to the land value for each lot it is nearer than just out of reach. */
 export const PARK_STEP = 10;
 
+/**
+ * What a building on one lot uses at each size. The smallest needs none, so a city without a plant still has people, and
+ * one in debt can clear its last plant and recover. The biggest Homes and Shops use far more for each person.
+ */
+export const POWER_USE = {
+  homes: [0, 0, 1, 2, 8],
+  shops: [0, 0, 1, 2, 8],
+  works: [0, 0, 1, 5],
+} as const;
+/** The part of its power in use from which a city is told that it is nearly out. */
+export const POWER_WARNING = 0.9;
+/** How likely a lot without power is to shrink in a day, unless something else shrinks it faster. */
+export const POWERLESS_PACE = 0.0025;
+
 /** Buildings that cover a square of lots, and how many lots wide and high each is. */
 export const SIDES = { coal: 3, solar: 4 } as const;
+
+/**
+ * What a plant makes, what it costs each month, and how much each of its lots pollutes, where Works count as their size.
+ * Coal is cheap to build and small. Solar is cheap to run and clean, but dear, and needs twice the land for its power.
+ */
+export const PLANTS = {
+  coal: { makes: 600, upkeep: 150, pollution: 4 },
+  solar: { makes: 500, upkeep: 50, pollution: 0 },
+} as const;
 
 /** What a new city starts with, in dollars. Every amount of money is in whole dollars. */
 export const START_FUNDS = 10_000;

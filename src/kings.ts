@@ -15,6 +15,7 @@ import {
   type Money,
 } from "./city";
 import { helpFor } from "./money";
+import { fundsForPower } from "./power";
 import { demand } from "./simulate";
 
 const GAME = "city-kings";
@@ -23,8 +24,9 @@ const VERSION = 1;
 /** Add one in any release that adds a field or a file, so an older page never drops what it doesn't know. */
 const FORMAT = 6;
 
-/** The first format with parks in it. */
+/** The first formats with parks, and with power, in them. */
 const PARKS_FROM = 5;
+const POWER_FROM = 6;
 
 /** Holds a whole save while it is being written. See `writeFiles`. */
 export const SAVE = "save.kings";
@@ -91,14 +93,27 @@ const BUILDINGS = "buildings.kings";
 const SIZES = new Map(Array.from({ length: BIGGEST + 1 }, (_, size) => [`${size}`, size]));
 
 const MONEY = "money.kings";
-const COUNTS = ["homes", "shops", "works", "roads", "parks", "building"] as const;
-const LINES = ["homes", "shops", "works", "grant", "roads", "parks", "building", "letOff"] as const;
+const COUNTS = ["homes", "shops", "works", "roads", "parks", "power", "building"] as const;
+const LINES = [
+  "homes",
+  "shops",
+  "works",
+  "grant",
+  "roads",
+  "parks",
+  "power",
+  "building",
+  "letOff",
+] as const;
 
 /** Refuses anything missing or wrong, because a guess would be saved over the real one. */
 function fromMoney({ format, funds, tax, ...rest }: Fields): Money {
-  // Before there were parks, no month could have any.
-  const old = (value: unknown) =>
-    (format as number) < PARKS_FROM && isFields(value) ? { ...value, parks: 0 } : value;
+  // Before there were parks or power, no month could have any.
+  const none = {
+    ...((format as number) < PARKS_FROM && { parks: 0 }),
+    ...((format as number) < POWER_FROM && { power: 0 }),
+  };
+  const old = (value: unknown) => (isFields(value) ? { ...value, ...none } : value);
   const [month, last] = [old(rest.month), old(rest.last)];
   const whole = (value: unknown) => isWhole(value, -Infinity, Infinity);
   const has = (value: unknown, names: readonly string[]): value is Fields =>
@@ -190,6 +205,7 @@ export function fromFiles(files: Files, folder: string): City {
   const money = saved ? fromMoney(saved) : newMoney();
   const city = { name, seed, width, height, tiles, sizes, day, money };
   if (!saved) money.funds += helpFor(city, demand(city));
+  if (format < POWER_FROM) money.funds = fundsForPower(city);
   return city;
 }
 

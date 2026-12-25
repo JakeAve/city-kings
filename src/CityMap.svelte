@@ -1,6 +1,6 @@
 <script lang="ts">
   import { areaOf, build, canUndo, NAMES, tally, undo, type Before, type Tool } from "./build";
-  import { isBig, isZone, type Building, type Tile } from "./city";
+  import { bigIn, isBig, isZone, type Area, type Building, type Tile } from "./city";
   import { COMMANDS, keyLabel, runKey, tooltip, type Actions } from "./commands";
   import {
     HOLDS,
@@ -8,13 +8,17 @@
     LAND_VALUE,
     PARK_REACH,
     PARK_UPKEEP,
+    PLANTS,
     POLLUTION_GRADES,
+    POLLUTION_REACH,
     PRICES,
+    ROAD_REACH,
   } from "./balance";
   import { drawMap, LAYER_TINTS, mapColors, type Colors, type Layer } from "./draw";
   import type { Game } from "./game.svelte";
   import { gradeOf, landOf } from "./land";
   import { change, dollars } from "./money";
+  import { roadsNear } from "./power";
   import { outlook } from "./simulate";
   import Tools from "./Tools.svelte";
   import {
@@ -71,21 +75,42 @@
   const LAYERS = {
     value: { name: "Land value", grades: LAND_GRADES, dots: 1 },
     pollution: { name: "Pollution", grades: POLLUTION_GRADES, dots: 0 },
+    // In the order of what a lot gets, in power.ts.
+    power: {
+      name: "Power",
+      grades: [{ name: "Not joined" }, { name: "Going without" }, { name: "Powered" }],
+      dots: 0,
+    },
   } as const;
   let shown = $state.raw<Layer["color"] | null>(null);
   const layer = $derived.by((): Layer | null => {
     if (!shown) return null;
     const color = shown;
+    if (color === "power")
+      return { color, dots: 0, grades: game.power.lots, carries: game.power.carries };
     const { grades, dots } = LAYERS[color];
     return { color, dots, grades: city.tiles.map((_, at) => gradeOf(land(at)[color], grades)) };
   });
   const show = (next: Layer["color"]) => () => (shown = shown === next ? null : next);
+  /** Whether a road is near enough to carry the power of a plant here. */
+  const joined = (area: Area) => !roadsNear(city, area).next().done;
   /** What is on the selected lot, how good its land is and why, and how it is doing if something can grow there. */
   const lot = $derived.by(() => {
     void game.edits;
     if (!selected) return null;
     const at = selected.row * city.width + selected.col;
     const on = city.tiles[at]!;
+    if (isBig(on)) {
+      const { makes, upkeep, pollution } = PLANTS[on];
+      const { col, row } = selected;
+      const [plant] = bigIn(city, { left: col, top: row, right: col, bottom: row });
+      const dirt = pollution ? `Pollutes up to ${POLLUTION_REACH} lots away.` : "Doesn't pollute.";
+      return {
+        what: NAMES[on],
+        worth: `Makes ${makes} power and costs ${dollars(upkeep)} a month.`,
+        outlook: joined(plant!) ? dirt : `No road within ${ROAD_REACH} lots to carry its power.`,
+      };
+    }
     const { value, parks, pollution } = land(at);
     const why = [
       `${LAND_VALUE.plain}`,
@@ -102,7 +127,7 @@
     return {
       what: `${NAMES[on]}: ${what}`,
       worth,
-      outlook: outlook(city, at, on, game.demand[on], value),
+      outlook: outlook(city, at, on, game.demand[on], value, game.power),
     };
   });
 
@@ -317,6 +342,7 @@
     "tool-bulldoze": () => pick("bulldoze"),
     "layer-value": show("value"),
     "layer-pollution": show("pollution"),
+    "layer-power": show("power"),
     undo: takeBack,
   };
 
@@ -449,6 +475,15 @@
       </button>
       <button
         type="button"
+        aria-label={COMMANDS["layer-power"].label}
+        title={tooltip("layer-power")}
+        aria-pressed={shown === "power"}
+        onclick={show("power")}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3 6 13h5l-1 8 8-11h-6z" /></svg>
+      </button>
+      <button
+        type="button"
         aria-label={COMMANDS["zoom-in"].label}
         title={tooltip("zoom-in")}
         aria-disabled={!!view && view.scale >= CLOSEST}
@@ -494,6 +529,20 @@
             <span class="short">{inTheWay}</span>
           {:else if short}
             <span class="short">You need {dollars(short)} more, so nothing will be built.</span>
+          {:else if isBig(tool)}
+            <span>
+              Makes {PLANTS[tool].makes} power for {dollars(PLANTS[tool].upkeep)} a month.
+              {#if area && !joined(area)}No road is near enough yet.{/if}
+            </span>
+            <span>
+              {#if start}
+                {start.by === "mouse" ? "Let go" : `Press ${key("build")}`} to build.
+                {key("cancel")}
+                cancels.
+              {:else}
+                Click on the map or press {key("build")}. {key("cancel")} puts it down.
+              {/if}
+            </span>
           {:else if start && tool === "park"}
             <span>
               Then {dollars((result?.changed ?? 0) * PARK_UPKEEP)} a month.
