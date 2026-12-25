@@ -210,9 +210,9 @@ async function isTaken(root: Folder, folder: string): Promise<boolean> {
   for await (const [name, handle] of root.entries()) {
     if (plain(name) !== plain(folder)) continue;
     if (handle.kind === "file") return true;
-    // A start that was cut off leaves nothing but the beginning of its first save.
+    // A start that was cut off leaves nothing but the beginning of its first save, and Chrome's own copy of it.
     for await (const inside of (handle as Folder).keys())
-      if (inside !== SAVE && inside !== `${SAVE}.crswap`) return true;
+      if (inside !== SAVE && !(inside.startsWith(SAVE) && inside.endsWith(".crswap"))) return true;
     const { files } = settled((await readFiles(handle as Folder)).files);
     if (Object.keys(files).length) return true;
   }
@@ -239,8 +239,8 @@ export async function pickFolder(): Promise<Folder> {
     id: "city-kings-1",
     startIn: "documents",
   });
-  for await (const name of root.keys())
-    if (isKings(name))
+  for await (const [name, handle] of root.entries())
+    if (handle.kind === "file" && isKings(name))
       throw new Refused("That's a city's own folder. Choose the folder that holds it.");
   // If storage is blocked, the player only has to choose again next time.
   await storage("readwrite", (store) => store.put(root, "cities")).catch(() => {});

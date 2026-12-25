@@ -91,6 +91,13 @@ dialog {
   color: var(--color-text);
 }
 
+/* Scrolling in or around an open dialog must not scroll the page behind it. */
+dialog:modal,
+dialog::backdrop {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
 dialog::backdrop {
   background: color-mix(in srgb, var(--color-bg) 70%, transparent);
 }

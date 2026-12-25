@@ -1,6 +1,14 @@
-import { expect, test } from "vite-plus/test";
+import { expect, test, vi } from "vite-plus/test";
 import { newCity } from "./city";
-import { copyCity, createCity, folderName, listCities, openCity, type Folder } from "./folder";
+import {
+  copyCity,
+  createCity,
+  folderName,
+  listCities,
+  openCity,
+  pickFolder,
+  type Folder,
+} from "./folder";
 import { SAVE, toSave } from "./kings";
 
 const error = (name: string) => new DOMException(name, name);
@@ -308,7 +316,12 @@ test("the list is newest first, and keeps the folder's name for copies", async (
 });
 
 test("a name that is already a folder is refused, and a copy takes the next free one", async () => {
-  const { root, fake } = folderWith({ riverton: { "mine.txt": "" }, "Riverton 2": { a: "" } });
+  const { root, fake } = folderWith({
+    riverton: { "mine.txt": "" },
+    "Riverton 2": { a: "" },
+    Leftover: { [SAVE]: "", [`${SAVE}.1.crswap`]: "{" },
+  });
+  await (await createCity(root, newCity("Leftover"))).close();
   await expect(createCity(root, newCity("Riverton"))).rejects.toThrow(
     "There's already a folder called Riverton",
   );
@@ -346,4 +359,13 @@ test("any name makes a folder name that is safe", () => {
   expect(folderName(" ../.. ")).toBe("-");
   expect(folderName("...")).toBe("City");
   expect(folderName("Tab\there")).toBe("Tab-here");
+});
+
+test("a city's own folder can't be the cities folder, but a city may be named like a file", async () => {
+  const { root } = folderWith({ "Foo.kings": { "city.kings": kings({}) } });
+  vi.stubGlobal("showDirectoryPicker", async () => root);
+  expect(await pickFolder()).toBe(root);
+  vi.stubGlobal("showDirectoryPicker", () => root.getDirectoryHandle("Foo.kings"));
+  await expect(pickFolder()).rejects.toThrow("That's a city's own folder.");
+  vi.unstubAllGlobals();
 });
