@@ -203,7 +203,7 @@ test("a lot says why it isn't growing", () => {
   city.sizes = [0, 3, 0, 0];
   expect(say(city, 1)).toBe("Shrinking: not enough people. Add Homes.");
   city.sizes = [3, 0, 0, 0];
-  expect(say(city, 0)).toBe("As big as this land allows. Size 4 needs a land value of 70.");
+  expect(say(city, 0)).toBe("As big as this land allows. Size 4 needs 70.");
   const homes = cityOf("HHH", "###");
   homes.sizes = [2, 3, 2, 0, 0, 0];
   expect(say(homes, 0)).toBe("Not growing: not enough jobs. Add Shops or Works.");

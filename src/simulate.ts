@@ -156,7 +156,7 @@ export function outlook(
   if (size && has > most) return `Shrinking: ${usual && has <= usual.most ? taxed : LACKING[zone]}`;
   if (size === HOLDS[zone].length - 1) return "As big as it gets.";
   if (size >= biggest(zone, value))
-    return `As big as this land allows. Size ${size + 1} needs a land value of ${LAND_GRADES[size]!.from}.`;
+    return `As big as this land allows. Size ${size + 1} needs ${LAND_GRADES[size]!.from}.`;
   if (has < wants) return "Wanted. It will grow soon.";
   return `Not growing: ${usual && has < usual.wants ? taxed : LACKING[zone]}`;
 }

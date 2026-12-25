@@ -71,6 +71,8 @@ const GOING_TINT = 0.45;
 const SIZE_TINTS = [ZONE_TINT, 0.4, 0.6, 0.8, 1];
 /** How strong a layer's color is at each grade. They differ in brightness, so they can be told apart without color. */
 export const LAYER_TINTS = [0.08, 0.28, 0.5, 0.78];
+/** The dashed line around what a park reaches: how long a dash and a gap are, in line widths. */
+const REACH_DASH = [6, 5];
 /** With a layer on, what is on the land steps back: smaller, fainter and moved up, clear of the dots. */
 const BEHIND = { part: 0.6, strength: 0.55, up: 0.1 };
 /** A layer's dots, as parts of a tile: how wide, how far apart and how far from the bottom edge. */
@@ -378,7 +380,7 @@ export function drawMap(canvas: HTMLCanvasElement, scene: Scene) {
     const b = y(Math.min(city.height, bottom + PARK_REACH + 1));
     ctx.strokeStyle = colors.highlight;
     ctx.lineWidth = line * 2;
-    ctx.setLineDash([line * 6, line * 5]);
+    ctx.setLineDash(REACH_DASH.map((part) => part * line));
     ctx.strokeRect(l, t, r - l, b - t);
     ctx.setLineDash([]);
   }

@@ -652,6 +652,10 @@
     font-size: var(--text-sm);
   }
 
+  .lot .panel > span {
+    display: block;
+  }
+
   .lot .short {
     color: var(--color-danger);
   }
