@@ -42,13 +42,15 @@ buttons, `.muted`, `.error`, and `dialog`. Everything else is styled in the comp
 
 Header (logo, city name and save state, funds, people, power, date, speed, sound, settings), tool rail on the
 left with each tool's price and key, and the Wanted bars under it, map filling the rest. A bar fills to the right for
-"More" and to the left for "Too many", and is empty for "Enough". Over the map: lot details bottom right (what is there, its land value and why, how it is doing),
+"More" and to the left for "Too many", and is empty for "Enough". When more is wanted but power is what is missing, it says
+"Needs power" in `--color-warn` instead of "More". Over the map: lot details bottom right (what is there, its land value and why, how it is doing),
 zoom and layers bottom left, toasts beside them.
 
 Money is whole dollars, written by `dollars` and `change` in `src/money.ts`: "$1,250", "+$310", "−$72". Under the funds
 is what a month like today would bring, in `--color-warn` when funds run out within a year and `--color-danger` in debt.
 Clicking the funds opens the Monthly budget dialog. Power is what the city uses and what its plants make, "640 / 1,100",
-in `--color-warn` when it is nearly full and `--color-danger` when lots go without. A city that is short of power opens
+in `--color-warn` when it is nearly full or when a lack of it keeps the city from growing ("Needs power to keep growing",
+"more power needed", "some not joined"), and `--color-danger` when lots go without. A city that needs no power yet shows a quiet "None". A city that is short of power opens
 paused. In a narrow window the logo loses its words.
 
 ## Map
