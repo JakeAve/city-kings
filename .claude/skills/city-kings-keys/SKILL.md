@@ -40,10 +40,11 @@ undoes text. Nothing runs behind an open modal dialog either.
   keyboard the same places are Z, Q, S and D, so avoid Z and Q without `mod` too.
 - Space presses the button you reached with Tab, and pauses the city anywhere else. After a mouse click on a button,
   `CityMap.svelte` gives focus back to the map, so Space pauses then too.
+- 1 to 3 set the game speed.
 - Leave the browser's keys alone: `mod` with T, N, W, Q, R, L, P, F, `+`, `-` or `0`.
 - The first key in the list is the one shown to the player. Named keys show as written, like "ArrowUp", so
   teach `keyLabel` a nicer name before putting one on a button.
-- Holding a key repeats its command. Players can't change keys, and nothing is stored.
+- Holding a key repeats its command, except pause and speed. Players can't change keys, and nothing is stored.
 
 ## Test
 
