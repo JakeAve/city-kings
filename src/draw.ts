@@ -232,7 +232,7 @@ function smallTiles(scene: Scene): OffscreenCanvas {
       const lit = layer?.carries?.[at / 4] || (layer?.color === "power" && isBig(on));
       const color =
         lit && !clearing
-          ? rgb(colors.power)
+          ? rgb(isBig(on) ? colors.power : colors.current)
           : shades && on !== "road" && !clearing
             ? shades[layer.grades[at / 4]!]!
             : (clearing ? going : usual)[on][sizeAt(scene, col, row)]!;

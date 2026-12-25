@@ -117,6 +117,8 @@ test("who has power matches the rule written the slow way, and the farthest by r
       0,
     );
     expect(used).toBeLessThanOrEqual(power.makes);
+    // The header tells a shortage from a missing road by this.
+    if (off.length) expect(power.spare).toBe(0);
     if (power.short) short++;
     if (off.length) cut++;
   }

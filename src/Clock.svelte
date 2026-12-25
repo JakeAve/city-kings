@@ -13,8 +13,8 @@
   /** How much power is in use, in words that change before it runs out. */
   const power = $derived.by(() => {
     const { makes, needs, spare, short } = game.power;
-    if (short)
-      return { state: "short", says: needs > makes ? "short of power" : "some not joined" };
+    // Power left over means that it only lacks a road to where it is needed.
+    if (short) return { state: "short", says: spare ? "some not joined" : "short of power" };
     if (!makes) return { state: "", says: "power" };
     if (!spare) return { state: "low", says: "power full" };
     if (needs >= makes * POWER_WARNING) return { state: "low", says: "power nearly full" };

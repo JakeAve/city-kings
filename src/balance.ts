@@ -60,7 +60,10 @@ export const LAND_SLACK = 5;
 
 /** How far Works and coal plants pollute, in lots, diagonals included. */
 export const POLLUTION_REACH = 5;
-/** What Works take off the land value for each size they are, and plants for each point of `pollution`, for each lot they are nearer than just out of reach. */
+/**
+ * What pollution takes off the land value for each lot it is nearer than just out of reach: this for each size Works
+ * are, and for each point of a plant's `pollution`.
+ */
 export const POLLUTION_STEP = 0.3;
 /** What pollution is called, by what it takes off the land value. */
 export const POLLUTION_GRADES = [

@@ -93,7 +93,10 @@
   });
   const show = (next: Layer["color"]) => () => (shown = shown === next ? null : next);
   /** Whether a road is near enough to carry the power of a plant here. */
-  const joined = (area: Area) => !roadsNear(city, area).next().done;
+  const joined = (area: Area) => {
+    void game.edits;
+    return !roadsNear(city, area).next().done;
+  };
   /** What is on the selected lot, how good its land is and why, and how it is doing if something can grow there. */
   const lot = $derived.by(() => {
     void game.edits;

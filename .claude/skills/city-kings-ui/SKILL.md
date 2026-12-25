@@ -68,8 +68,8 @@ keeps its look under a red tint and a cross, inside a `--color-danger` outline.
 A layer (`Layer` in `draw.ts`) shows something about the land instead: Land value, Pollution or Power. One color gets stronger with
 the grade, and dots at the bottom of each tile count it, so it never rests on color. What is built steps back to faint
 shapes, and a legend sits top left. A layer's buttons are toggles above the zoom buttons. In the Power layer the plants keep
-their full look, and a road that carries power has an unbroken `--color-map-current` line. The Park and Coal plant tools
-draw a dashed `--color-highlight` line around what they reach.
+their full look, and a road that carries power has an unbroken `--color-map-current` line. The Park tool draws a
+dashed `--color-highlight` line around what it reaches, and the Coal plant tool one in `--color-map-pollution`.
 
 The map has a 100px margin. Whatever sits over a corner has to fit in it, or it hides tiles.
 
