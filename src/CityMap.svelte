@@ -103,9 +103,13 @@
     zoom(Math.exp(-by / 100), { x: event.offsetX, y: event.offsetY });
   }
 
+  let map = $state<HTMLCanvasElement>();
+
   function pick(next: Tool | null) {
     tool = next;
     start = null;
+    // Enter, the arrows and WASD belong to the map, and Enter on the rail would put the tool down again.
+    if (next) map?.focus();
   }
 
   /** What was there before each build, latest last. Gone when the city is closed. */
@@ -264,7 +268,8 @@
       if (!gliding) glide(performance.now());
       event.preventDefault();
     }
-    runKey(event, tool ? { ...actions, build: use } : actions);
+    // The mouse builds when its button comes up, so Enter has nothing to do during its drag.
+    runKey(event, tool && start?.by !== "mouse" ? { ...actions, build: use } : actions);
   }
 
   const key = (id: "build" | "cancel" | "undo") => keyLabel(COMMANDS[id].keys[0]);
@@ -305,6 +310,7 @@
       aria-label="City map. Arrow keys select a lot. With a tool, {key(
         'build',
       )} starts and finishes a build."
+      bind:this={map}
       {@attach live}
       onwheel={wheel}
       onpointerdown={down}
@@ -452,6 +458,8 @@
   }
 
   .lot {
+    /* Beside the zoom buttons, however narrow the window is. */
+    left: calc(2.75rem + 2 * var(--space-3));
     right: var(--space-3);
     /* Nothing here can be clicked, so a drag goes on under it. */
     pointer-events: none;
@@ -459,7 +467,9 @@
 
   .lot .panel {
     box-sizing: border-box;
+    max-width: 100%;
     width: 16rem;
+    margin-left: auto;
     padding: var(--space-4);
   }
 
@@ -467,7 +477,6 @@
   .lot .tool {
     width: 26rem;
     padding: var(--space-2) var(--space-4);
-    white-space: nowrap;
   }
 
   .row {
