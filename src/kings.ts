@@ -1,12 +1,12 @@
 // What is inside a city's `.kings` files. Text in, text out: reading and writing them is folder.ts's job.
 
-import { newCity, type City } from "./city";
+import { emptyLand, newCity, type City, type Land } from "./city";
 
 const GAME = "city-kings";
 /** The major version. Nothing is converted between these. */
 const VERSION = 1;
 /** Add one in any release that adds a field or a file, so an older page never drops what it doesn't know. */
-const FORMAT = 1;
+const FORMAT = 2;
 
 /** Holds a whole save while it is being written. See `writeFiles`. */
 export const SAVE = "save.kings";
@@ -53,8 +53,39 @@ function read(file: string, text: string): Fields {
 
 const unreadable = (file: string) => new Refused(`${file} can't be read.`);
 
-export function toFiles({ name, seed, width, height }: City): Files {
-  return { "city.kings": write({ name, seed, width, height }) };
+const MAP = "map.kings";
+
+/** How `map.kings` writes each tile. Once released, a letter never changes its meaning. */
+const LETTERS: Record<Land, string> = { empty: ".", road: "#", homes: "H", shops: "S", works: "W" };
+const LANDS = new Map(Object.entries(LETTERS).map(([land, letter]) => [letter, land as Land]));
+
+/** One line of text for each row of the map. */
+function toRows({ width, height, tiles }: City): string[] {
+  const letters = tiles.map((land) => LETTERS[land]).join("");
+  return Array.from({ length: height }, (_, row) => letters.slice(row * width, (row + 1) * width));
+}
+
+/** Refuses anything that isn't exactly a map of this size, because a guess would be saved over the real one. */
+function fromRows(rows: unknown, width: number, height: number): Land[] {
+  if (!Array.isArray(rows) || rows.length !== height) throw unreadable(MAP);
+  const tiles: Land[] = [];
+  for (const row of rows as unknown[]) {
+    if (typeof row !== "string" || row.length !== width) throw unreadable(MAP);
+    for (const letter of row) {
+      const land = LANDS.get(letter);
+      if (!land) throw unreadable(MAP);
+      tiles.push(land);
+    }
+  }
+  return tiles;
+}
+
+export function toFiles(city: City): Files {
+  const { name, seed, width, height } = city;
+  return {
+    "city.kings": write({ name, seed, width, height }),
+    [MAP]: write({ tiles: toRows(city) }),
+  };
 }
 
 /** Anything missing gets a default, so cities from older releases open. Anything wrong is refused. */
@@ -68,6 +99,7 @@ export function fromFiles(files: Files, folder: string): City {
     seed = usual.seed,
     width = usual.width,
     height = usual.height,
+    format = FORMAT,
   } = all["city.kings"] ?? {};
   if (
     typeof name !== "string" ||
@@ -76,7 +108,12 @@ export function fromFiles(files: Files, folder: string): City {
     !isWhole(height, 1, 1000)
   )
     throw unreadable("city.kings");
-  return { name, seed, width, height };
+
+  const map = all[MAP];
+  // Every save since format 2 wrote a map. Without one it was lost, and empty land would hide that.
+  if (!map && format !== 1) throw new Refused(`${MAP} is missing.`);
+  const tiles = map ? fromRows(map.tiles, width, height) : emptyLand(width, height);
+  return { name, seed, width, height, tiles };
 }
 
 export const toSave = (files: Files): string => write({ files });

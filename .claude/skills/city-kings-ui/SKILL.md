@@ -41,15 +41,21 @@ buttons, `.muted`, `.error`, and `dialog`. Everything else is styled in the comp
 ## Game screen
 
 Header (logo, city name and save state, funds, month, people, date, speed, sound, settings), tool rail on the
-left with prices and demand meters under it, map filling the rest. Over the map: lot details bottom right,
+left with each tool's key and price, and demand meters under it, map filling the rest. Over the map: lot details bottom right,
 zoom and layers bottom left, toasts beside them.
 
 ## Map
 
-40px tiles with a 1px grid, `--color-map-*` tokens. A zoned empty lot is a 20% tint of its zone color with a
-1px inner line; a built lot adds a solid shape. Color is never the only cue: Homes are circles, Shops rounded
-squares, Works wide bars, trees triangles. The selected tile gets a 2px `--color-highlight` outline. The tile under
-the pointer gets a 16% `--color-highlight` tint. Below 6px a tile the grid is not drawn.
+40px tiles with a 1px grid, `--color-map-*` tokens. A zoned empty lot is a 20% tint of its zone color with its
+shape in outline; a built lot fills the shape in. Color is never the only cue: Homes are circles, Shops squares,
+Works wide bars, trees triangles. A road has a dashed lane toward each road it touches. The selected tile gets a 2px `--color-highlight` outline. The tile under
+the pointer gets a 16% `--color-highlight` tint. Below 6px a tile there is only color: no grid and no
+shapes, and `draw.ts` paints one pixel a tile and scales it up.
+
+While a tool drags, the map looks as if it were already built, inside a 2px `--color-highlight` outline. What a
+bulldoze will clear keeps its look under a red tint and a cross, inside a `--color-danger` outline.
+
+The map has an 80px margin. Whatever sits over a corner has to fit in it, or it hides tiles.
 
 ## Logo
 

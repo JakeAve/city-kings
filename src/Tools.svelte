@@ -1,0 +1,86 @@
+<script lang="ts">
+  import { NAMES, TOOLS, type Tool } from "./build";
+  import { COMMANDS, keyLabel, tooltip } from "./commands";
+
+  let { tool, onpick }: { tool: Tool | null; onpick: (tool: Tool | null) => void } = $props();
+</script>
+
+<nav class="panel" aria-label="Building tools">
+  {#each TOOLS as each (each)}
+    <button
+      type="button"
+      class={["button", tool === each ? "primary" : "ghost"]}
+      aria-pressed={tool === each}
+      title={tooltip(`tool-${each}`)}
+      onclick={() => onpick(tool === each ? null : each)}
+    >
+      <svg class={each} viewBox="0 0 24 24" aria-hidden="true">
+        {#if each === "road"}
+          <path d="M8 3 5 21M16 3l3 18M12 5v2M12 11v2M12 17v2" />
+        {:else if each === "homes"}
+          <circle cx="12" cy="12" r="7" />
+        {:else if each === "shops"}
+          <rect x="5" y="5" width="14" height="14" rx="2" />
+        {:else if each === "works"}
+          <rect x="3" y="8" width="18" height="8" rx="1" />
+        {:else}
+          <path d="M3 17h11V9H8L6 13H3zM14 12h4l3 7M5 20h9" />
+        {/if}
+      </svg>
+      <span class="name">{NAMES[each]}</span>
+      <kbd aria-hidden="true">{keyLabel(COMMANDS[`tool-${each}`].keys[0])}</kbd>
+    </button>
+  {/each}
+</nav>
+
+<style>
+  nav {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: var(--space-1);
+    box-sizing: border-box;
+    width: 11rem;
+    padding: var(--space-2);
+    overflow-y: auto;
+  }
+
+  button {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 0 var(--space-3);
+  }
+
+  svg {
+    flex: none;
+    width: 1.25rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .ghost .homes {
+    color: var(--color-map-homes);
+  }
+
+  .ghost .shops {
+    color: var(--color-map-shops);
+  }
+
+  .ghost .works {
+    color: var(--color-map-works);
+  }
+
+  .name {
+    flex: 1;
+    text-align: left;
+  }
+
+  kbd {
+    font: var(--weight-normal) var(--text-sm) var(--font-sans);
+  }
+</style>

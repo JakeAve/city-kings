@@ -94,7 +94,7 @@
     {/if}
   </header>
   {#if open}
-    <CityMap city={open.city} />
+    <CityMap city={open.city} onchange={() => autosave.changed()} />
   {:else}
     <Start bind:root onopen={(city) => (open = city)} />
   {/if}
