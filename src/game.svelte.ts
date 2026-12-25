@@ -1,8 +1,9 @@
 import type { Autosave } from "./autosave.svelte";
-import { DAYS_A_SECOND } from "./balance";
+import { DAYS_A_SECOND, DAYS_IN_MONTH } from "./balance";
 import type { Bill, City, Money, Zone } from "./city";
 import { expected } from "./money";
-import { demand, tick, type Demand } from "./simulate";
+import { powerOf, type Power } from "./power";
+import { demand, lacking, tick, type Demand, type Lack } from "./simulate";
 
 export type Speed = 0 | 1 | 2 | 3;
 
@@ -16,9 +17,12 @@ export class Game {
   /** Goes up when land or buildings change, because Svelte can't see inside the city. */
   edits = $state.raw(0);
   demand = $state.raw<Record<Zone, Demand>>()!;
+  power = $state.raw<Power>()!;
+  /** Whether power is what keeps each zone from growing. As of the last build or the start of the month. */
+  lacks = $state.raw<Record<Zone, Lack>>()!;
 
   /** The city's money, and what a month like today would bring. */
-  money = $state.raw<Pick<Money, "funds" | "tax" | "last"> & { next: Bill }>()!;
+  money = $state.raw<Omit<Money, "month"> & { next: Bill }>()!;
   /** How many times funds have dropped below $0 while playing. The city pauses each time. */
   ranOut = $state.raw(0);
 
@@ -31,26 +35,43 @@ export class Game {
   constructor(city: City, autosave: Pick<Autosave, "changed" | "aged">) {
     this.city = city;
     this.day = city.day;
-    this.demand = demand(city);
-    this.#count();
+    this.#look();
+    this.#notice();
     this.#autosave = autosave;
+    // The player may not know yet that it needs a plant, as in a city from before there was power.
+    if (this.power.short) this.speed = 0;
   }
 
   /** Call this after every change the player makes to the city. */
   changed() {
     this.#edited();
+    this.#notice();
     this.#autosave.changed();
   }
 
   #edited() {
     this.edits++;
+    this.#look();
+  }
+
+  #look() {
     this.demand = demand(this.city);
+    this.power = powerOf(this.city);
     this.#count();
   }
 
+  /** On a big map this takes too long to do every time something grows. */
+  #notice() {
+    this.lacks = lacking(this.city, this.demand, this.power);
+  }
+
   #count() {
-    const { funds, tax, last } = this.city.money;
-    this.money = { funds, tax, last, next: expected(this.city, this.demand) };
+    const { month: _, ...money } = this.city.money;
+    this.money = { ...money, next: expected(this.city, this.demand) };
+  }
+
+  #month() {
+    return Math.floor(this.city.day / DAYS_IN_MONTH);
   }
 
   setTax(rate: number) {
@@ -72,6 +93,7 @@ export class Game {
   pass(ms: number) {
     this.#part += (Math.min(250, ms) / 1000) * DAYS_A_SECOND[this.speed];
     if (this.#part < 1) return;
+    const month = this.#month();
     let grew = false;
     let ranOut = false;
     for (; this.#part >= 1 && !ranOut; this.#part--) {
@@ -82,6 +104,7 @@ export class Game {
     this.day = this.city.day;
     if (grew) this.#edited();
     else this.#count();
+    if (this.#month() !== month) this.#notice();
     if (ranOut) {
       // The rest of this frame's days wait too, so the player sees the month that did it.
       this.#part = 0;

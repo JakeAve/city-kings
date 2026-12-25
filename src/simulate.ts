@@ -11,10 +11,13 @@ import {
   LAND_SLACK,
   OUTSIDE_JOBS,
   PEOPLE_PER_JOB,
+  POWER_USE,
+  POWERLESS_PACE,
   ROAD_REACH,
   SETTLERS,
   SHOP_JOBS_PER_PERSON,
   SHRINK_PACE,
+  SOON,
   SPARE,
   SPARE_ROOM,
   TAX_PUTS_OFF,
@@ -25,6 +28,7 @@ import {
 import { isZone, ZONES, type City, type Zone } from "./city";
 import { biggest, landOf } from "./land";
 import { passDay } from "./money";
+import { NOT_JOINED, POWERED, powerOf, type Power } from "./power";
 
 export type Demand = {
   /** People in Homes, jobs in Shops and Works. */
@@ -85,17 +89,28 @@ function chance(seed: number, day: number, at: number): number {
 const pace = (gap: number, zone: Zone, lots: number) =>
   Math.min(FASTEST, (Math.max(0, gap) * CATCH_UP) / (lots * HOLDS[zone][1]));
 
+/**
+ * Which lots have a road close enough, and how many each zone has of them. The rest don't count, or zoning a lot of land
+ * early would slow down the others.
+ */
+function reached(city: City) {
+  const near = city.tiles.map((land, at) => isZone(land) && nearRoad(city, at));
+  const lots = { homes: 0, shops: 0, works: 0 };
+  city.tiles.forEach((land, at) => {
+    if (near[at] && isZone(land)) lots[land]++;
+  });
+  return { near, lots };
+}
+
+/** How much more power a lot would use one size bigger. */
+const moreFor = (zone: Zone, size: number) => POWER_USE[zone][size + 1]! - POWER_USE[zone][size]!;
+
 /** Moves the city on by one day. Says whether any building changed. */
 export function tick(city: City): boolean {
   const { seed, day, tiles, sizes } = city;
   // Everything is decided from the city as the day began, so no lot can matter to a later one.
   const today = demand(city);
-  // Lots no road reaches don't count, or zoning a lot of land early would slow down the rest.
-  const near = tiles.map((land, at) => isZone(land) && nearRoad(city, at));
-  const lots = { homes: 0, shops: 0, works: 0 };
-  tiles.forEach((land, at) => {
-    if (near[at] && isZone(land)) lots[land]++;
-  });
+  const { near, lots } = reached(city);
   const grow = { homes: 0, shops: 0, works: 0 };
   const shrink = { homes: 0, shops: 0, works: 0 };
   for (const zone of ZONES) {
@@ -105,6 +120,9 @@ export function tick(city: City): boolean {
   }
 
   const landAt = landOf(city);
+  const power = powerOf(city);
+  /** Lots that would grow today if there is enough power for them all. */
+  const hopeful: { at: number; more: number; luck: number }[] = [];
   let changed = false;
   for (let at = 0; at < tiles.length; at++) {
     const land = tiles[at]!;
@@ -114,14 +132,73 @@ export function tick(city: City): boolean {
     const size = sizes[at]!;
     const { value } = landAt(at);
     const fits = near[at]! && size <= biggest(land, value + LAND_SLACK);
-    if (fits && size < biggest(land, value) && luck < grow[land] / (size + 1)) sizes[at] = size + 1;
-    else if (size && luck < (fits ? shrink[land] : FASTEST * SHRINK_PACE)) sizes[at] = size - 1;
-    else continue;
+    if (fits && size < biggest(land, value) && luck < grow[land] / (size + 1)) {
+      const more = moreFor(land, size);
+      if (!more || power.lots[at] === POWERED) {
+        hopeful.push({ at, more, luck });
+        continue;
+      }
+    }
+    const powerless = POWER_USE[land][size]! > 0 && power.lots[at] !== POWERED;
+    const pace = fits
+      ? Math.max(shrink[land], powerless ? POWERLESS_PACE : 0)
+      : FASTEST * SHRINK_PACE;
+    if (!size || luck >= pace) continue;
+    sizes[at] = size - 1;
+    changed = true;
+  }
+  // The luckiest first, and never more than there is power for. So growing can't leave another lot without.
+  let { spare } = power;
+  for (const { at, more } of hopeful.sort((a, b) => a.luck - b.luck || a.at - b.at)) {
+    if (more > spare) continue;
+    spare -= more;
+    sizes[at]!++;
     changed = true;
   }
   city.day++;
   passDay(city, today);
   return changed;
+}
+
+/** What a zone is short of: power to spare, or a road from its lots to a plant. */
+export type Lack = "supply" | "road" | null;
+
+/**
+ * For each zone, whether power is what keeps it from growing: more is wanted, but most of the lots that could grow can't have
+ * the power for it.
+ */
+export function lacking(
+  city: City,
+  wanted: Record<Zone, Demand>,
+  { lots, spare }: Power,
+): Record<Zone, Lack> {
+  const { tiles, sizes } = city;
+  /** Lots of each zone by what power does for them, if nothing else stops them. */
+  const sort = () => ({ free: [] as number[], supply: [] as number[], road: [] as number[] });
+  const could = { homes: sort(), shops: sort(), works: sort() };
+  for (let at = 0; at < tiles.length; at++) {
+    const zone = tiles[at]!;
+    if (!isZone(zone) || wanted[zone].has >= wanted[zone].wants) continue;
+    const size = sizes[at]!;
+    if (size === HOLDS[zone].length - 1) continue;
+    const joined = lots[at] !== NOT_JOINED;
+    const more = moreFor(zone, size);
+    could[zone][!more || (joined && more <= spare) ? "free" : joined ? "supply" : "road"].push(at);
+  }
+  // Roads and land take far longer to look at, and most of the time no lot is short of power.
+  if (ZONES.every((zone) => !could[zone].supply.length && !could[zone].road.length))
+    return { homes: null, shops: null, works: null };
+  const landAt = landOf(city);
+  const most = (zone: Zone): Lack => {
+    const count = (some: number[]) =>
+      some.filter((at) => nearRoad(city, at) && sizes[at]! < biggest(zone, landAt(at).value))
+        .length;
+    const [supply, road] = [count(could[zone].supply), count(could[zone].road)];
+    if (!supply && !road) return null;
+    if (supply + road <= count(could[zone].free)) return null;
+    return supply >= road ? "supply" : "road";
+  };
+  return { homes: most("homes"), shops: most("shops"), works: most("works") };
 }
 
 /** Everything here counts from 0. */
@@ -144,12 +221,17 @@ export function outlook(
   zone: Zone,
   { has, wants, most }: Demand,
   value: number,
+  power: Power,
 ): string {
   const size = city.sizes[at]!;
   if (!nearRoad(city, at))
     return `${size ? "Shrinking" : "Not growing"}: no road within ${ROAD_REACH} lots.`;
   if (size > biggest(zone, value + LAND_SLACK))
     return `Shrinking: this size needs a land value of ${LAND_GRADES[size - 1]!.from - LAND_SLACK}.`;
+  const joined = power.lots[at] !== NOT_JOINED;
+  const connect = power.makes ? "Join it by road to a plant." : "Build a plant beside a road.";
+  if (POWER_USE[zone][size]! > 0 && power.lots[at] !== POWERED)
+    return `Shrinking: ${joined ? "not enough power. Build another plant." : `no power. ${connect}`}`;
   // Taxes are the reason if the same lot would do better at the usual rate.
   const usual = city.money.tax > USUAL_TAX && demand(city, USUAL_TAX)[zone];
   const taxed = "taxes are too high. Lower them in the budget.";
@@ -157,6 +239,14 @@ export function outlook(
   if (size === HOLDS[zone].length - 1) return "As big as it gets.";
   if (size >= biggest(zone, value))
     return `As big as this land allows. Size ${size + 1} needs ${LAND_GRADES[size]!.from}.`;
-  if (has < wants) return "Wanted. It will grow soon.";
+  if (has < wants) {
+    const more = moreFor(zone, size);
+    if (more && !joined) return `Not growing: bigger ones need power. ${connect}`;
+    if (more > power.spare) return "Not growing: no power to spare. Build another plant.";
+    // The few that are still wanted are shared out over every lot of the zone, so one of them can wait for years.
+    const chance = pace(wants - has, zone, reached(city).lots[zone]) / (size + 1);
+    if (chance * SOON >= 1) return "Wanted. It will grow soon.";
+    return "Wanted, but only a little. It could take years.";
+  }
   return `Not growing: ${usual && has < usual.wants ? taxed : LACKING[zone]}`;
 }

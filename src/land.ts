@@ -7,16 +7,17 @@ import {
   LAND_VALUE,
   PARK_REACH,
   PARK_STEP,
+  PLANTS,
   POLLUTION_REACH,
   POLLUTION_STEP,
 } from "./balance";
-import type { City, Zone } from "./city";
+import { isBig, type City, type Zone } from "./city";
 
 /** One lot's land, in whole points. */
 export type LandValue = {
   /** What parks nearby add. */
   parks: number;
-  /** What Works nearby take off. */
+  /** What Works and coal plants nearby take off. */
   pollution: number;
   /** What that leaves. */
   value: number;
@@ -59,10 +60,13 @@ function nearby({ width, height }: City, sources: number[], reach: number) {
  */
 export function landOf(city: City): (at: number) => LandValue {
   const { tiles, sizes } = city;
-  const works = tiles.map((land, at) => (land === "works" ? sizes[at]! : 0));
+  const dirt = tiles.map((land, at) => {
+    if (land === "works") return sizes[at]!;
+    return isBig(land) ? PLANTS[land].pollution : 0;
+  });
   const green = tiles.map((land) => (land === "park" ? 1 : 0));
   const [dirtNear, parksNear] = [
-    nearby(city, works, POLLUTION_REACH),
+    nearby(city, dirt, POLLUTION_REACH),
     nearby(city, green, PARK_REACH),
   ];
   return (at) => {

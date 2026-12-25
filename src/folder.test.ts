@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vite-plus/test";
-import { emptyLand, newCity, newMoney, noBuildings, type Land } from "./city";
+import { bigBuildings, emptyLand, newCity, newMoney, noBuildings, type Land } from "./city";
 import {
   copyCity,
   createCity,
@@ -258,7 +258,7 @@ test("a city with a file it can't use is listed with the reason and never writte
     [{ "city.kings": kings({ format: null }) }, "city.kings can't be read."],
     [{ "city.kings": good, "map.kings": "\0\0" }, "map.kings can't be read."],
     [
-      { "city.kings": good, "map.kings": kings({ format: 6 }) },
+      { "city.kings": good, "map.kings": kings({ format: 7 }) },
       "Made with a newer release. Reload the page to update.",
     ],
     [{ "city.kings": kings({ format: 2 }) }, "map.kings is missing."],
@@ -272,6 +272,8 @@ test("a city with a file it can't use is listed with the reason and never writte
       mapOf(".", 65, 65),
       mapOf("h"),
       mapOf("?"),
+      // Part of a coal plant at the edge, because 64 lots don't split into threes.
+      mapOf("C"),
     ].map((map): [Contents, string] => [
       { "city.kings": good, "map.kings": map },
       "map.kings can't be read.",
@@ -342,6 +344,20 @@ test("a city with a file it can't use is listed with the reason and never writte
           format: 5,
           ...newMoney(),
           month: { homes: 0, shops: 0, works: 0, roads: 0, building: 0 },
+        }),
+      },
+      "money.kings can't be read.",
+    ],
+    // The same for power since format 6.
+    [
+      {
+        "city.kings": good,
+        "map.kings": mapOf("H"),
+        "buildings.kings": sizesOf("0"),
+        "money.kings": kings({
+          format: 6,
+          ...newMoney(),
+          month: { homes: 0, shops: 0, works: 0, roads: 0, parks: 0, building: 0 },
         }),
       },
       "money.kings can't be read.",
@@ -444,9 +460,19 @@ test("a city from the first release with money opens with it, partway through a 
   const open = await openCity(root, "Harbor Point");
   expect(open.city).toMatchObject({ name: "Harbor Point", seed: 3985445510, day: 279 });
   expect(open.city.money).toEqual({
+    // What it was saved with. The one coal plant that its buildings need now is free.
     funds: 7960,
     tax: 12,
-    month: { homes: 130680, shops: 29340, works: 28080, roads: 189, parks: 0, building: 0 },
+    freePlant: true,
+    month: {
+      homes: 130680,
+      shops: 29340,
+      works: 28080,
+      roads: 189,
+      parks: 0,
+      power: 0,
+      building: 0,
+    },
     last: {
       homes: 143,
       shops: 32,
@@ -454,6 +480,7 @@ test("a city from the first release with money opens with it, partway through a 
       grant: 100,
       roads: -42,
       parks: 0,
+      power: 0,
       building: 0,
       letOff: 0,
     },
@@ -461,7 +488,7 @@ test("a city from the first release with money opens with it, partway through a 
   await open.close();
 });
 
-test("a city from the first release with parks opens exactly as it was saved", async () => {
+test("a city from the first release with parks opens as it was saved", async () => {
   const names = ["city.kings", "map.kings", "buildings.kings", "money.kings"];
   const files = Object.fromEntries(
     names.map((name) => [name, samples[`./samples/format-5/${name}`]!]),
@@ -474,9 +501,19 @@ test("a city from the first release with parks opens exactly as it was saved", a
   const count = (size: number) => city.sizes.filter((each) => each === size).length;
   expect([count(1), count(2), count(3), count(4)]).toEqual([23, 25, 27, 1]);
   expect(city.money).toEqual({
+    // What it was saved with. The one coal plant that its buildings need now is free.
     funds: 9122,
     tax: 10,
-    month: { homes: 102200, shops: 14350, works: 29050, roads: 217, parks: 7, building: 0 },
+    freePlant: true,
+    month: {
+      homes: 102200,
+      shops: 14350,
+      works: 29050,
+      roads: 217,
+      parks: 7,
+      power: 0,
+      building: 0,
+    },
     last: {
       homes: 145,
       shops: 21,
@@ -484,9 +521,32 @@ test("a city from the first release with parks opens exactly as it was saved", a
       grant: 100,
       roads: -62,
       parks: -40,
+      power: 0,
       building: 0,
       letOff: 0,
     },
+  });
+  await open.close();
+});
+
+test("a city from the first release with power opens exactly as it was saved", async () => {
+  const names = ["city.kings", "map.kings", "buildings.kings", "money.kings"];
+  const files = Object.fromEntries(
+    names.map((name) => [name, samples[`./samples/format-6/${name}`]!]),
+  );
+  const { root } = folderWith({ "Cedar Point": files });
+  const open = await openCity(root, "Cedar Point");
+  const { city } = open;
+  expect(city).toMatchObject({ name: "Cedar Point", seed: 2993763036, day: 525 });
+  expect(bigBuildings(city)).toEqual([{ kind: "coal", left: 40, top: 29, right: 42, bottom: 31 }]);
+  const count = (size: number) => city.sizes.filter((each) => each === size).length;
+  expect([count(1), count(2), count(3), count(4)]).toEqual([13, 29, 53, 1]);
+  expect(city.money).toMatchObject({
+    funds: 4417,
+    tax: 10,
+    freePlant: false,
+    month: { homes: 334200, parks: 15, power: 1500 },
+    last: { homes: 219, parks: -40, power: -100 },
   });
   await open.close();
 });

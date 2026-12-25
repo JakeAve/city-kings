@@ -37,6 +37,11 @@ export const OUTSIDE_JOBS = 50;
 export const FASTEST = 0.02;
 /** The part of what is missing that a day tries to add. */
 export const CATCH_UP = 0.05;
+/**
+ * The longest a lot takes on average, in days, for the game to say that it will grow soon. The biggest take this long even
+ * when far more are wanted.
+ */
+export const SOON = 200;
 /** Lots shrink this much more slowly than they grow. */
 export const SHRINK_PACE = 0.5;
 /** Nothing shrinks until there is this many times what is wanted, and this many people or jobs more. */
@@ -58,9 +63,12 @@ export const LAND_GRADES = [
 /** Land can drop this far below what a building's size needs before it shrinks, so buildings don't flicker. */
 export const LAND_SLACK = 5;
 
-/** How far Works pollute, in lots, diagonals included. */
+/** How far Works and coal plants pollute, in lots, diagonals included. */
 export const POLLUTION_REACH = 5;
-/** What Works take off the land value for each size they are and each lot they are nearer than just out of reach. */
+/**
+ * What pollution takes off the land value for each lot it is nearer than just out of reach: this for each size Works
+ * are, and for each point of a plant's `pollution`.
+ */
 export const POLLUTION_STEP = 0.3;
 /** What pollution is called, by what it takes off the land value. */
 export const POLLUTION_GRADES = [
@@ -75,15 +83,49 @@ export const PARK_REACH = 3;
 /** What a park adds to the land value for each lot it is nearer than just out of reach. */
 export const PARK_STEP = 10;
 
-/** What a new city starts with, in dollars. Every amount of money is in whole dollars. */
-export const START_FUNDS = 10_000;
-/** What each tool costs for every lot it changes. Clearing is free, so a city in debt can always cut its costs. */
+/**
+ * What a building on one lot uses at each size. The smallest needs none, so a city without a plant still has people, and
+ * one in debt can clear its last plant and recover. The biggest Homes and Shops use far more for each person.
+ */
+export const POWER_USE = {
+  homes: [0, 0, 1, 2, 8],
+  shops: [0, 0, 1, 2, 8],
+  works: [0, 0, 1, 5],
+} as const;
+/** The part of its power in use from which a city is told that it is nearly out. */
+export const POWER_WARNING = 0.9;
+/** How likely a lot without power is to shrink in a day, unless something else shrinks it faster. */
+export const POWERLESS_PACE = 0.0025;
+
+/** Buildings that cover a square of lots, and how many lots wide and high each is. */
+export const SIDES = { coal: 3, solar: 4 } as const;
+
+/**
+ * What a plant makes, what it costs each month, and how much each of its lots pollutes, where Works count as their size.
+ * Coal is cheap to build and small. Solar is cheap to run and clean, but dear, and needs twice the land for its power.
+ */
+export const PLANTS = {
+  coal: { makes: 600, upkeep: 100, pollution: 4 },
+  solar: { makes: 500, upkeep: 50, pollution: 0 },
+} as const;
+
+/**
+ * What a new city starts with, in dollars. Every amount of money is in whole dollars. Its first coal plant is free on top of
+ * this, so that spending it all on zones first never leaves a city stuck without power.
+ */
+export const START_FUNDS = 7500;
+/**
+ * What each tool costs for every lot it changes, or for the whole building if it covers several (`SIDES`). Clearing is
+ * free, so a city in debt can always cut its costs.
+ */
 export const PRICES = {
   road: 20,
   homes: 30,
   shops: 30,
   works: 30,
   park: 500,
+  coal: 2500,
+  solar: 8000,
   bulldoze: 0,
 } as const;
 /** For each lot of road, each month. */

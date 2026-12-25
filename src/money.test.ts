@@ -1,26 +1,20 @@
 import { expect, test } from "vite-plus/test";
-import { DAYS_IN_MONTH, HOLDS, MOST_OWED, PARK_UPKEEP, PRICES, START_FUNDS } from "./balance";
+import { DAYS_IN_MONTH, MOST_OWED, PARK_UPKEEP, PRICES, START_FUNDS } from "./balance";
 import { areaOf, build, tally, undo, type Tool } from "./build";
-import { newMoney, ZONES, type City, type Zone } from "./city";
+import { newMoney, type City, type Zone } from "./city";
 import { fromFiles, toFiles, type Files } from "./kings";
 import { landOf } from "./land";
 import { change, dollars, expected, total } from "./money";
+import { powerOf } from "./power";
 import { demand, outlook, tick } from "./simulate";
-import { cityOf, streets } from "./test-city";
+import { cityOf, powered, streets } from "./test-city";
+import { careful, months, people } from "./test-player";
 
 const land = (width: number, height: number) =>
   cityOf(...Array<string>(height).fill(".".repeat(width)));
 const drag = (city: City, tool: Tool, [c1, r1, c2, r2]: [number, number, number, number]) =>
-  build(city, tool, areaOf(tool, { col: c1, row: r1 }, { col: c2, row: r2 }));
-const people = (city: City) => demand(city).homes.has;
+  build(city, tool, areaOf(city, tool, { col: c1, row: r1 }, { col: c2, row: r2 }));
 const next = (city: City) => total(expected(city, demand(city)));
-function months(city: City, count: number, each = (_month: number) => {}) {
-  for (let month = 0; month < count; month++) {
-    for (let day = 0; day < DAYS_IN_MONTH; day++) tick(city);
-    each(month);
-  }
-}
-
 /** A block of 6 by 6 lots with roads above and to the left of it: 13 lots of road and 36 of a zone. */
 function block(city: City, at: number, zone: Zone) {
   const [col, row] = [(at % 9) * 7, Math.floor(at / 9) * 7];
@@ -30,50 +24,6 @@ function block(city: City, at: number, zone: Zone) {
   return !!drag(city, zone, [col + 1, row + 1, col + 6, row + 6]);
 }
 const MIX = ["homes", "homes", "shops", "works"] as const;
-
-/**
- * Someone who builds a block when what they have is half full, and keeps three months of upkeep in hand. Works start at
- * one end of the land and everything else at the other.
- */
-function careful(years: number, tax = 10) {
-  const city = land(63, years * 14);
-  city.money.tax = tax;
-  const built = { homes: 0, shops: 0, works: 0 };
-  const down = years * 2;
-  const free = Array.from({ length: 9 * down }, (_, at) => (at % down) * 9 + Math.floor(at / down));
-  let blocks = 0;
-  let [forMoney, forPeople, lowest] = [0, 0, Infinity];
-  const plan = () => {
-    const before = blocks;
-    for (;;) {
-      const now = demand(city);
-      const wanted = ZONES.filter(
-        (zone) =>
-          now[zone].has >= built[zone] * 36 * HOLDS[zone][3] * 0.5 &&
-          (now[zone].has < now[zone].wants || !built[zone]),
-      ).sort((a, b) => built[a] / HOLDS[a][3] - built[b] / HOLDS[b][3]);
-      if (!wanted.length) {
-        if (blocks === before) forPeople++;
-        return;
-      }
-      const reserve = 3 * -(city.money.last?.roads ?? 0);
-      const at = free.at(wanted[0] === "works" ? -1 : 0)!;
-      if (city.money.funds < 1340 + reserve || !block(city, at, wanted[0]!)) {
-        forMoney++;
-        return;
-      }
-      free.splice(free.indexOf(at), 1);
-      built[wanted[0]!]++;
-      blocks++;
-    }
-  };
-  plan();
-  months(city, years * 12, () => {
-    lowest = Math.min(lowest, city.money.funds);
-    plan();
-  });
-  return { city, blocks, forMoney, forPeople, lowest };
-}
 
 test("a month's lines always add up to the change in funds", () => {
   const city = land(20, 20);
@@ -169,13 +119,19 @@ test("a park costs its upkeep every month until it is cleared", () => {
 
 test("undoing and rebuilding a town every year earns less than leaving it", () => {
   const play = (undoes: boolean) => {
-    const city = land(28, 7);
-    const start = () => MIX.map((zone, at) => block(city, at, zone));
+    // A solar farm just below the town, paid for by somebody else.
+    const city = land(28, 13);
+    city.money.funds += PRICES.solar;
+    const start = () => {
+      MIX.forEach((zone, at) => block(city, at, zone));
+      expect(drag(city, "solar", [8, 8, 11, 11])).not.toBe(null);
+    };
     start();
     for (let year = 0; year < 4; year++) {
       months(city, 12);
       if (!undoes) continue;
       city.money.funds += 4 * 1340;
+      city.money.funds += PRICES.solar;
       city.tiles.fill("empty");
       city.sizes.fill(0);
       start();
@@ -185,20 +141,19 @@ test("undoing and rebuilding a town every year earns less than leaving it", () =
   expect(play(true)).toBeLessThan(0.8 * play(false));
 });
 
-test("a careful city pays its way, and waits for money about as often as for people", () => {
-  const { city, blocks, forMoney, forPeople, lowest } = careful(5);
+test("a careful city pays its way, and waits for money more often than for people", () => {
+  const { city, blocks, forMoney, forPeople, lowest } = careful(6);
   expect(lowest).toBeGreaterThan(0);
   expect(people(city)).toBeGreaterThan(20_000);
   // The land isn't full yet, so there is still something to choose.
   expect(blocks).toBeLessThan(90);
-  for (const waits of [forMoney, forPeople]) {
-    expect(waits).toBeGreaterThan(10);
-    expect(waits).toBeLessThan(45);
-  }
+  expect(forPeople).toBeGreaterThan(5);
+  expect(forMoney).toBeGreaterThan(forPeople);
 });
 
 test("a careless city runs short, and clearing roads gets it out of debt within a year", () => {
   const city = land(63, 7);
+  city.money.funds = 10_000;
   for (let at = 0; block(city, at, "homes"); at++);
   let broke = 0;
   months(city, 36, (month) => {
@@ -215,24 +170,33 @@ test("a careless city runs short, and clearing roads gets it out of debt within 
 });
 
 test("spending everything at once on a balanced town is close, but it recovers", () => {
-  const city = land(63, 7);
+  const city = land(63, 11);
+  drag(city, "coal", [57, 8, 59, 10]);
   for (let at = 0; block(city, at, MIX[at % 4]!); at++);
+  // A road to the plant, on what is left.
+  drag(city, "road", [35, 0, 57, 0]);
+  drag(city, "road", [57, 1, 57, 5]);
   let lowest = Infinity;
   months(city, 24, () => (lowest = Math.min(lowest, city.money.funds)));
   expect(lowest).toBeLessThan(1000);
-  expect(city.money.funds).toBeGreaterThan(3000);
+  expect(city.money.funds).toBeGreaterThan(2000);
 });
 
-test("no tax rate is best: high taxes fill the coffers and slow the city, and low ones the other way", () => {
-  const [low, usual, high] = [4, 10, 13].map((tax) => careful(3, tax).city) as [City, City, City];
+test("high taxes fill the coffers and slow the city, and low ones leave it too little to grow on", () => {
+  const [low, usual, high] = [4, 10, 13].map((tax) => careful(5, { tax }).city) as [
+    City,
+    City,
+    City,
+  ];
   expect(people(high)).toBeLessThan(0.6 * people(usual));
   expect(high.money.funds).toBeGreaterThan(1.5 * usual.money.funds);
   expect(next(low)).toBeLessThan(next(usual));
+  expect(people(low)).toBeLessThan(people(usual));
 });
 
 test("a settled town pays more at 13% than at 10%, and much less at 20%", () => {
   const taxes = (rate: number) => {
-    const city = streets(20, "HHSW");
+    const city = powered(streets(20, "HHSW"));
     months(city, 48);
     city.money.tax = rate;
     let sum = 0;
@@ -249,14 +213,15 @@ test("a settled town pays more at 13% than at 10%, and much less at 20%", () => 
 
 test("a lot says when taxes are why it isn't growing", () => {
   const say = (sizes: number[], tax: number) => {
-    const city = cityOf("HHHHHHHHHHHH", "############");
-    city.sizes = [...sizes, ...Array(24 - sizes.length).fill(0)];
+    const city = powered(cityOf("HHHHHHHHHHHH", "############"));
+    city.sizes.splice(0, sizes.length, ...sizes);
     city.money.tax = tax;
-    return outlook(city, 0, "homes", demand(city).homes, landOf(city)(0).value);
+    return outlook(city, 0, "homes", demand(city).homes, landOf(city)(0).value, powerOf(city));
   };
   const high = "taxes are too high. Lower them in the budget.";
   // 90 people, where 100 would come at the usual rate.
-  expect(say([2, 2, 2], 10)).toBe("Wanted. It will grow soon.");
+  expect(say([2, 2, 2], 10)).toBe("Wanted, but only a little. It could take years.");
+  expect(say([2], 10)).toBe("Wanted. It will grow soon.");
   expect(say([2, 2, 2], 20)).toBe(`Shrinking: ${high}`);
   expect(say([2, 2, 2], 15)).toBe(`Not growing: ${high}`);
   expect(say([2, 2, 2, 2, 2, 2], 20)).toBe("Shrinking: not enough jobs. Add Shops or Works.");
@@ -274,7 +239,8 @@ const older = (city: City): City => {
 test("cities from before money open with enough to carry on", () => {
   const settled = streets(64, "HHSW");
   settled.sizes = settled.tiles.map((each) => (each === "road" ? 0 : 3));
-  expect(older(settled).money).toEqual(newMoney());
+  // Only the plants it needs: 2 power for each of its Homes and Shops, and 5 for its Works. The first of the 14 is free.
+  expect(older(settled).money).toEqual({ ...newMoney(), funds: START_FUNDS + 13 * PRICES.coal });
 
   // Nothing built yet on a whole map of streets, which costs more than anyone starts with now.
   for (const [zones, size, years] of [

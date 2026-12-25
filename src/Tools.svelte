@@ -1,10 +1,9 @@
 <script lang="ts">
   import { NAMES, TOOLS, type Tool } from "./build";
-  import { PRICES } from "./balance";
   import { COMMANDS, keyLabel, tooltip } from "./commands";
 
   import type { Game } from "./game.svelte";
-  import { dollars } from "./money";
+  import { dollars, priceOf } from "./money";
   import Wanted from "./Wanted.svelte";
 
   let {
@@ -12,6 +11,11 @@
     tool,
     onpick,
   }: { game: Game; tool: Tool | null; onpick: (tool: Tool | null) => void } = $props();
+
+  const priceTag = (tool: Tool) => {
+    const price = priceOf(game.money, tool);
+    return price ? dollars(price) : "Free";
+  };
 </script>
 
 <div class="rail panel">
@@ -35,24 +39,28 @@
             <rect x="3" y="8" width="18" height="8" rx="1" />
           {:else if each === "park"}
             <path d="M12 3 5 16h14zM12 16v5" />
+          {:else if each === "coal"}
+            <path d="M3 21V9h7v7h11v5zM15 12V3h4v9" />
+          {:else if each === "solar"}
+            <path d="M7 5h14l-4 14H3zM5 12h14M14 5l-4 14" />
           {:else}
             <path d="M3 17h11V9H8L6 13H3zM14 12h4l3 7M5 20h9" />
           {/if}
         </svg>
         <span class="name">{NAMES[each]}</span>
-        <span class="price">{PRICES[each] ? dollars(PRICES[each]) : "Free"}</span>
+        <span class="price">{priceTag(each)}</span>
         <kbd aria-hidden="true">{keyLabel(COMMANDS[`tool-${each}`].keys[0])}</kbd>
       </button>
     {/each}
   </nav>
-  <Wanted demand={game.demand} />
+  <Wanted demand={game.demand} lacks={game.lacks} />
 </div>
 
 <style>
   .rail {
     flex: none;
     box-sizing: border-box;
-    width: 13rem;
+    width: 14rem;
     overflow-y: auto;
   }
 
@@ -97,9 +105,15 @@
     color: var(--color-map-park);
   }
 
+  .ghost .coal,
+  .ghost .solar {
+    color: var(--color-map-power);
+  }
+
   .name {
     flex: 1;
     text-align: left;
+    white-space: nowrap;
   }
 
   .price,

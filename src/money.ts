@@ -8,9 +8,21 @@ import {
   MONTHS_TO_ADJUST,
   MOST_OWED,
   PARK_UPKEEP,
+  PLANTS,
+  PRICES,
   ROAD_UPKEEP,
 } from "./balance";
-import { newMoney, ZONES, type Bill, type City, type Counts, type Land, type Zone } from "./city";
+import {
+  bigBuildings,
+  newMoney,
+  ZONES,
+  type Bill,
+  type City,
+  type Counts,
+  type Land,
+  type Money,
+  type Zone,
+} from "./city";
 
 /** People in Homes, jobs in Shops and Works. */
 type Has = Record<Zone, { has: number }>;
@@ -23,10 +35,14 @@ function count(into: Counts, city: City, has: Has, days = 1) {
   for (const zone of ZONES) into[zone] += has[zone].has * city.money.tax * days;
   into.roads += lotsOf("road", city) * days;
   into.parks += lotsOf("park", city) * days;
+  for (const { kind } of bigBuildings(city)!) into.power += PLANTS[kind].upkeep * days;
 }
 
 /** Turns counts into dollars, for a city with these funds. What the city pays is below 0. */
-function billFor({ homes, shops, works, roads, parks, building }: Counts, funds: number): Bill {
+function billFor(
+  { homes, shops, works, roads, parks, power, building }: Counts,
+  funds: number,
+): Bill {
   const tax = (counted: number) => Math.round((counted * FULL_TAX) / 100 / DAYS_IN_MONTH);
   // Taken from 0, because a minus sign would make -0 when there is nothing to keep up.
   const upkeep = (counted: number, each: number) =>
@@ -38,6 +54,7 @@ function billFor({ homes, shops, works, roads, parks, building }: Counts, funds:
     grant: GRANT,
     roads: upkeep(roads, ROAD_UPKEEP),
     parks: upkeep(parks, PARK_UPKEEP),
+    power: upkeep(power, 1),
     building: 0 - building,
     letOff: 0,
   };
@@ -71,6 +88,12 @@ export function expected(city: City, has: Has): Bill {
 /** More for a city from before there was money, if it would lose some, so that the player has time to act. */
 export const helpFor = (city: City, has: Has) =>
   Math.max(0, -total(expected(city, has))) * MONTHS_TO_ADJUST;
+
+/** What a tool costs this city now, for each lot or for the whole building. */
+export const priceOf = (
+  { freePlant }: Pick<Money, "freePlant">,
+  tool: keyof typeof PRICES,
+): number => (tool === "coal" && freePlant ? 0 : PRICES[tool]);
 
 /** Whether a build can be paid for. A free one always can, even in debt. */
 export const canPay = ({ money }: City, cost: number) => cost === 0 || cost <= money.funds;

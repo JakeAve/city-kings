@@ -2,6 +2,7 @@
 
 import { BIGGEST, HOLDS, MOST_TAX } from "./balance";
 import {
+  bigBuildings,
   emptyLand,
   isZone,
   newCity,
@@ -14,16 +15,18 @@ import {
   type Money,
 } from "./city";
 import { helpFor } from "./money";
+import { fundsForPower } from "./power";
 import { demand } from "./simulate";
 
 const GAME = "city-kings";
 /** The major version. Nothing is converted between these. */
 const VERSION = 1;
 /** Add one in any release that adds a field or a file, so an older page never drops what it doesn't know. */
-const FORMAT = 5;
+const FORMAT = 6;
 
-/** The first format with parks in it. */
+/** The first formats with parks, and with power, in them. */
 const PARKS_FROM = 5;
+const POWER_FROM = 6;
 
 /** Holds a whole save while it is being written. See `writeFiles`. */
 export const SAVE = "save.kings";
@@ -80,6 +83,8 @@ const LETTERS: Record<Land, string> = {
   shops: "S",
   works: "W",
   park: "P",
+  coal: "C",
+  solar: "L",
 };
 const LANDS = new Map(Object.entries(LETTERS).map(([land, letter]) => [letter, land as Land]));
 
@@ -88,14 +93,29 @@ const BUILDINGS = "buildings.kings";
 const SIZES = new Map(Array.from({ length: BIGGEST + 1 }, (_, size) => [`${size}`, size]));
 
 const MONEY = "money.kings";
-const COUNTS = ["homes", "shops", "works", "roads", "parks", "building"] as const;
-const LINES = ["homes", "shops", "works", "grant", "roads", "parks", "building", "letOff"] as const;
+const COUNTS = ["homes", "shops", "works", "roads", "parks", "power", "building"] as const;
+const LINES = [
+  "homes",
+  "shops",
+  "works",
+  "grant",
+  "roads",
+  "parks",
+  "power",
+  "building",
+  "letOff",
+] as const;
 
 /** Refuses anything missing or wrong, because a guess would be saved over the real one. */
 function fromMoney({ format, funds, tax, ...rest }: Fields): Money {
-  // Before there were parks, no month could have any.
-  const old = (value: unknown) =>
-    (format as number) < PARKS_FROM && isFields(value) ? { ...value, parks: 0 } : value;
+  // Nobody could build a plant before there was power, so an older city still has its free one.
+  const freePlant = (format as number) < POWER_FROM || rest.freePlant;
+  // Before there were parks or power, no month could have any.
+  const none = {
+    ...((format as number) < PARKS_FROM && { parks: 0 }),
+    ...((format as number) < POWER_FROM && { power: 0 }),
+  };
+  const old = (value: unknown) => (isFields(value) ? { ...value, ...none } : value);
   const [month, last] = [old(rest.month), old(rest.last)];
   const whole = (value: unknown) => isWhole(value, -Infinity, Infinity);
   const has = (value: unknown, names: readonly string[]): value is Fields =>
@@ -103,11 +123,18 @@ function fromMoney({ format, funds, tax, ...rest }: Fields): Money {
   if (
     !whole(funds) ||
     !isWhole(tax, 0, MOST_TAX) ||
+    typeof freePlant !== "boolean" ||
     !has(month, COUNTS) ||
     !(last === null || has(last, LINES))
   )
     throw unreadable(MONEY);
-  return { funds: funds as number, tax, month: month as Counts, last: last as Bill | null };
+  return {
+    funds: funds as number,
+    tax,
+    freePlant,
+    month: month as Counts,
+    last: last as Bill | null,
+  };
 }
 
 /** One line of text for each row of the map, a letter a tile. */
@@ -172,6 +199,7 @@ export function fromFiles(files: Files, folder: string): City {
   const map = all[MAP];
   if (!map && format >= 2) throw new Refused(`${MAP} is missing.`);
   const tiles = map ? fromRows(MAP, map.tiles, width, height, LANDS) : emptyLand(width, height);
+  if (!bigBuildings({ tiles, width, height })) throw unreadable(MAP);
 
   const buildings = all[BUILDINGS];
   if (!buildings && format >= 3) throw new Refused(`${BUILDINGS} is missing.`);
@@ -186,6 +214,7 @@ export function fromFiles(files: Files, folder: string): City {
   const money = saved ? fromMoney(saved) : newMoney();
   const city = { name, seed, width, height, tiles, sizes, day, money };
   if (!saved) money.funds += helpFor(city, demand(city));
+  if (format < POWER_FROM) money.funds = fundsForPower(city);
   return city;
 }
 

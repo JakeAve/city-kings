@@ -1,10 +1,28 @@
 // What each tool does to the land. No DOM, no canvas, no Svelte: the simulation builds on it too.
 
-import { DAYS_IN_YEAR, PRICES } from "./balance";
-import { isZone, type City, type Land, type Tile } from "./city";
-import { canPay, pay } from "./money";
+import { DAYS_IN_YEAR, SIDES } from "./balance";
+import {
+  bigIn,
+  isBig,
+  isZone,
+  type Area,
+  type Building,
+  type City,
+  type Land,
+  type Tile,
+} from "./city";
+import { canPay, pay, priceOf } from "./money";
 
-export const TOOLS = ["road", "homes", "shops", "works", "park", "bulldoze"] as const;
+export const TOOLS = [
+  "road",
+  "homes",
+  "shops",
+  "works",
+  "park",
+  "coal",
+  "solar",
+  "bulldoze",
+] as const;
 export type Tool = (typeof TOOLS)[number];
 
 /** What the player calls them. */
@@ -15,15 +33,29 @@ export const NAMES: Record<Land | Tool, string> = {
   shops: "Shops",
   works: "Works",
   park: "Park",
+  coal: "Coal plant",
+  solar: "Solar farm",
   bulldoze: "Bulldoze",
 };
 
-/** Every tile from one corner to the other, both included. */
-export type Area = { left: number; top: number; right: number; bottom: number };
-
-/** The tiles a drag covers: a rectangle, or for roads a straight line the way it went farther. */
-export function areaOf(tool: Tool, start: Tile, end: Tile): Area {
+/**
+ * The tiles a drag covers: a rectangle, or for roads a straight line the way it went farther. A building that covers
+ * several lots has one size, so it goes around where the drag is now, and stays on the map.
+ */
+export function areaOf(
+  { width, height }: Pick<City, "width" | "height">,
+  tool: Tool,
+  start: Tile,
+  end: Tile,
+): Area {
   let { col, row } = end;
+  if (isBig(tool)) {
+    const side = SIDES[tool];
+    const from = (at: number, room: number) =>
+      Math.max(0, Math.min(room - side, at - Math.floor((side - 1) / 2)));
+    const [left, top] = [from(col, width), from(row, height)];
+    return { left, top, right: left + side - 1, bottom: top + side - 1 };
+  }
   if (tool === "road") {
     if (Math.abs(col - start.col) >= Math.abs(row - start.row)) row = start.row;
     else col = start.col;
@@ -36,17 +68,16 @@ export function areaOf(tool: Tool, start: Tile, end: Tile): Area {
   };
 }
 
-export const isIn = ({ left, top, right, bottom }: Area, col: number, row: number) =>
-  col >= left && col <= right && row >= top && row <= bottom;
-
 /**
  * What a tile holds once a tool has been used on it. The preview and the build both ask here. If the land
  * changes, any building on it goes.
  */
 export function after(tool: Tool, land: Land, size: number): Land {
   if (tool === "bulldoze") return "empty";
+  // Only a bulldoze clears these, so nothing else can take a piece out of one.
+  if (isBig(land)) return land;
   if (tool === "road") return tool;
-  if (tool === "park") return land === "road" ? land : tool;
+  if (tool === "park" || isBig(tool)) return land === "road" ? land : tool;
   // Zones go around roads, parks and buildings, so one drag can fill the blocks of a whole street grid and never
   // knocks anything down.
   return land === "road" || land === "park" || (isZone(land) && size > 0) ? land : tool;
@@ -55,6 +86,12 @@ export function after(tool: Tool, land: Land, size: number): Land {
 function* indexes({ width }: City, { left, top, right, bottom }: Area) {
   for (let row = top; row <= bottom; row++)
     for (let col = left; col <= right; col++) yield row * width + col;
+}
+
+/** Every lot a build could change: the area, and all of any big building a bulldoze touches. */
+function lotsFor(city: City, tool: Tool, area: Area, big: Building[]): Iterable<number> {
+  if (tool !== "bulldoze" || !big.length) return indexes(city, area);
+  return new Set([area, ...big].flatMap((each) => [...indexes(city, each)]));
 }
 
 export type Tally = {
@@ -69,11 +106,16 @@ export type Tally = {
   roads: number;
   parks: number;
   buildings: number;
+  /** Buildings covering several lots that the area touches. A bulldoze clears them, and anything else leaves them. */
+  big: Building[];
+  /** Whether something is in the way of a building that needs all of its lots, so it can't be built here. */
+  blocked: boolean;
 };
 
 /** What a build would do. */
 export function tally(city: City, tool: Tool, area: Area): Tally {
-  const result = {
+  const big = bigIn(city, area);
+  const result: Tally = {
     changed: 0,
     cost: 0,
     cleared: 0,
@@ -81,40 +123,59 @@ export function tally(city: City, tool: Tool, area: Area): Tally {
     roads: 0,
     parks: 0,
     buildings: 0,
+    big,
+    blocked: false,
   };
-  for (const at of indexes(city, area)) {
+  // Only on a map too small to hold it.
+  if (area.right >= city.width || area.bottom >= city.height) return { ...result, blocked: true };
+  for (const at of lotsFor(city, tool, area, big)) {
     const [land, size] = [city.tiles[at]!, city.sizes[at]!];
     if (after(tool, land, size) !== land) {
       result.changed++;
       if (size) result.cleared++;
       if (land === "park") result.clearedParks++;
-    } else if (land === tool) continue;
+    } else if (land === tool || isBig(land)) continue;
     else if (land === "road") result.roads++;
     else if (land === "park") result.parks++;
     else if (size) result.buildings++;
   }
-  result.cost = result.changed * PRICES[tool];
-  return result;
+  if (!isBig(tool)) return { ...result, cost: result.changed * priceOf(city.money, tool) };
+  if (result.roads || big.length)
+    return { ...result, blocked: true, changed: 0, cleared: 0, clearedParks: 0 };
+  return { ...result, cost: priceOf(city.money, tool) };
 }
 
-/** An area as it was before a build, the day it was built and what it cost. */
-export type Before = { area: Area; tiles: Land[]; sizes: number[]; day: number; cost: number };
+/**
+ * The lots a build changed as they were before it, the day it was built, what it cost, and whether the city still had its
+ * free plant.
+ */
+export type Before = {
+  lots: { at: number; land: Land; size: number }[];
+  day: number;
+  cost: number;
+  freePlant: boolean;
+};
 
 /** Changes the city and pays for it. Returns what `undo` needs, or null if nothing changed or it costs too much. */
 export function build(city: City, tool: Tool, area: Area): Before | null {
-  const { changed, cost } = tally(city, tool, area);
+  const { changed, cost, big } = tally(city, tool, area);
   if (!changed || !canPay(city, cost)) return null;
-  const before: Before = { area, tiles: [], sizes: [], day: city.day, cost };
-  for (const at of indexes(city, area)) {
+  const before: Before = {
+    lots: [],
+    day: city.day,
+    cost,
+    freePlant: city.money.freePlant,
+  };
+  for (const at of lotsFor(city, tool, area, big)) {
     const [land, size] = [city.tiles[at]!, city.sizes[at]!];
-    before.tiles.push(land);
-    before.sizes.push(size);
     const next = after(tool, land, size);
     if (next === land) continue;
+    before.lots.push({ at, land, size });
     city.tiles[at] = next;
     city.sizes[at] = 0;
   }
   pay(city, cost);
+  if (tool === "coal") city.money.freePlant = false;
   return before;
 }
 
@@ -123,15 +184,12 @@ export const canUndo = (city: City, { day }: Before) => city.day - day <= DAYS_I
 
 /**
  * Puts back what a build changed, with the buildings that were there, and gives back exactly what it cost. Only right
- * for the latest build that hasn't been undone. Time changes only sizes, so any other land in the area is as the build
- * found it and stays as it is.
+ * for the latest build that hasn't been undone. Lots the build left alone stay as time has made them.
  */
-export function undo(city: City, { area, tiles, sizes, cost }: Before) {
+export function undo(city: City, { lots, cost, freePlant }: Before) {
   pay(city, -cost);
-  let next = 0;
-  for (const at of indexes(city, area)) {
-    const [land, size] = [tiles[next]!, sizes[next++]!];
-    if (city.tiles[at] === land) continue;
+  city.money.freePlant = freePlant;
+  for (const { at, land, size } of lots) {
     city.tiles[at] = land;
     city.sizes[at] = size;
   }

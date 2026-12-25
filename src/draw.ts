@@ -1,6 +1,19 @@
-import { BIGGEST, PARK_REACH } from "./balance";
-import { after, isIn, type Area, type Tool } from "./build";
-import { ZONES, type City, type Land, type Tile, type Zone } from "./city";
+import { BIGGEST, PARK_REACH, POLLUTION_REACH, SIDES } from "./balance";
+import { after, type Tool } from "./build";
+import {
+  bigBuildings,
+  bigIn,
+  isBig,
+  isIn,
+  ZONES,
+  type Area,
+  type Big,
+  type Building,
+  type City,
+  type Land,
+  type Tile,
+  type Zone,
+} from "./city";
 import type { Size, View } from "./view";
 
 const COLORS = {
@@ -12,14 +25,17 @@ const COLORS = {
   danger: "--color-danger",
   road: "--color-map-road",
   lane: "--color-map-lane",
+  current: "--color-map-current",
   homes: "--color-map-homes",
   shops: "--color-map-shops",
   works: "--color-map-works",
   trees: "--color-map-trees",
   park: "--color-map-park",
+  power: "--color-map-power",
   value: "--color-map-value",
   pollution: "--color-map-pollution",
   text: "--color-text",
+  raised: "--color-surface-raised",
 };
 export type Colors = typeof COLORS;
 
@@ -37,10 +53,12 @@ export function mapColors(canvas: HTMLCanvasElement): Colors {
 
 /** Something about the land to show instead of what is on it: a grade for each lot, from 0. */
 export type Layer = {
-  color: "value" | "pollution";
-  grades: number[];
+  color: "value" | "pollution" | "power";
+  grades: ArrayLike<number>;
   /** How many dots grade 0 gets. Each grade after it has one more. */
   dots: 0 | 1;
+  /** Above 0 for each road to mark, if the layer is about something roads carry. */
+  carries?: ArrayLike<number>;
 };
 
 export type Scene = {
@@ -55,9 +73,9 @@ export type Scene = {
   selected: Tile | null;
   /**
    * What the tool would build now. `begun` once a drag has started, before that it only follows the pointer.
-   * `refused` if it costs too much.
+   * `refused` if it costs too much, `blocked` if something is in its way.
    */
-  preview: { tool: Tool; area: Area; begun: boolean; refused: boolean } | null;
+  preview: { tool: Tool; area: Area; begun: boolean; refused: boolean; blocked: boolean } | null;
 };
 
 /** Below this many pixels a tile, grid lines would blur into a gray sheet. */
@@ -71,7 +89,12 @@ const GOING_TINT = 0.45;
 const SIZE_TINTS = [ZONE_TINT, 0.4, 0.6, 0.8, 1];
 /** How strong a layer's color is at each grade. They differ in brightness, so they can be told apart without color. */
 export const LAYER_TINTS = [0.08, 0.28, 0.5, 0.78];
-/** The dashed line around what a park reaches: how long a dash and a gap are, in line widths. */
+/** What a tool lifts or dirties around it, shown by a dashed line. */
+const REACHES: Partial<Record<Tool, { lots: number; color: keyof Colors }>> = {
+  park: { lots: PARK_REACH, color: "highlight" },
+  coal: { lots: POLLUTION_REACH, color: "pollution" },
+};
+/** How long a dash and a gap in it are, in line widths. */
 const REACH_DASH = [6, 5];
 /** With a layer on, what is on the land steps back: smaller, fainter and moved up, clear of the dots. */
 const BEHIND = { part: 0.6, strength: 0.55, up: 0.1 };
@@ -115,11 +138,54 @@ const TREES = [
   { x: 0, y: -0.14, wide: 0.44, high: 0.5 },
 ];
 
+/** How far in from its lots a big building's edge is, in line widths. */
+const INSET = 3;
+/** A coal plant's halls, then its chimney, as parts of the whole building from its top left. */
+const HALLS = [
+  { x: 0.16, y: 0.18, wide: 0.34, high: 0.64 },
+  { x: 0.5, y: 0.62, wide: 0.34, high: 0.2 },
+];
+const CHIMNEY = { x: 0.69, y: 0.34, wide: 0.3, hole: 0.14 };
+/** A solar farm's panels in the same way: where the first is, how far to the next, and how far they lean. */
+const PANELS = { across: 4, x: 0.13, y: 0.15, apart: 0.195, wide: 0.13, high: 0.12, lean: 0.03 };
+
+/** Adds what a big building looks like to a path. `size` is how wide it is on the screen. */
+const SKETCHES: Record<Big, (path: Path2D, x: number, y: number, size: number) => void> = {
+  coal(path, x, y, size) {
+    for (const hall of HALLS)
+      path.rect(x + hall.x * size, y + hall.y * size, hall.wide * size, hall.high * size);
+    const [midX, midY] = [x + CHIMNEY.x * size, y + CHIMNEY.y * size];
+    for (const wide of [CHIMNEY.wide, CHIMNEY.hole]) {
+      path.moveTo(midX + (wide * size) / 2, midY);
+      path.arc(midX, midY, (wide * size) / 2, 0, Math.PI * 2);
+    }
+  },
+  solar(path, x, y, size) {
+    const { across, apart, wide, high, lean } = PANELS;
+    for (let row = 0; row < across; row++)
+      for (let col = 0; col < across; col++) {
+        const [left, top] = [
+          x + (PANELS.x + col * apart) * size,
+          y + (PANELS.y + row * apart) * size,
+        ];
+        path.moveTo(left + lean * size, top);
+        path.lineTo(left + (lean + wide) * size, top);
+        path.lineTo(left + wide * size, top + high * size);
+        path.lineTo(left, top + high * size);
+        path.closePath();
+      }
+  },
+};
+
+/** The big buildings a bulldoze would clear. */
+const goingIn = ({ city, preview }: Scene): Building[] =>
+  preview?.tool === "bulldoze" ? bigIn(city, preview.area) : [];
+
 /** What to show on a tile. A tool's result looks built already, but bulldozing shows what will go. */
 function landAt({ city, preview }: Scene, col: number, row: number): Land {
   const at = row * city.width + col;
   const land = city.tiles[at]!;
-  return preview && preview.tool !== "bulldoze" && isIn(preview.area, col, row)
+  return preview && preview.tool !== "bulldoze" && !preview.blocked && isIn(preview.area, col, row)
     ? after(preview.tool, land, city.sizes[at]!)
     : land;
 }
@@ -148,23 +214,28 @@ function smallTiles(scene: Scene): OffscreenCanvas {
     shops: zone(colors.shops),
     works: zone(colors.works),
     park: [rgb(colors.park)],
+    coal: [rgb(colors.power)],
+    solar: [rgb(colors.power)],
   };
   const shades = layer && LAYER_TINTS.map((tint) => mix(colors[layer.color], tint, land));
   const going = { ...usual };
-  for (const each of ["road", "park", ...ZONES] as const)
+  for (const each of Object.keys(usual) as Land[])
     going[each] = usual[each].map((color) => mix(colors.danger, GOING_TINT, color));
-  const cleared = preview?.tool === "bulldoze" ? preview.area : null;
+  const cleared = preview?.tool === "bulldoze" ? [preview.area, ...goingIn(scene)] : [];
 
   const image = new ImageData(city.width, city.height);
   image.data.fill(255);
   for (let row = 0, at = 0; row < city.height; row++)
     for (let col = 0; col < city.width; col++, at += 4) {
       const on = landAt(scene, col, row);
-      const clearing = cleared && isIn(cleared, col, row) && on !== "empty";
+      const clearing = on !== "empty" && cleared.some((area) => isIn(area, col, row));
+      const lit = layer?.carries?.[at / 4] || (layer?.color === "power" && isBig(on));
       const color =
-        shades && on !== "road" && !clearing
-          ? shades[layer.grades[at / 4]!]!
-          : (clearing ? going : usual)[on][sizeAt(scene, col, row)]!;
+        lit && !clearing
+          ? rgb(isBig(on) ? colors.power : colors.current)
+          : shades && on !== "road" && !clearing
+            ? shades[layer.grades[at / 4]!]!
+            : (clearing ? going : usual)[on][sizeAt(scene, col, row)]!;
       image.data.set(color, at);
     }
   const small = new OffscreenCanvas(city.width, city.height);
@@ -232,8 +303,9 @@ function drawTiles(
 
   ctx.fillStyle = colors.road;
   fill("road");
-  if (view.scale >= DETAIL_FROM) {
-    ctx.fillStyle = colors.lane;
+  const carries = (col: number, row: number) => !!layer?.carries?.[row * city.width + col];
+  const close = view.scale >= DETAIL_FROM;
+  if (close || layer?.carries) {
     const [near, long, wide] = [0.1, 0.3, 0.05].map((part) => Math.max(1, Math.round(part * tile)));
     const joins = (col: number, row: number) =>
       col >= 0 &&
@@ -242,12 +314,19 @@ function drawTiles(
       row < city.height &&
       landAt(scene, col, row) === "road";
     each("road", (col, row) => {
+      // A road that carries power has an unbroken line, so it doesn't take color to tell.
+      const lit = carries(col, row);
+      if (!lit && !close) return;
+      ctx.fillStyle = lit ? colors.current : colors.lane;
       const [l, t, r, b] = [x(col), y(row), x(col + 1), y(row + 1)];
       const [midX, midY] = [Math.round((l + r - wide!) / 2), Math.round((t + b - wide!) / 2)];
-      if (joins(col - 1, row)) ctx.fillRect(l + near!, midY, long!, wide!);
-      if (joins(col + 1, row)) ctx.fillRect(r - near! - long!, midY, long!, wide!);
-      if (joins(col, row - 1)) ctx.fillRect(midX, t + near!, wide!, long!);
-      if (joins(col, row + 1)) ctx.fillRect(midX, b - near! - long!, wide!, long!);
+      const gap = lit ? 0 : near!;
+      const [across, down] = lit ? [midX + wide! - l, midY + wide! - t] : [long!, long!];
+      const [right, below] = lit ? [r - midX, b - midY] : [long!, long!];
+      if (joins(col - 1, row)) ctx.fillRect(l + gap, midY, across, wide!);
+      if (joins(col + 1, row)) ctx.fillRect(r - gap - right, midY, right, wide!);
+      if (joins(col, row - 1)) ctx.fillRect(midX, t + gap, wide!, down);
+      if (joins(col, row + 1)) ctx.fillRect(midX, b - gap - below, wide!, below);
     });
   }
 
@@ -293,6 +372,37 @@ function drawTiles(
   ctx.fill();
   ctx.globalAlpha = 1;
 
+  // Drawn whole, over the lines between its lots.
+  const big = bigBuildings(city)!.filter(
+    (each) =>
+      each.right >= firstCol &&
+      each.left <= lastCol &&
+      each.bottom >= firstRow &&
+      each.top <= lastRow,
+  );
+  if (preview && isBig(preview.tool) && !preview.blocked)
+    big.push({ kind: preview.tool, ...preview.area });
+  // The power layer is about these, so there they don't step back.
+  const faint = layer && layer.color !== "power";
+  const sketches = new Path2D();
+  for (const { kind, left, top } of big) {
+    const [l, t] = [x(left) + line, y(top) + line];
+    const size = x(left + SIDES[kind]) - l;
+    if (!faint) {
+      const edge = INSET * line;
+      ctx.fillStyle = colors.raised;
+      ctx.fillRect(l, t, size, size);
+      ctx.strokeStyle = colors.power;
+      ctx.lineWidth = line * 2;
+      ctx.strokeRect(l + edge, t + edge, size - edge * 2, size - edge * 2);
+    }
+    SKETCHES[kind](sketches, l, t, size);
+  }
+  ctx.fillStyle = faint ? colors.text : colors.power;
+  if (faint) ctx.globalAlpha = BEHIND.strength;
+  ctx.fill(sketches, "evenodd");
+  ctx.globalAlpha = 1;
+
   if (layer) {
     // Dots say the same as the shade, so color is never the only sign of it.
     const [wide, apart, high] = [DOT.wide, DOT.apart, DOT.up].map((part) => part * tile) as [
@@ -303,7 +413,8 @@ function drawTiles(
     const size = Math.max(line, Math.round(wide));
     for (let row = firstRow; row <= lastRow; row++)
       for (let col = firstCol; col <= lastCol; col++) {
-        if (landAt(scene, col, row) === "road") continue;
+        const land = landAt(scene, col, row);
+        if (land === "road" || (isBig(land) && !faint)) continue;
         const dots = gradeAt(col, row) + layer.dots;
         const from = (x(col) + line + x(col + 1) - (dots - 1) * apart - size) / 2;
         for (let dot = 0; dot < dots; dot++)
@@ -321,18 +432,24 @@ function drawTiles(
     ctx.fillStyle = ctx.strokeStyle = colors.danger;
     ctx.lineWidth = Math.max(line, Math.round(tile * 0.07));
     ctx.beginPath();
+    const cross = ({ left, top, right, bottom }: Area) => {
+      const [l, t] = [x(left), y(top)];
+      const [w, h] = [x(right + 1) - l, y(bottom + 1) - t];
+      ctx.globalAlpha = GOING_TINT;
+      ctx.fillRect(l, t, w, h);
+      ctx.moveTo(l + w * 0.28, t + h * 0.28);
+      ctx.lineTo(l + w * 0.72, t + h * 0.72);
+      ctx.moveTo(l + w * 0.72, t + h * 0.28);
+      ctx.lineTo(l + w * 0.28, t + h * 0.72);
+    };
     for (let row = Math.max(firstRow, area.top); row <= Math.min(lastRow, area.bottom); row++)
       for (let col = Math.max(firstCol, area.left); col <= Math.min(lastCol, area.right); col++) {
-        if (landAt(scene, col, row) === "empty") continue;
-        const [l, t] = [x(col), y(row)];
-        const [w, h] = [x(col + 1) - l, y(row + 1) - t];
-        ctx.globalAlpha = GOING_TINT;
-        ctx.fillRect(l, t, w, h);
-        ctx.moveTo(l + w * 0.28, t + h * 0.28);
-        ctx.lineTo(l + w * 0.72, t + h * 0.72);
-        ctx.moveTo(l + w * 0.72, t + h * 0.28);
-        ctx.lineTo(l + w * 0.28, t + h * 0.72);
+        const land = landAt(scene, col, row);
+        if (land !== "empty" && !isBig(land))
+          cross({ left: col, top: row, right: col, bottom: row });
       }
+    // One cross for the whole building, because all of it goes.
+    for (const each of goingIn(scene)) cross(each);
     ctx.globalAlpha = 1;
     ctx.stroke();
   }
@@ -361,23 +478,27 @@ export function drawMap(canvas: HTMLCanvasElement, scene: Scene) {
     ctx.drawImage(smallTiles(scene), left, top, right - left, bottom - top);
   } else drawTiles(ctx, scene, x, y, line);
 
-  const box = ({ col, row }: Tile) =>
-    [x(col), y(row), x(col + 1) - x(col), y(row + 1) - y(row)] as const;
-  if (preview?.begun) {
-    const { left, top, right, bottom } = preview.area;
+  /** Just outside the tiles, so it never covers what is built there. */
+  const outline = ({ left, top, right, bottom }: Area, color: string) => {
     const [l, t] = [x(left), y(top)];
-    ctx.strokeStyle =
-      preview.tool === "bulldoze" || preview.refused ? colors.danger : colors.highlight;
+    ctx.strokeStyle = color;
     ctx.lineWidth = line * 2;
     ctx.strokeRect(l - line, t - line, x(right + 1) - l + line * 2, y(bottom + 1) - t + line * 2);
+  };
+  // A big building shows where it would go before the player has pressed anything.
+  if (preview && (preview.begun || isBig(preview.tool))) {
+    const bad = preview.tool === "bulldoze" || preview.refused || preview.blocked;
+    outline(preview.area, bad ? colors.danger : colors.highlight);
   }
-  if (preview?.tool === "park") {
-    // How far the park reaches, so the player can see what it will lift before paying for it.
+  for (const each of goingIn(scene)) outline(each, colors.danger);
+  const reach = preview && REACHES[preview.tool];
+  if (reach) {
+    // How far it reaches, so the player can see what it will change before paying for it.
     const { left, top, right, bottom } = preview.area;
-    const [l, t] = [x(Math.max(0, left - PARK_REACH)), y(Math.max(0, top - PARK_REACH))];
-    const r = x(Math.min(city.width, right + PARK_REACH + 1));
-    const b = y(Math.min(city.height, bottom + PARK_REACH + 1));
-    ctx.strokeStyle = colors.highlight;
+    const [l, t] = [x(Math.max(0, left - reach.lots)), y(Math.max(0, top - reach.lots))];
+    const r = x(Math.min(city.width, right + reach.lots + 1));
+    const b = y(Math.min(city.height, bottom + reach.lots + 1));
+    ctx.strokeStyle = colors[reach.color];
     ctx.lineWidth = line * 2;
     ctx.setLineDash(REACH_DASH.map((part) => part * line));
     ctx.strokeRect(l, t, r - l, b - t);
@@ -386,14 +507,13 @@ export function drawMap(canvas: HTMLCanvasElement, scene: Scene) {
   if (hover) {
     ctx.fillStyle = colors.highlight;
     ctx.globalAlpha = 0.16;
-    ctx.fillRect(...box(hover));
+    const [l, t] = [x(hover.col), y(hover.row)];
+    ctx.fillRect(l, t, x(hover.col + 1) - l, y(hover.row + 1) - t);
     ctx.globalAlpha = 1;
   }
   if (selected) {
-    // Just outside the tile, so it never covers what is built there.
-    const [l, t, w, h] = box(selected);
-    ctx.strokeStyle = colors.highlight;
-    ctx.lineWidth = line * 2;
-    ctx.strokeRect(l - line, t - line, w + line * 2, h + line * 2);
+    const { col, row } = selected;
+    const lot = { left: col, top: row, right: col, bottom: row };
+    outline(bigIn(city, lot)[0] ?? lot, colors.highlight);
   }
 }

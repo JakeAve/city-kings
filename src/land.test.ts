@@ -15,7 +15,7 @@ import type { City } from "./city";
 import { biggest, landOf } from "./land";
 import { expected, total } from "./money";
 import { demand, tick } from "./simulate";
-import { cityOf, streets } from "./test-city";
+import { cityOf, powered, streets } from "./test-city";
 
 function years(city: City, count: number): number {
   let busy = 0;
@@ -23,7 +23,11 @@ function years(city: City, count: number): number {
   return busy;
 }
 const people = (city: City) => demand(city).homes.has;
-const monthly = (city: City) => total(expected(city, demand(city)));
+/** Without the plants, which only stand in for a city's own. */
+const monthly = (city: City) => {
+  const bill = expected(city, demand(city));
+  return total(bill) - bill.power;
+};
 
 test("land value is what parks add less what Works take off, for every lot", () => {
   // Every kind of land, all mixed up, checked against the rule written the slow way.
@@ -78,7 +82,7 @@ test("better land allows bigger Homes and Shops, and Works don't mind", () => {
 });
 
 test("on bad land, buildings shrink one size at a time to what it allows", () => {
-  const city = streets(29, "HHSW");
+  const city = powered(streets(29, "HHSW"));
   city.sizes = city.tiles.map((land) => (land in HOLDS ? 3 : 0));
   const tooBig = () => {
     const landAt = landOf(city);
@@ -112,7 +116,7 @@ function withParks(city: City, spots: [col: number, row: number][]): City {
       (land === "homes" || land === "shops") &&
       spots.some(([c, r]) => col % 7 === c && row % 7 === r)
     )
-      build(next, "park", areaOf("park", { col, row }, { col, row }));
+      build(next, "park", areaOf(next, "park", { col, row }, { col, row }));
   }
   return next;
 }
@@ -123,7 +127,7 @@ const TWO: [number, number][] = [
 const NINE = [1, 3, 5].flatMap((col) => [1, 3, 5].map((row): [number, number] => [col, row]));
 
 test("the same city does clearly better with Works apart, and parks help one that is jumbled", () => {
-  const [jumbled, apart] = [streets(64, "HHSW"), streets(64, "HHSW", true)];
+  const [jumbled, apart] = [powered(streets(64, "HHSW")), powered(streets(64, "HHSW", true))];
   const lots = (city: City) => [...city.tiles].sort().join();
   expect(lots(jumbled)).toBe(lots(apart));
   // A start is hardly any harder, however it is laid out.
@@ -141,7 +145,7 @@ test("the same city does clearly better with Works apart, and parks help one tha
 
 test("some parks pay for themselves in a full city, and too many never do", () => {
   // Enough Works for the people who will come.
-  const city = streets(43, "HHSWHW", true);
+  const city = powered(streets(43, "HHSWHW", true));
   years(city, 8);
   const [some, many] = [withParks(city, [[3, 3]]), withParks(city, NINE)];
   for (const each of [city, some, many]) years(each, 4);
@@ -159,7 +163,7 @@ test.for([
   "a settled city stays settled, though Works, pollution and people depend on each other: %s, apart %s",
   ([zones, apart]) => {
     for (const seed of [1, 2]) {
-      const city = { ...withParks(streets(29, zones, apart), [[3, 3]]), seed };
+      const city = { ...withParks(powered(streets(29, zones, apart)), [[3, 3]]), seed };
       years(city, 12);
       expect(years(city, 5)).toBeLessThan(5);
     }

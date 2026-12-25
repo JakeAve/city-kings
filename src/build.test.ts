@@ -1,15 +1,15 @@
 import { expect, test } from "vite-plus/test";
-import { DAYS_IN_YEAR, PRICES } from "./balance";
-import { areaOf, build, canUndo, tally, undo, type Tool } from "./build";
+import { DAYS_IN_YEAR, PRICES, SIDES } from "./balance";
+import { areaOf, build, canUndo, tally, TOOLS, undo, type Tool } from "./build";
 import { cityOf as city } from "./test-city";
-import type { City } from "./city";
-import { toFiles } from "./kings";
+import { bigBuildings, type City } from "./city";
+import { fromFiles, toFiles } from "./kings";
 
 const rows = (from: City): string[] => JSON.parse(toFiles(from)["map.kings"]!).tiles;
 
 /** Drags a tool from one tile to another, each written as [col, row]. */
 function drag(on: City, tool: Tool, [c1, r1]: number[], [c2, r2]: number[]) {
-  const area = areaOf(tool, { col: c1!, row: r1! }, { col: c2!, row: r2! });
+  const area = areaOf(on, tool, { col: c1!, row: r1! }, { col: c2!, row: r2! });
   return { ...tally(on, tool, area), before: build(on, tool, area) };
 }
 
@@ -133,4 +133,142 @@ test("a build can be undone for a year", () => {
   expect(canUndo(on, before!)).toBe(true);
   on.day++;
   expect(canUndo(on, before!)).toBe(false);
+});
+
+/** Puts one down with a click, at the lot its middle would be on. */
+const place = (on: City, tool: "coal" | "solar", at: number[]) => drag(on, tool, at, at);
+
+test("a building of several lots goes down whole, wherever the drag ends, and never leaves the map", () => {
+  const at = (tool: Tool, col: number, row: number) =>
+    areaOf({ width: 9, height: 7 }, tool, { col: 0, row: 0 }, { col, row });
+  expect(at("coal", 4, 3)).toEqual({ left: 3, top: 2, right: 5, bottom: 4 });
+  expect(at("coal", 0, 0)).toEqual({ left: 0, top: 0, right: 2, bottom: 2 });
+  expect(at("coal", 8, 6)).toEqual({ left: 6, top: 4, right: 8, bottom: 6 });
+  expect(at("solar", 4, 3)).toEqual({ left: 3, top: 2, right: 6, bottom: 5 });
+  expect(at("solar", 8, 6)).toEqual({ left: 5, top: 3, right: 8, bottom: 6 });
+
+  const tiny = city("..", "..");
+  expect(place(tiny, "coal", [0, 0])).toMatchObject({ blocked: true, changed: 0, before: null });
+  expect(rows(tiny)).toEqual(["..", ".."]);
+});
+
+test("it costs one price, clears what grows there, and undo brings everything back", () => {
+  const on = city("HP.#", "SW.#", "...#");
+  on.sizes = [3, 0, 0, 0, 1, 2, 0, 0, 0, 0, 0, 0];
+  on.money.freePlant = false;
+  const [land, sizes, funds] = [rows(on), [...on.sizes], on.money.funds];
+  const { before, ...result } = place(on, "coal", [1, 1]);
+  expect(result).toMatchObject({ changed: 9, cleared: 3, clearedParks: 1, cost: PRICES.coal });
+  expect(rows(on)).toEqual(["CCC#", "CCC#", "CCC#"]);
+  expect([on.sizes, on.money.funds]).toEqual([Array(12).fill(0), funds - PRICES.coal]);
+  undo(on, before!);
+  expect([rows(on), on.sizes, on.money.funds]).toEqual([land, sizes, funds]);
+});
+
+test("a road or another big building in the way stops it, and so does a price that is too high", () => {
+  for (const start of [
+    ["...", "..#", "..."],
+    ["....", "CCC.", "CCC.", "CCC."],
+  ]) {
+    const on = city(...start);
+    expect(place(on, "coal", [1, 1])).toMatchObject({
+      blocked: true,
+      changed: 0,
+      cost: 0,
+      before: null,
+    });
+    expect(rows(on)).toEqual(start);
+  }
+  const poor = city("...", "...", "...");
+  poor.money.freePlant = false;
+  poor.money.funds = PRICES.coal - 1;
+  expect(place(poor, "coal", [1, 1])).toMatchObject({ blocked: false, before: null });
+  expect(rows(poor)).toEqual(["...", "...", "..."]);
+});
+
+test("everything but a bulldoze goes around it", () => {
+  const start = [".....", ".CCC.", ".CCC.", ".CCC.", "....."];
+  for (const [tool, letter] of [
+    ["road", "#"],
+    ["homes", "H"],
+    ["park", "P"],
+  ] as const) {
+    const on = city(...start);
+    const { changed, big } = drag(on, tool, [0, 2], [4, 2]);
+    expect([changed, big.length]).toEqual([2, 1]);
+    expect(rows(on)[2]).toBe(`${letter}CCC${letter}`);
+  }
+});
+
+test("bulldozing any lot of it clears all of it and nothing else, and undo brings it back whole", () => {
+  const start = ["HCCCCCC", ".CCCCCC", ".CCCCCC", "......."];
+  for (let row = 0; row < 3; row++)
+    for (const [col, left] of [
+      [1, "....CCC"],
+      [6, ".CCC..."],
+    ] as const) {
+      const on = city(...start);
+      const { before, ...result } = drag(on, "bulldoze", [col, row], [col, row]);
+      expect(result).toMatchObject({ changed: 9, cost: 0 });
+      expect(result.big).toHaveLength(1);
+      expect(rows(on)[1]).toBe(left);
+      undo(on, before!);
+      expect(rows(on)).toEqual(start);
+    }
+  // A drag over both clears both, and what else it covers.
+  const on = city(...start);
+  expect(drag(on, "bulldoze", [0, 0], [4, 0])).toMatchObject({ changed: 19 });
+  expect(rows(on)).toEqual([".......", ".......", ".......", "......."]);
+});
+
+test("big buildings that touch are told apart, and one that isn't whole is found out", () => {
+  const found = (...map: string[]) =>
+    bigBuildings(city(...map))?.map(({ kind, left, top }) => `${kind} ${left},${top}`);
+  expect(found("CCC....", "CCCCCC.", "CCCCCC.", "...CCC.")).toEqual(["coal 0,0", "coal 3,1"]);
+  expect(found("CCCLLLL", "CCCLLLL", "CCCLLLL", "CCCLLLL", "CCC....", "CCC....")).toEqual([
+    "coal 0,0",
+    "solar 3,0",
+    "coal 0,3",
+  ]);
+  for (const map of [
+    ["CC", "CC"],
+    ["CCC", "CCC"],
+    [".CC", ".CC", ".CC"],
+    ["CCC", "C.C", "CCC"],
+    ["CCCC", "CCC.", "CCC."],
+    ["CCCC", "CCCC", "CCCC"],
+    ["LLL.", "LLL.", "LLL."],
+  ]) {
+    expect(found(...map)).toBe(undefined);
+    const { "map.kings": text, ...files } = toFiles(city(...map));
+    expect(() => fromFiles({ ...files, "map.kings": text! }, "Test")).toThrow(
+      "map.kings can't be read.",
+    );
+  }
+});
+
+test("however builds follow each other, every big building stays whole, and undo goes all the way back", () => {
+  const on = city(...Array<string>(20).fill(".".repeat(20)));
+  on.money.funds = 1e9;
+  const start = toFiles(on);
+  const done = [];
+  let mix = 1;
+  const next = (below: number) => (mix = (mix * 48271) % 2147483647) % below;
+  for (let turn = 0; turn < 600; turn++) {
+    const tool = TOOLS[next(TOOLS.length)]!;
+    const from = [next(20), next(20)];
+    const { before } = drag(on, tool, from, [
+      Math.min(19, from[0]! + next(5)),
+      Math.min(19, from[1]! + next(5)),
+    ]);
+    if (before) done.push(before);
+    const big = bigBuildings(on);
+    expect(big).not.toBe(null);
+    const lots = big!.reduce((sum, { kind }) => sum + SIDES[kind] ** 2, 0);
+    expect(on.tiles.filter((land) => land === "coal" || land === "solar")).toHaveLength(lots);
+  }
+  expect(done.length).toBeGreaterThan(300);
+  for (const before of done.reverse()) undo(on, before);
+  const { "map.kings": map, "buildings.kings": sizes } = toFiles(on);
+  expect([map, sizes, on.money.funds]).toEqual([start["map.kings"], start["buildings.kings"], 1e9]);
 });
