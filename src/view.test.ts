@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import type { City } from "./city";
+import { newCity, type City } from "./city";
 import { CLOSEST, farthest, openView, reveal, settle, tileAt, zoomAt, type View } from "./view";
 
 const cities: City[] = [
@@ -7,7 +7,7 @@ const cities: City[] = [
   { width: 256, height: 256 },
   { width: 90, height: 30 },
   { width: 4, height: 4 },
-];
+].map((size) => ({ ...newCity("Test"), ...size }));
 const screens = [
   { width: 1254, height: 708 },
   { width: 500, height: 900 },

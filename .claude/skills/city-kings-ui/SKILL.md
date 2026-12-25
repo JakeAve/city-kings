@@ -35,6 +35,9 @@ tools, and if you can't, follow this file. Other pages on the canvas are rejecte
 | Empty state             | dashed border, logo, one line, one primary button                                                                                                                |
 | Icons                   | inline SVG, 24 viewBox, stroke `currentColor` width 2, round caps; `aria-label` on icon-only buttons                                                             |
 
+`base.css` has the shared ones: `.panel`, `.button` with `primary`, `ghost` or `danger`, `.actions` for a row of
+buttons, `.muted`, `.error`, and `dialog`. Everything else is styled in the component that uses it.
+
 ## Game screen
 
 Header (logo, city name and save state, funds, month, people, date, speed, sound, settings), tool rail on the
