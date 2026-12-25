@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Budget from "./Budget.svelte";
   import { COMMANDS, runKey, tooltip, type Actions, type CommandId } from "./commands";
   import type { Game, Speed } from "./game.svelte";
   import { dateOf } from "./simulate";
@@ -36,6 +37,7 @@
 <!-- Holding Space must not pause and carry on over and over. -->
 <svelte:window onkeydown={(event) => !event.repeat && runKey(event, actions)} />
 
+<Budget {game} />
 <div class="stat">
   <strong>{game.demand.homes.has.toLocaleString()}</strong>
   <span>people</span>

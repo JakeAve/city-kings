@@ -20,6 +20,7 @@ export const COMMANDS = {
   build: { label: "Start building, then build", keys: ["Enter"] },
   cancel: { label: "Cancel, put the tool down or clear the selection", keys: ["Escape"] },
   undo: { label: "Undo", keys: ["mod+z"] },
+  budget: { label: "Monthly budget", keys: ["m"] },
   pause: { label: "Pause or carry on", keys: ["Space"] },
   "speed-1": { label: "Speed 1", keys: ["1"] },
   "speed-2": { label: "Speed 2", keys: ["2"] },

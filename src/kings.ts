@@ -1,13 +1,26 @@
 // What is inside a city's `.kings` files. Text in, text out: reading and writing them is folder.ts's job.
 
-import { BIGGEST } from "./balance";
-import { emptyLand, isZone, newCity, noBuildings, type City, type Land } from "./city";
+import { BIGGEST, MOST_TAX } from "./balance";
+import {
+  emptyLand,
+  isZone,
+  newCity,
+  newMoney,
+  noBuildings,
+  type Bill,
+  type City,
+  type Counts,
+  type Land,
+  type Money,
+} from "./city";
+import { helpFor } from "./money";
+import { demand } from "./simulate";
 
 const GAME = "city-kings";
 /** The major version. Nothing is converted between these. */
 const VERSION = 1;
 /** Add one in any release that adds a field or a file, so an older page never drops what it doesn't know. */
-const FORMAT = 3;
+const FORMAT = 4;
 
 /** Holds a whole save while it is being written. See `writeFiles`. */
 export const SAVE = "save.kings";
@@ -64,6 +77,25 @@ const BUILDINGS = "buildings.kings";
 /** How `buildings.kings` writes each size: "0" for no building. */
 const SIZES = new Map(Array.from({ length: BIGGEST + 1 }, (_, size) => [`${size}`, size]));
 
+const MONEY = "money.kings";
+const COUNTS = ["homes", "shops", "works", "roads", "building"] as const;
+const LINES = ["homes", "shops", "works", "grant", "roads", "building", "letOff"] as const;
+
+/** Refuses anything missing or wrong, because a guess would be saved over the real one. */
+function fromMoney({ funds, tax, month, last }: Fields): Money {
+  const whole = (value: unknown) => isWhole(value, -Infinity, Infinity);
+  const has = (value: unknown, names: readonly string[]): value is Fields =>
+    isFields(value) && names.every((name) => whole(value[name]));
+  if (
+    !whole(funds) ||
+    !isWhole(tax, 0, MOST_TAX) ||
+    !has(month, COUNTS) ||
+    !(last === null || has(last, LINES))
+  )
+    throw unreadable(MONEY);
+  return { funds: funds as number, tax, month: month as Counts, last: last as Bill | null };
+}
+
 /** One line of text for each row of the map, a letter a tile. */
 const toRows = ({ width, height }: City, letters: string): string[] =>
   Array.from({ length: height }, (_, row) => letters.slice(row * width, (row + 1) * width));
@@ -90,11 +122,12 @@ function fromRows<T>(
 }
 
 export function toFiles(city: City): Files {
-  const { name, seed, width, height, day, tiles, sizes } = city;
+  const { name, seed, width, height, day, tiles, sizes, money } = city;
   return {
     "city.kings": write({ name, seed, width, height, day }),
     [MAP]: write({ tiles: toRows(city, tiles.map((land) => LETTERS[land]).join("")) }),
     [BUILDINGS]: write({ sizes: toRows(city, sizes.join("")) }),
+    [MONEY]: write(money),
   };
 }
 
@@ -132,7 +165,13 @@ export function fromFiles(files: Files, folder: string): City {
     ? fromRows(BUILDINGS, buildings.sizes, width, height, SIZES)
     : noBuildings(width, height);
   if (sizes.some((size, at) => size > 0 && !isZone(tiles[at]!))) throw unreadable(BUILDINGS);
-  return { name, seed, width, height, tiles, sizes, day };
+
+  const saved = all[MONEY];
+  if (!saved && format >= 4) throw new Refused(`${MONEY} is missing.`);
+  const money = saved ? fromMoney(saved) : newMoney();
+  const city = { name, seed, width, height, tiles, sizes, day, money };
+  if (!saved) money.funds += helpFor(city, demand(city));
+  return city;
 }
 
 export const toSave = (files: Files): string => write({ files });

@@ -22,7 +22,7 @@ A command works where `runKey(event, actions)` is attached:
 - **One part of the screen:** `onkeydown` on that element, which must have focus. The map does this, and its
   zoom buttons take the zoom keys too. Use `aria-disabled` on such a button, because `disabled` drops its focus.
 - **Everywhere:** `<svelte:window onkeydown={(event) => runKey(event, actions)} />`. `CityMap.svelte` does it for
-  the tools, undo and Escape, and `Clock.svelte` for pause and speed.
+  the tools, undo and Escape, `Clock.svelte` for pause and speed, and `Budget.svelte` for the budget.
 
 The focused element goes first, and a key it used is skipped further out, so Escape can mean one thing on the map
 and another elsewhere. Within one `Actions` object, a key must belong to one command only.

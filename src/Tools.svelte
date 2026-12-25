@@ -1,8 +1,10 @@
 <script lang="ts">
   import { NAMES, TOOLS, type Tool } from "./build";
+  import { PRICES } from "./balance";
   import { COMMANDS, keyLabel, tooltip } from "./commands";
 
   import type { Game } from "./game.svelte";
+  import { dollars } from "./money";
   import Wanted from "./Wanted.svelte";
 
   let {
@@ -36,6 +38,7 @@
           {/if}
         </svg>
         <span class="name">{NAMES[each]}</span>
+        <span class="price">{PRICES[each] ? dollars(PRICES[each]) : "Free"}</span>
         <kbd aria-hidden="true">{keyLabel(COMMANDS[`tool-${each}`].keys[0])}</kbd>
       </button>
     {/each}
@@ -47,7 +50,7 @@
   .rail {
     flex: none;
     box-sizing: border-box;
-    width: 11rem;
+    width: 13rem;
     overflow-y: auto;
   }
 
@@ -93,6 +96,7 @@
     text-align: left;
   }
 
+  .price,
   kbd {
     font: var(--weight-normal) var(--text-sm) var(--font-sans);
   }

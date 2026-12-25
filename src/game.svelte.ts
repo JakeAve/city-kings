@@ -1,6 +1,7 @@
 import type { Autosave } from "./autosave.svelte";
 import { DAYS_A_SECOND } from "./balance";
-import type { City, Zone } from "./city";
+import type { Bill, City, Money, Zone } from "./city";
+import { expected } from "./money";
 import { demand, tick, type Demand } from "./simulate";
 
 export type Speed = 0 | 1 | 2 | 3;
@@ -16,6 +17,11 @@ export class Game {
   edits = $state.raw(0);
   demand = $state.raw<Record<Zone, Demand>>()!;
 
+  /** The city's money, and what a month like today would bring. */
+  money = $state.raw<Pick<Money, "funds" | "tax" | "last"> & { next: Bill }>()!;
+  /** How many times funds have dropped below $0 while playing. The city pauses each time. */
+  ranOut = $state.raw(0);
+
   #autosave: Pick<Autosave, "changed" | "aged">;
   /** The speed to carry on at after a pause. */
   #last: Speed = 1;
@@ -26,6 +32,7 @@ export class Game {
     this.city = city;
     this.day = city.day;
     this.demand = demand(city);
+    this.#count();
     this.#autosave = autosave;
   }
 
@@ -38,6 +45,17 @@ export class Game {
   #edited() {
     this.edits++;
     this.demand = demand(this.city);
+    this.#count();
+  }
+
+  #count() {
+    const { funds, tax, last } = this.city.money;
+    this.money = { funds, tax, last, next: expected(this.city, this.demand) };
+  }
+
+  setTax(rate: number) {
+    this.city.money.tax = rate;
+    this.changed();
   }
 
   setSpeed(speed: Speed) {
@@ -55,9 +73,21 @@ export class Game {
     this.#part += (Math.min(250, ms) / 1000) * DAYS_A_SECOND[this.speed];
     if (this.#part < 1) return;
     let grew = false;
-    for (; this.#part >= 1; this.#part--) grew = tick(this.city) || grew;
+    let ranOut = false;
+    for (; this.#part >= 1 && !ranOut; this.#part--) {
+      const had = this.city.money.funds;
+      grew = tick(this.city) || grew;
+      ranOut = had >= 0 && this.city.money.funds < 0;
+    }
     this.day = this.city.day;
     if (grew) this.#edited();
+    else this.#count();
+    if (ranOut) {
+      // The rest of this frame's days wait too, so the player sees the month that did it.
+      this.#part = 0;
+      this.ranOut++;
+      this.setSpeed(0);
+    }
     this.#autosave.aged();
   }
 }

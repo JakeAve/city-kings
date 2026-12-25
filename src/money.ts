@@ -1,0 +1,83 @@
+// What a city earns, pays and owes. No DOM, no canvas, no Svelte and no clock: money moves only when a day passes
+// or the player builds, so the speed of play can't change it.
+
+import {
+  DAYS_IN_MONTH,
+  FULL_TAX,
+  GRANT,
+  MONTHS_TO_ADJUST,
+  MOST_OWED,
+  ROAD_UPKEEP,
+} from "./balance";
+import { newMoney, ZONES, type Bill, type City, type Counts, type Zone } from "./city";
+
+/** People in Homes, jobs in Shops and Works. */
+type Has = Record<Zone, { has: number }>;
+
+const roadsIn = ({ tiles }: City) =>
+  tiles.reduce((roads, land) => (land === "road" ? roads + 1 : roads), 0);
+
+/** Counts one day. A total of whole numbers, so nothing is lost to rounding before the month ends. */
+function count(into: Counts, city: City, has: Has, days = 1) {
+  for (const zone of ZONES) into[zone] += has[zone].has * city.money.tax * days;
+  into.roads += roadsIn(city) * days;
+}
+
+/** Turns counts into dollars, for a city with these funds. What the city pays is below 0. */
+function billFor({ homes, shops, works, roads, building }: Counts, funds: number): Bill {
+  const tax = (counted: number) => Math.round((counted * FULL_TAX) / 100 / DAYS_IN_MONTH);
+  const bill = {
+    homes: tax(homes),
+    shops: tax(shops),
+    works: tax(works),
+    grant: GRANT,
+    // Taken from 0, because a minus sign would make -0 when there are no roads.
+    roads: 0 - Math.round((roads * ROAD_UPKEEP) / DAYS_IN_MONTH),
+    building: 0 - building,
+    letOff: 0,
+  };
+  bill.letOff = Math.max(0, -MOST_OWED - funds - toPay(bill));
+  return bill;
+}
+
+/** How much a bill changes the funds by. */
+export const total = (bill: Bill) => Object.values(bill).reduce((sum, line) => sum + line, 0);
+
+/** The same, without what was built, because that was paid for at the time. */
+const toPay = (bill: Bill) => total(bill) - bill.building;
+
+/** Counts a day that has just gone by, from what the city had as it began. The last day of a month pays it all. */
+export function passDay(city: City, has: Has) {
+  const { money } = city;
+  count(money.month, city, has);
+  if (city.day % DAYS_IN_MONTH) return;
+  money.last = billFor(money.month, money.funds);
+  money.funds += toPay(money.last);
+  money.month = newMoney().month;
+}
+
+/** What a whole month would bring if nothing changed from now on. */
+export function expected(city: City, has: Has): Bill {
+  const { month } = newMoney();
+  count(month, city, has, DAYS_IN_MONTH);
+  return billFor(month, city.money.funds);
+}
+
+/** More for a city from before there was money, if it would lose some, so that the player has time to act. */
+export const helpFor = (city: City, has: Has) =>
+  Math.max(0, -total(expected(city, has))) * MONTHS_TO_ADJUST;
+
+/** Whether a build can be paid for. A free one always can, even in debt. */
+export const canPay = ({ money }: City, cost: number) => cost === 0 || cost <= money.funds;
+
+/** Pays for a build, or gives its cost back if `cost` is below 0. */
+export function pay({ money }: City, cost: number) {
+  money.funds -= cost;
+  money.month.building += cost;
+}
+
+/** "$1,250", or "−$250" with a real minus sign. */
+export const dollars = (amount: number) =>
+  `${amount < 0 ? "−" : ""}$${Math.abs(amount).toLocaleString()}`;
+/** "+$1,250", "−$250" or "$0". */
+export const change = (amount: number) => (amount > 0 ? "+" : "") + dollars(amount);

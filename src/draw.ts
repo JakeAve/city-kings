@@ -38,8 +38,11 @@ export type Scene = {
   colors: Colors;
   hover: Tile | null;
   selected: Tile | null;
-  /** What the tool would build now. `begun` once a drag has started, before that it only follows the pointer. */
-  preview: { tool: Tool; area: Area; begun: boolean } | null;
+  /**
+   * What the tool would build now. `begun` once a drag has started, before that it only follows the pointer.
+   * `refused` if it costs too much.
+   */
+  preview: { tool: Tool; area: Area; begun: boolean; refused: boolean } | null;
 };
 
 /** Below this many pixels a tile, grid lines would blur into a gray sheet. */
@@ -267,7 +270,8 @@ export function drawMap(canvas: HTMLCanvasElement, scene: Scene) {
   if (preview?.begun) {
     const { left, top, right, bottom } = preview.area;
     const [l, t] = [x(left), y(top)];
-    ctx.strokeStyle = preview.tool === "bulldoze" ? colors.danger : colors.highlight;
+    ctx.strokeStyle =
+      preview.tool === "bulldoze" || preview.refused ? colors.danger : colors.highlight;
     ctx.lineWidth = line * 2;
     ctx.strokeRect(l - line, t - line, x(right + 1) - l + line * 2, y(bottom + 1) - t + line * 2);
   }

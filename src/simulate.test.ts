@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { DAYS_IN_YEAR, HOLDS } from "./balance";
+import { DAYS_IN_YEAR, HOLDS, START_FUNDS } from "./balance";
 import { areaOf, build, undo } from "./build";
 import { ZONES, type City } from "./city";
 import { fromFiles, toFiles } from "./kings";
@@ -137,6 +137,7 @@ function story(between: (city: City) => City): string {
   drag("works", 0, 5, 7, 8);
   drag("shops", 12, 10, 19, 13);
   until(397);
+  city.money.tax = 8;
   drag("bulldoze", 3, 0, 5, 19);
   const mistake = drag("road", 9, 0, 9, 19)!;
   until(422);
@@ -151,6 +152,7 @@ test("the same seed and builds give the same city, however often it is saved and
   expect(story(reopen)).toBe(straight);
   expect(story((city) => (city.day % 97 === 5 ? reopen(city) : city))).toBe(straight);
   expect(JSON.parse(JSON.parse(straight)["buildings.kings"]).sizes.join("")).toMatch(/[123]/);
+  expect(JSON.parse(JSON.parse(straight)["money.kings"]).funds).not.toBe(START_FUNDS);
 });
 
 test("another seed gives another city, of about the same size", () => {

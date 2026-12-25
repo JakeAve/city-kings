@@ -1,5 +1,6 @@
 import { expect, test } from "vite-plus/test";
 import { Game, type Speed } from "./game.svelte";
+import { MOST_OWED } from "./balance";
 import { toFiles } from "./kings";
 import { streets } from "./test-city";
 
@@ -65,4 +66,37 @@ test("time passing, building and pausing each tell autosave", () => {
   game.pause();
   game.setSpeed(0);
   expect(calls).toEqual(["aged", "changed", "changed"]);
+});
+
+test("running out of money pauses the city once, on the day it happens, and changes nothing else", () => {
+  const city = () => {
+    const made = streets(20, "H");
+    made.money.funds = 100;
+    return made;
+  };
+  const [slow, fast] = ([1, 3] as const).map((speed) => {
+    const game = new Game(city(), quiet);
+    game.setSpeed(speed);
+    for (let frame = 0; frame < 2000 && game.speed; frame++) game.pass(250);
+    return game;
+  }) as [Game, Game];
+  expect([slow.speed, slow.ranOut]).toEqual([0, 1]);
+  expect(slow.money.funds).toBeLessThan(0);
+  expect(slow.day % 30).toBe(0);
+  expect(toFiles(fast.city)).toEqual(toFiles(slow.city));
+  // Carrying on in debt is up to the player.
+  slow.pause();
+  for (let frame = 0; frame < 2000; frame++) slow.pass(250);
+  expect([slow.speed, slow.ranOut, slow.money.funds]).toEqual([1, 1, -MOST_OWED]);
+});
+
+test("changing taxes shows what they will bring, and saves", () => {
+  const calls: string[] = [];
+  const made = streets(20, "HHSW");
+  made.sizes = made.tiles.map((land) => (land === "road" ? 0 : 1));
+  const game = new Game(made, { changed: () => calls.push("changed"), aged: () => {} });
+  const before = game.money.next.homes;
+  game.setTax(20);
+  expect([made.money.tax, game.money.tax, game.money.next.homes]).toEqual([20, 20, 2 * before]);
+  expect(calls).toEqual(["changed"]);
 });
