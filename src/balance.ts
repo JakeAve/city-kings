@@ -13,14 +13,15 @@ export const ROAD_REACH = 3;
 
 /**
  * What a lot holds when empty and at each size: people in Homes, jobs in Shops and Works. Half the people work,
- * so one Homes lot fills the jobs of one other lot, and a balanced city has 2 Homes to 1 Shops to 1 Works.
+ * so one Homes lot fills the jobs of one other lot, and a balanced city has 2 Homes to 1 Shops to 1 Works. Works have
+ * one size less, so a city with a lot of good land needs more of them.
  */
 export const HOLDS = {
-  homes: [0, 10, 30, 60],
-  shops: [0, 5, 15, 30],
+  homes: [0, 10, 30, 60, 100],
+  shops: [0, 5, 15, 30, 50],
   works: [0, 5, 15, 30],
 } as const;
-export const BIGGEST = 3;
+export const BIGGEST = HOLDS.homes.length - 1;
 
 /** People who would move in for each job. A bit over 2, so that a balanced city keeps growing. */
 export const PEOPLE_PER_JOB = 2.2;
@@ -42,15 +43,56 @@ export const SHRINK_PACE = 0.5;
 export const SPARE = 1.15;
 export const SPARE_ROOM = { homes: 40, shops: 20, works: 20 } as const;
 
+/** A lot's land value is `plain`, plus what parks add, less pollution, and never outside `least` to `most`. */
+export const LAND_VALUE = { least: 0, plain: 50, most: 100 } as const;
+/**
+ * What land is called from each land value up, worst first. Its place in the list, counted from 1, is the biggest
+ * Homes and Shops can get there. Works don't mind.
+ */
+export const LAND_GRADES = [
+  { from: 0, name: "Bad" },
+  { from: 25, name: "Poor" },
+  { from: 45, name: "Fair" },
+  { from: 70, name: "Good" },
+] as const;
+/** Land can drop this far below what a building's size needs before it shrinks, so buildings don't flicker. */
+export const LAND_SLACK = 5;
+
+/** How far Works pollute, in lots, diagonals included. */
+export const POLLUTION_REACH = 5;
+/** What Works take off the land value for each size they are and each lot they are nearer than just out of reach. */
+export const POLLUTION_STEP = 0.3;
+/** What pollution is called, by what it takes off the land value. */
+export const POLLUTION_GRADES = [
+  { from: 0, name: "None" },
+  { from: 1, name: "Light" },
+  { from: 15, name: "Some" },
+  { from: 30, name: "Heavy" },
+] as const;
+
+/** How far a park lifts the land, in lots, diagonals included. */
+export const PARK_REACH = 3;
+/** What a park adds to the land value for each lot it is nearer than just out of reach. */
+export const PARK_STEP = 10;
+
 /** What a new city starts with, in dollars. Every amount of money is in whole dollars. */
 export const START_FUNDS = 10_000;
 /** What each tool costs for every lot it changes. Clearing is free, so a city in debt can always cut its costs. */
-export const PRICES = { road: 20, homes: 30, shops: 30, works: 30, bulldoze: 0 } as const;
+export const PRICES = {
+  road: 20,
+  homes: 30,
+  shops: 30,
+  works: 30,
+  park: 500,
+  bulldoze: 0,
+} as const;
 /** For each lot of road, each month. */
 export const ROAD_UPKEEP = 2;
+/** For each park, each month. This is what makes too many of them a waste. */
+export const PARK_UPKEEP = 40;
 /** What every city gets each month. Without it, an empty city in debt could never build again. */
 export const GRANT = 100;
-/** The most a city can owe. Upkeep beyond it is let off, so clearing roads always gets a city out within months. */
+/** The most a city can owe. Upkeep beyond it is let off, so clearing roads and parks always gets a city out within months. */
 export const MOST_OWED = 1000;
 
 /** The tax rate a city starts with, in percent. Here taxes change nothing about how much is wanted. */

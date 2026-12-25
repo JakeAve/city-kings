@@ -28,6 +28,7 @@
     { line: "works", label: "Taxes from Works" },
     { line: "grant", label: "Grant" },
     { line: "roads", label: "Road upkeep" },
+    { line: "parks", label: "Park upkeep" },
     { line: "building", label: "Building" },
     { line: "letOff", label: "Upkeep let off" },
   ];
@@ -61,7 +62,8 @@
   {#if money.funds < 0}
     <p class="error">
       <strong>You owe {dollars(-money.funds)}.</strong>
-      You can't build until you're back above $0. Raise taxes, clear roads you don't need, or undo.
+      You can't build until you're back above $0. Raise taxes, clear roads and parks you don't need,
+      or undo.
     </p>
   {/if}
   <table>

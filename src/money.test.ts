@@ -1,8 +1,9 @@
 import { expect, test } from "vite-plus/test";
-import { DAYS_IN_MONTH, HOLDS, MOST_OWED, PRICES, START_FUNDS } from "./balance";
+import { DAYS_IN_MONTH, HOLDS, MOST_OWED, PARK_UPKEEP, PRICES, START_FUNDS } from "./balance";
 import { areaOf, build, tally, undo, type Tool } from "./build";
 import { newMoney, ZONES, type City, type Zone } from "./city";
 import { fromFiles, toFiles, type Files } from "./kings";
+import { landOf } from "./land";
 import { change, dollars, expected, total } from "./money";
 import { demand, outlook, tick } from "./simulate";
 import { cityOf, streets } from "./test-city";
@@ -30,11 +31,16 @@ function block(city: City, at: number, zone: Zone) {
 }
 const MIX = ["homes", "homes", "shops", "works"] as const;
 
-/** Someone who builds a block when what they have is half full, and keeps three months of upkeep in hand. */
+/**
+ * Someone who builds a block when what they have is half full, and keeps three months of upkeep in hand. Works start at
+ * one end of the land and everything else at the other.
+ */
 function careful(years: number, tax = 10) {
   const city = land(63, years * 14);
   city.money.tax = tax;
   const built = { homes: 0, shops: 0, works: 0 };
+  const down = years * 2;
+  const free = Array.from({ length: 9 * down }, (_, at) => (at % down) * 9 + Math.floor(at / down));
   let blocks = 0;
   let [forMoney, forPeople, lowest] = [0, 0, Infinity];
   const plan = () => {
@@ -51,10 +57,12 @@ function careful(years: number, tax = 10) {
         return;
       }
       const reserve = 3 * -(city.money.last?.roads ?? 0);
-      if (city.money.funds < 1340 + reserve || !block(city, blocks, wanted[0]!)) {
+      const at = free.at(wanted[0] === "works" ? -1 : 0)!;
+      if (city.money.funds < 1340 + reserve || !block(city, at, wanted[0]!)) {
         forMoney++;
         return;
       }
+      free.splice(free.indexOf(at), 1);
       built[wanted[0]!]++;
       blocks++;
     }
@@ -80,6 +88,7 @@ test("a month's lines always add up to the change in funds", () => {
     had = funds;
     if (month === 3) drag(city, "shops", [10, 10, 19, 12]);
     if (month === 7) city.money.tax = 13;
+    if (month === 9) drag(city, "park", [2, 6, 2, 7]);
     // A great many roads, so that funds reach the most a city can owe.
     if (month === 12) {
       for (let row = 13; row < 20; row++) drag(city, "road", [0, row, 19, row]);
@@ -130,7 +139,7 @@ test("undo gives back what a build cost, however late, and bulldozing gives back
   undo(city, roads);
   expect(city.money.funds).toBe(had + 800);
   months(city, 1);
-  expect(city.money.last).toMatchObject({ building: 800, roads: 0 });
+  expect(city.money.last).toMatchObject({ building: 800, roads: 0, parks: 0 });
 
   drag(city, "homes", [0, 1, 9, 2]);
   const spent = city.money.funds;
@@ -145,6 +154,17 @@ test("in debt you can't build, but you can still clear", () => {
   city.money.funds = -1;
   expect(drag(city, "homes", [2, 0, 3, 0])).toBe(null);
   expect(drag(city, "bulldoze", [0, 0, 1, 0])).not.toBe(null);
+});
+
+test("a park costs its upkeep every month until it is cleared", () => {
+  const city = land(10, 10);
+  drag(city, "park", [0, 0, 2, 0]);
+  expect(city.money.funds).toBe(START_FUNDS - 3 * PRICES.park);
+  months(city, 1);
+  expect(city.money.last!.parks).toBe(-3 * PARK_UPKEEP);
+  drag(city, "bulldoze", [0, 0, 2, 0]);
+  months(city, 1);
+  expect(city.money.last!.parks).toBe(0);
 });
 
 test("undoing and rebuilding a town every year earns less than leaving it", () => {
@@ -232,7 +252,7 @@ test("a lot says when taxes are why it isn't growing", () => {
     const city = cityOf("HHHHHHHHHHHH", "############");
     city.sizes = [...sizes, ...Array(24 - sizes.length).fill(0)];
     city.money.tax = tax;
-    return outlook(city, 0, "homes", demand(city).homes);
+    return outlook(city, 0, "homes", demand(city).homes, landOf(city)(0).value);
   };
   const high = "taxes are too high. Lower them in the budget.";
   // 90 people, where 100 would come at the usual rate.
@@ -246,7 +266,7 @@ const older = (city: City): City => {
   const { "money.kings": _, ...files } = toFiles(city);
   const text = Object.entries(files).map(([name, body]) => [
     name,
-    body!.replace('"format": 4', '"format": 3'),
+    body!.replace(/"format": \d+/, '"format": 3'),
   ]);
   return fromFiles(Object.fromEntries(text) as Files, "Old");
 };

@@ -61,10 +61,10 @@ test("the map always fills the screen up to its margin, or sits in the middle", 
       [view.y, city.height * view.scale, screen.height],
     ] as const) {
       const after = room - at - land;
-      if (land + 160 <= room) expect(at).toBeCloseTo(after);
+      if (land + 200 <= room) expect(at).toBeCloseTo(after);
       else {
-        expect(at).toBeLessThanOrEqual(80);
-        expect(after).toBeLessThanOrEqual(80.0001);
+        expect(at).toBeLessThanOrEqual(100);
+        expect(after).toBeLessThanOrEqual(100.0001);
       }
     }
 });

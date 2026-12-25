@@ -42,7 +42,7 @@ buttons, `.muted`, `.error`, and `dialog`. Everything else is styled in the comp
 
 Header (logo, city name and save state, funds, people, date, speed, sound, settings), tool rail on the
 left with each tool's price and key, and the Wanted bars under it, map filling the rest. A bar fills to the right for
-"More" and to the left for "Too many", and is empty for "Enough". Over the map: lot details bottom right,
+"More" and to the left for "Too many", and is empty for "Enough". Over the map: lot details bottom right (what is there, its land value and why, how it is doing),
 zoom and layers bottom left, toasts beside them.
 
 Money is whole dollars, written by `dollars` and `change` in `src/money.ts`: "$1,250", "+$310", "−$72". Under the funds
@@ -52,8 +52,8 @@ Clicking the funds opens the Monthly budget dialog. In a narrow window the logo 
 ## Map
 
 40px tiles with a 1px grid, `--color-map-*` tokens. A zoned empty lot is a 20% tint of its zone color with its
-shape in outline. A building fills it in: size 1 is a small shape inside the outline, size 2 fills it, size 3 is bigger. Color is never the only cue: Homes are circles, Shops squares,
-Works wide bars, trees triangles. A road has a dashed lane toward each road it touches. The selected tile gets a 2px `--color-highlight` outline. The tile under
+shape in outline. A building fills it in: size 1 is a small shape inside the outline, size 2 fills it, size 3 is bigger, and size 4 is biggest with a hole in the middle. Color is never the only cue: Homes are circles, Shops squares,
+Works wide bars, parks three trees. A road has a dashed lane toward each road it touches. The selected tile gets a 2px `--color-highlight` outline. The tile under
 the pointer gets a 16% `--color-highlight` tint. Below 6px a tile there is only color, stronger for
 bigger buildings: no grid and no shapes, and `draw.ts` paints one pixel a tile and scales it up.
 
@@ -61,7 +61,12 @@ While a tool drags, the map looks as if it were already built, inside a 2px `--c
 city can't pay for gets a `--color-danger` outline, and the panel says how much is missing. What a bulldoze will clear
 keeps its look under a red tint and a cross, inside a `--color-danger` outline.
 
-The map has an 80px margin. Whatever sits over a corner has to fit in it, or it hides tiles.
+A layer (`Layer` in `draw.ts`) shows something about the land instead: Land value or Pollution. One color gets stronger with
+the grade, and dots at the bottom of each tile count it, so it never rests on color. What is built steps back to faint
+shapes, and a legend sits top left. A layer's buttons are toggles above the zoom buttons. The Park tool draws a dashed
+`--color-highlight` line around what it reaches.
+
+The map has a 100px margin. Whatever sits over a corner has to fit in it, or it hides tiles.
 
 ## Logo
 

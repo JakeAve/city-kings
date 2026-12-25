@@ -2,12 +2,13 @@
 // always has the same next day.
 
 import {
-  BIGGEST,
   CATCH_UP,
   DAYS_IN_MONTH,
   DAYS_IN_YEAR,
   FASTEST,
   HOLDS,
+  LAND_GRADES,
+  LAND_SLACK,
   OUTSIDE_JOBS,
   PEOPLE_PER_JOB,
   ROAD_REACH,
@@ -22,6 +23,7 @@ import {
   WORKS_JOBS_PER_PERSON,
 } from "./balance";
 import { isZone, ZONES, type City, type Zone } from "./city";
+import { biggest, landOf } from "./land";
 import { passDay } from "./money";
 
 export type Demand = {
@@ -102,6 +104,7 @@ export function tick(city: City): boolean {
     shrink[zone] = pace(has - most, zone, lots[zone]) * SHRINK_PACE;
   }
 
+  const landAt = landOf(city);
   let changed = false;
   for (let at = 0; at < tiles.length; at++) {
     const land = tiles[at]!;
@@ -109,9 +112,10 @@ export function tick(city: City): boolean {
     const luck = chance(seed, day, at);
     if (luck >= FASTEST) continue;
     const size = sizes[at]!;
-    const road = near[at]!;
-    if (road && size < BIGGEST && luck < grow[land] / (size + 1)) sizes[at] = size + 1;
-    else if (size && luck < (road ? shrink[land] : FASTEST * SHRINK_PACE)) sizes[at] = size - 1;
+    const { value } = landAt(at);
+    const fits = near[at]! && size <= biggest(land, value + LAND_SLACK);
+    if (fits && size < biggest(land, value) && luck < grow[land] / (size + 1)) sizes[at] = size + 1;
+    else if (size && luck < (fits ? shrink[land] : FASTEST * SHRINK_PACE)) sizes[at] = size - 1;
     else continue;
     changed = true;
   }
@@ -133,16 +137,26 @@ const LACKING: Record<Zone, string> = {
   works: "not enough people. Add Homes.",
 };
 
-/** Why a zoned lot is or isn't growing, for the player. */
-export function outlook(city: City, at: number, zone: Zone, { has, wants, most }: Demand): string {
+/** Why a zoned lot, on land of this value, is or isn't growing, for the player. */
+export function outlook(
+  city: City,
+  at: number,
+  zone: Zone,
+  { has, wants, most }: Demand,
+  value: number,
+): string {
   const size = city.sizes[at]!;
   if (!nearRoad(city, at))
     return `${size ? "Shrinking" : "Not growing"}: no road within ${ROAD_REACH} lots.`;
+  if (size > biggest(zone, value + LAND_SLACK))
+    return `Shrinking: this size needs a land value of ${LAND_GRADES[size - 1]!.from - LAND_SLACK}.`;
   // Taxes are the reason if the same lot would do better at the usual rate.
   const usual = city.money.tax > USUAL_TAX && demand(city, USUAL_TAX)[zone];
   const taxed = "taxes are too high. Lower them in the budget.";
   if (size && has > most) return `Shrinking: ${usual && has <= usual.most ? taxed : LACKING[zone]}`;
-  if (size === BIGGEST) return "As big as it gets.";
+  if (size === HOLDS[zone].length - 1) return "As big as it gets.";
+  if (size >= biggest(zone, value))
+    return `As big as this land allows. Size ${size + 1} needs ${LAND_GRADES[size]!.from}.`;
   if (has < wants) return "Wanted. It will grow soon.";
   return `Not growing: ${usual && has < usual.wants ? taxed : LACKING[zone]}`;
 }

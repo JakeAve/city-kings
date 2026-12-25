@@ -1,8 +1,9 @@
 import { expect, test } from "vite-plus/test";
 import { DAYS_IN_YEAR, HOLDS, START_FUNDS } from "./balance";
-import { areaOf, build, undo } from "./build";
-import { ZONES, type City } from "./city";
+import { areaOf, build, undo, type Tool } from "./build";
+import { isZone, ZONES, type City } from "./city";
 import { fromFiles, toFiles } from "./kings";
+import { biggest, landOf } from "./land";
 import { dateOf, demand, nearRoad, outlook, tick } from "./simulate";
 import { cityOf, streets } from "./test-city";
 
@@ -32,15 +33,15 @@ test("a small first city grows in its first month, fills in a few years, then se
   run(city, 30);
   expect(people(city)).toBeGreaterThan(0);
   years(city, 4);
-  // Every Homes lot is full, back row included.
-  expect(people(city)).toBe(18 * HOLDS.homes[3]);
+  // Every Homes lot has filled in, back row included. Six are as big as they get so close to Works.
+  expect(people(city)).toBe(12 * HOLDS.homes[3] + 6 * HOLDS.homes[2]);
   // It has twice the Shops it needs, so they stop part way.
   expect(demand(city).shops.has).toBeLessThan(0.6 * 18 * HOLDS.shops[3]);
   expect(years(city, 10)).toBe(0);
 });
 
-test("a balanced city keeps growing for years, without exploding, until its land is full", () => {
-  const city = streets(64, "HHSW");
+test("a balanced city keeps growing for years, without exploding, until it is as big as its land allows", () => {
+  const city = streets(64, "HHSW", true);
   const each: number[] = [];
   for (let year = 0; year < 8; year++) {
     years(city, 1);
@@ -52,8 +53,12 @@ test("a balanced city keeps growing for years, without exploding, until its land
     expect(each[year]).toBeGreaterThanOrEqual(each[year - 1]!);
     expect(each[year]).toBeLessThan(each[year - 1]! * 5);
   }
-  const room = city.tiles.filter((land) => land === "homes").length * HOLDS.homes[3];
-  expect(each.at(-1)).toBeGreaterThan(0.95 * room);
+  const landAt = landOf(city);
+  let room = 0;
+  city.tiles.forEach((land, at) => {
+    if (land === "homes") room += HOLDS.homes[biggest("homes", landAt(at).value)]!;
+  });
+  expect(each.at(-1)).toBeGreaterThan(0.9 * room);
 });
 
 test("a lopsided city stalls", () => {
@@ -127,7 +132,7 @@ function story(between: (city: City) => City): string {
       city = between(city);
     }
   };
-  const drag = (tool: "road" | "homes" | "shops" | "works" | "bulldoze", ...at: number[]) => {
+  const drag = (tool: Tool, ...at: number[]) => {
     const [c1, r1, c2, r2] = at as [number, number, number, number];
     return build(city, tool, areaOf(tool, { col: c1, row: r1 }, { col: c2, row: r2 }));
   };
@@ -136,6 +141,7 @@ function story(between: (city: City) => City): string {
   until(41);
   drag("works", 0, 5, 7, 8);
   drag("shops", 12, 10, 19, 13);
+  drag("park", 14, 6, 15, 6);
   until(397);
   city.money.tax = 8;
   drag("bulldoze", 3, 0, 5, 19);
@@ -184,7 +190,7 @@ test("the order lots are looked at makes no difference", () => {
 test("a lot says why it isn't growing", () => {
   const say = (city: City, at: number) => {
     const land = city.tiles[at] as (typeof ZONES)[number];
-    return outlook(city, at, land, demand(city)[land]);
+    return outlook(city, at, land, demand(city)[land], landOf(city)(at).value);
   };
   const lone = cityOf("H");
   expect(say(lone, 0)).toBe("Not growing: no road within 3 lots.");
@@ -197,7 +203,7 @@ test("a lot says why it isn't growing", () => {
   city.sizes = [0, 3, 0, 0];
   expect(say(city, 1)).toBe("Shrinking: not enough people. Add Homes.");
   city.sizes = [3, 0, 0, 0];
-  expect(say(city, 0)).toBe("As big as it gets.");
+  expect(say(city, 0)).toBe("As big as this land allows. Size 4 needs 70.");
   const homes = cityOf("HHH", "###");
   homes.sizes = [2, 3, 2, 0, 0, 0];
   expect(say(homes, 0)).toBe("Not growing: not enough jobs. Add Shops or Works.");
@@ -208,11 +214,10 @@ test("a lot does what it says", () => {
   years(city, 1);
   for (let day = 0; day < 400; day++) {
     const today = demand(city);
+    const land = landOf(city);
     const before = [...city.sizes];
-    const said = city.tiles.map((land, at) =>
-      land === "homes" || land === "shops" || land === "works"
-        ? outlook(city, at, land, today[land])
-        : "",
+    const said = city.tiles.map((on, at) =>
+      isZone(on) ? outlook(city, at, on, today[on], land(at).value) : "",
     );
     tick(city);
     city.sizes.forEach((size, at) => {

@@ -2,9 +2,17 @@
   import { areaOf, build, canUndo, NAMES, tally, undo, type Before, type Tool } from "./build";
   import { isZone, type Tile } from "./city";
   import { COMMANDS, keyLabel, runKey, tooltip, type Actions } from "./commands";
-  import { HOLDS } from "./balance";
-  import { drawMap, mapColors, type Colors } from "./draw";
+  import {
+    HOLDS,
+    LAND_GRADES,
+    LAND_VALUE,
+    PARK_REACH,
+    PARK_UPKEEP,
+    POLLUTION_GRADES,
+  } from "./balance";
+  import { drawMap, LAYER_TINTS, mapColors, type Colors, type Layer } from "./draw";
   import type { Game } from "./game.svelte";
+  import { gradeOf, landOf } from "./land";
   import { change, dollars } from "./money";
   import { outlook } from "./simulate";
   import Tools from "./Tools.svelte";
@@ -53,16 +61,47 @@
   });
   /** How many more dollars the player needs for what the tool would build, or 0. */
   const short = $derived(result?.cost ? Math.max(0, result.cost - game.money.funds) : 0);
-  /** What is on the selected lot, and how it is doing if something can grow there. */
+  /** Says how good a lot's land is. Only made while something shows it. */
+  const land = $derived.by(() => {
+    void game.edits;
+    return landOf(city);
+  });
+  const LAYERS = {
+    value: { name: "Land value", grades: LAND_GRADES, dots: 1 },
+    pollution: { name: "Pollution", grades: POLLUTION_GRADES, dots: 0 },
+  } as const;
+  let shown = $state.raw<Layer["color"] | null>(null);
+  const layer = $derived.by((): Layer | null => {
+    if (!shown) return null;
+    const color = shown;
+    const { grades, dots } = LAYERS[color];
+    return { color, dots, grades: city.tiles.map((_, at) => gradeOf(land(at)[color], grades)) };
+  });
+  const show = (next: Layer["color"]) => () => (shown = shown === next ? null : next);
+  /** What is on the selected lot, how good its land is and why, and how it is doing if something can grow there. */
   const lot = $derived.by(() => {
     void game.edits;
     if (!selected) return null;
     const at = selected.row * city.width + selected.col;
-    const land = city.tiles[at]!;
-    if (!isZone(land)) return { what: NAMES[land], outlook: "" };
-    const holds = HOLDS[land][city.sizes[at]!]!;
-    const what = holds ? `${holds} ${land === "homes" ? "people" : "jobs"}` : "empty";
-    return { what: `${NAMES[land]}: ${what}`, outlook: outlook(city, at, land, game.demand[land]) };
+    const on = city.tiles[at]!;
+    const { value, parks, pollution } = land(at);
+    const why = [
+      `${LAND_VALUE.plain}`,
+      ...(parks ? [`parks +${parks}`] : []),
+      ...(pollution ? [`pollution −${pollution}`] : []),
+    ].join(", ");
+    const worth = `Land value ${value}: ${why}.${on === "works" ? " Works don't mind." : ""}`;
+    if (!isZone(on)) {
+      const upkeep = on === "park" ? `Costs ${dollars(PARK_UPKEEP)} a month.` : "";
+      return { what: NAMES[on], worth, outlook: upkeep };
+    }
+    const holds = HOLDS[on][city.sizes[at]!]!;
+    const what = holds ? `${holds} ${on === "homes" ? "people" : "jobs"}` : "empty";
+    return {
+      what: `${NAMES[on]}: ${what}`,
+      worth,
+      outlook: outlook(city, at, on, game.demand[on], value),
+    };
   });
 
   function live(canvas: HTMLCanvasElement) {
@@ -85,7 +124,7 @@
       const preview = tool && area && { tool, area, begun: !!start, refused: short > 0 };
       const under = start ? null : hover;
       if (screen && view)
-        drawMap(canvas, { city, view, ...screen, colors, hover: under, selected, preview });
+        drawMap(canvas, { city, layer, view, ...screen, colors, hover: under, selected, preview });
     });
     return () => {
       observer.disconnect();
@@ -263,7 +302,10 @@
     "tool-homes": () => pick("homes"),
     "tool-shops": () => pick("shops"),
     "tool-works": () => pick("works"),
+    "tool-park": () => pick("park"),
     "tool-bulldoze": () => pick("bulldoze"),
+    "layer-value": show("value"),
+    "layer-pollution": show("pollution"),
     undo: takeBack,
   };
 
@@ -305,14 +347,19 @@
     void game.edits;
     void game.day;
     if (result) {
-      const { cleared, roads, buildings } = result;
-      if (cleared) return `Clears ${count(cleared, "building")}`;
+      const { cleared, clearedParks, roads, parks, buildings } = result;
+      const going = [
+        ...(cleared ? [count(cleared, "building")] : []),
+        ...(clearedParks ? [count(clearedParks, "park")] : []),
+      ];
+      if (going.length) return `Clears ${going.join(", ")}`;
       const staying = [
         ...(roads ? [count(roads, "road")] : []),
+        ...(parks ? [count(parks, "park")] : []),
         ...(buildings ? [count(buildings, "building")] : []),
       ];
       if (!staying.length) return "";
-      return `${staying.join(", ")} ${roads + buildings === 1 ? "stays" : "stay"}`;
+      return `${staying.join(", ")} ${roads + parks + buildings === 1 ? "stays" : "stay"}`;
     }
     if (selected) return `${lot!.what}, ${lotName(selected).toLowerCase()}`;
     const last = history.at(-1);
@@ -355,6 +402,26 @@
     <div class="zoom">
       <button
         type="button"
+        aria-label={COMMANDS["layer-value"].label}
+        title={tooltip("layer-value")}
+        aria-pressed={shown === "value"}
+        onclick={show("value")}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-6M12 20V9M19 20V4" /></svg>
+      </button>
+      <button
+        type="button"
+        aria-label={COMMANDS["layer-pollution"].label}
+        title={tooltip("layer-pollution")}
+        aria-pressed={shown === "pollution"}
+        onclick={show("pollution")}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 20v-9l6 4v-4l6 4V5h4v15z" />
+        </svg>
+      </button>
+      <button
+        type="button"
         aria-label={COMMANDS["zoom-in"].label}
         title={tooltip("zoom-in")}
         aria-disabled={!!view && view.scale >= CLOSEST}
@@ -375,6 +442,20 @@
       </button>
     </div>
 
+    {#if shown}
+      <div class="legend panel">
+        <strong>{LAYERS[shown].name}</strong>
+        {#each LAYERS[shown].grades as grade, at (grade.name)}
+          <span>
+            <i style:--shade="var(--color-map-{shown})" style:--tint="{LAYER_TINTS[at]! * 100}%">
+              {#each { length: at + LAYERS[shown].dots }}<b></b>{/each}
+            </i>
+            {grade.name}
+          </span>
+        {/each}
+      </div>
+    {/if}
+
     <div class="lot" role="status">
       {#if tool}
         <div class="panel">
@@ -384,11 +465,18 @@
           </div>
           {#if short}
             <span class="short">You need {dollars(short)} more, so nothing will be built.</span>
+          {:else if start && tool === "park"}
+            <span>
+              Then {dollars((result?.changed ?? 0) * PARK_UPKEEP)} a month.
+              {start.by === "mouse" ? "Let go" : `Press ${key("build")}`} to build.
+            </span>
           {:else if start}
             <span>
               {start.by === "mouse" ? "Let go" : `Press ${key("build")}`} to
               {tool === "bulldoze" ? "clear" : "build"}. {key("cancel")} cancels.
             </span>
+          {:else if tool === "park"}
+            <span>Lifts the land up to {PARK_REACH} lots away. {key("cancel")} puts it down.</span>
           {:else}
             <span>Drag on the map or press {key("build")}. {key("cancel")} puts it down.</span>
           {/if}
@@ -399,6 +487,7 @@
             <strong>{lot.what}</strong>
             <span>{lotName(selected)}</span>
           </div>
+          <span>{lot.worth}</span>
           <span>{lot.outlook}</span>
         </div>
       {/if}
@@ -443,9 +532,47 @@
   }
 
   .zoom,
-  .lot {
+  .lot,
+  .legend {
     position: absolute;
     bottom: var(--space-3);
+  }
+
+  .legend {
+    top: var(--space-3);
+    bottom: auto;
+    left: var(--space-3);
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-4);
+    font-size: var(--text-sm);
+    pointer-events: none;
+  }
+
+  .legend span {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .legend i {
+    display: flex;
+    align-items: end;
+    justify-content: center;
+    gap: 0.125rem;
+    box-sizing: border-box;
+    width: 1.5rem;
+    height: 1.5rem;
+    padding-bottom: 0.1875rem;
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--shade) var(--tint), var(--color-map-land));
+  }
+
+  .legend b {
+    width: 0.1875rem;
+    height: 0.1875rem;
+    background: var(--color-text);
   }
 
   .zoom {
@@ -476,6 +603,12 @@
     outline-offset: 2px;
   }
 
+  button[aria-pressed="true"] {
+    border-color: var(--color-accent);
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+  }
+
   button[aria-disabled="true"] {
     opacity: 0.45;
     filter: none;
@@ -501,9 +634,9 @@
   .lot .panel {
     box-sizing: border-box;
     max-width: 100%;
-    width: 26rem;
+    width: 30rem;
     margin-left: auto;
-    /* Two lines have to fit in the map's margin, or they would hide its corner. */
+    /* Three lines have to fit in the map's margin, or they would hide its corner. */
     padding: var(--space-2) var(--space-4);
   }
 
@@ -521,6 +654,10 @@
   .lot span {
     color: var(--color-text-muted);
     font-size: var(--text-sm);
+  }
+
+  .lot .panel > span {
+    display: block;
   }
 
   .lot .short {

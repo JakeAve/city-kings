@@ -33,6 +33,8 @@
             <rect x="5" y="5" width="14" height="14" rx="2" />
           {:else if each === "works"}
             <rect x="3" y="8" width="18" height="8" rx="1" />
+          {:else if each === "park"}
+            <path d="M12 3 5 16h14zM12 16v5" />
           {:else}
             <path d="M3 17h11V9H8L6 13H3zM14 12h4l3 7M5 20h9" />
           {/if}
@@ -89,6 +91,10 @@
 
   .ghost .works {
     color: var(--color-map-works);
+  }
+
+  .ghost .park {
+    color: var(--color-map-park);
   }
 
   .name {

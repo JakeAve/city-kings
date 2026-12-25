@@ -258,7 +258,7 @@ test("a city with a file it can't use is listed with the reason and never writte
     [{ "city.kings": kings({ format: null }) }, "city.kings can't be read."],
     [{ "city.kings": good, "map.kings": "\0\0" }, "map.kings can't be read."],
     [
-      { "city.kings": good, "map.kings": kings({ format: 5 }) },
+      { "city.kings": good, "map.kings": kings({ format: 6 }) },
       "Made with a newer release. Reload the page to update.",
     ],
     [{ "city.kings": kings({ format: 2 }) }, "map.kings is missing."],
@@ -288,12 +288,17 @@ test("a city with a file it can't use is listed with the reason and never writte
       kings({ format: 3 }),
       sizesOf("0", 64, 63),
       sizesOf("0", 63, 64),
-      sizesOf("4"),
+      sizesOf("5"),
       sizesOf(" "),
     ].map((buildings): [Contents, string] => [
       { "city.kings": good, "map.kings": mapOf("H"), "buildings.kings": buildings },
       "buildings.kings can't be read.",
     ]),
+    // Works never get that big.
+    [
+      { "city.kings": good, "map.kings": mapOf("W"), "buildings.kings": sizesOf("4") },
+      "buildings.kings can't be read.",
+    ],
     // A building on a road.
     [
       { "city.kings": good, "map.kings": mapOf("#"), "buildings.kings": sizesOf("1") },
@@ -327,6 +332,20 @@ test("a city with a file it can't use is listed with the reason and never writte
       },
       "money.kings can't be read.",
     ]),
+    // Parks have been in there since format 5, so a file without them has lost something.
+    [
+      {
+        "city.kings": good,
+        "map.kings": mapOf("H"),
+        "buildings.kings": sizesOf("0"),
+        "money.kings": kings({
+          format: 5,
+          ...newMoney(),
+          month: { homes: 0, shops: 0, works: 0, roads: 0, building: 0 },
+        }),
+      },
+      "money.kings can't be read.",
+    ],
     ...[-1, 1.5, "1"].map((day): [Contents, string] => [
       { "city.kings": kings({ day }) },
       "city.kings can't be read.",
@@ -427,8 +446,47 @@ test("a city from the first release with money opens with it, partway through a 
   expect(open.city.money).toEqual({
     funds: 7960,
     tax: 12,
-    month: { homes: 130680, shops: 29340, works: 28080, roads: 189, building: 0 },
-    last: { homes: 143, shops: 32, works: 30, grant: 100, roads: -42, building: 0, letOff: 0 },
+    month: { homes: 130680, shops: 29340, works: 28080, roads: 189, parks: 0, building: 0 },
+    last: {
+      homes: 143,
+      shops: 32,
+      works: 30,
+      grant: 100,
+      roads: -42,
+      parks: 0,
+      building: 0,
+      letOff: 0,
+    },
+  });
+  await open.close();
+});
+
+test("a city from the first release with parks opens exactly as it was saved", async () => {
+  const names = ["city.kings", "map.kings", "buildings.kings", "money.kings"];
+  const files = Object.fromEntries(
+    names.map((name) => [name, samples[`./samples/format-5/${name}`]!]),
+  );
+  const { root } = folderWith({ "Maple Bay": files });
+  const open = await openCity(root, "Maple Bay");
+  const { city } = open;
+  expect(city).toMatchObject({ name: "Maple Bay", seed: 2087527945, day: 577 });
+  expect(city.tiles.indexOf("park")).toBe(30 * 64 + 25);
+  const count = (size: number) => city.sizes.filter((each) => each === size).length;
+  expect([count(1), count(2), count(3), count(4)]).toEqual([23, 25, 27, 1]);
+  expect(city.money).toEqual({
+    funds: 9122,
+    tax: 10,
+    month: { homes: 102200, shops: 14350, works: 29050, roads: 217, parks: 7, building: 0 },
+    last: {
+      homes: 145,
+      shops: 21,
+      works: 41,
+      grant: 100,
+      roads: -62,
+      parks: -40,
+      building: 0,
+      letOff: 0,
+    },
   });
   await open.close();
 });

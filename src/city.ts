@@ -3,12 +3,13 @@
 import { START_FUNDS, USUAL_TAX } from "./balance";
 
 /** What is on a tile, always exactly one of these. */
-export type Land = "empty" | "road" | "homes" | "shops" | "works";
+export type Land = "empty" | "road" | "homes" | "shops" | "works" | "park";
 
 /** Land that buildings grow on. */
 export const ZONES = ["homes", "shops", "works"] as const;
 export type Zone = (typeof ZONES)[number];
-export const isZone = (land: Land): land is Zone => land !== "empty" && land !== "road";
+export const isZone = (land: Land): land is Zone =>
+  land !== "empty" && land !== "road" && land !== "park";
 
 /** What this month has come to so far, all whole numbers. */
 export type Counts = {
@@ -18,6 +19,8 @@ export type Counts = {
   works: number;
   /** Every day's lots of road, added up. */
   roads: number;
+  /** The same for parks. */
+  parks: number;
   /** Dollars spent on building, less what undo gave back. */
   building: number;
 };
@@ -29,6 +32,7 @@ export type Bill = {
   works: number;
   grant: number;
   roads: number;
+  parks: number;
   building: number;
   /** Upkeep the city didn't have to pay, because it already owed the most it can. */
   letOff: number;
@@ -56,7 +60,7 @@ export type City = {
    * know goes in a list of its own.
    */
   tiles: Land[];
-  /** How big the building on each tile is, in the same order: 0 for none, up to 3. Only zones have them. */
+  /** How big the building on each tile is, in the same order: 0 for none, up to `BIGGEST`. Only zones have them. */
   sizes: number[];
   /** Days since the city began. */
   day: number;
@@ -75,7 +79,7 @@ export const noBuildings = (width: number, height: number): number[] =>
 export const newMoney = (): Money => ({
   funds: START_FUNDS,
   tax: USUAL_TAX,
-  month: { homes: 0, shops: 0, works: 0, roads: 0, building: 0 },
+  month: { homes: 0, shops: 0, works: 0, roads: 0, parks: 0, building: 0 },
   last: null,
 });
 
