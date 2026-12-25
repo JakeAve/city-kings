@@ -1,0 +1,127 @@
+<script lang="ts">
+  import { COMMANDS, runKey, tooltip, type Actions, type CommandId } from "./commands";
+  import type { Game, Speed } from "./game.svelte";
+  import { dateOf } from "./simulate";
+
+  let { game }: { game: Game } = $props();
+
+  const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
+  const date = $derived(dateOf(game.day));
+
+  const SPEEDS: { id: CommandId; speed: Speed }[] = [
+    { id: "speed-1", speed: 1 },
+    { id: "speed-2", speed: 2 },
+    { id: "speed-3", speed: 3 },
+  ];
+  const actions: Actions = {
+    pause: () => game.pause(),
+    "speed-1": () => game.setSpeed(1),
+    "speed-2": () => game.setSpeed(2),
+    "speed-3": () => game.setSpeed(3),
+  };
+
+  // The browser draws no frames in a hidden tab, so the city waits there.
+  $effect(() => {
+    if (!game.speed) return;
+    let last = performance.now();
+    let frame = requestAnimationFrame(function next(now) {
+      game.pass(now - last);
+      last = now;
+      frame = requestAnimationFrame(next);
+    });
+    return () => cancelAnimationFrame(frame);
+  });
+</script>
+
+<svelte:window onkeydown={(event) => runKey(event, actions)} />
+
+<div class="stat">
+  <strong>{game.demand.homes.has.toLocaleString()}</strong>
+  <span>people</span>
+</div>
+<div class="stat">
+  <strong>{date.day + 1} {MONTHS[date.month]}</strong>
+  <span>Year {date.year + 1}</span>
+</div>
+<div class="speeds" role="group" aria-label="Speed">
+  <button
+    type="button"
+    aria-label={COMMANDS.pause.label}
+    aria-pressed={!game.speed}
+    title={tooltip("pause")}
+    onclick={actions.pause}
+  >
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12" /></svg>
+  </button>
+  {#each SPEEDS as { id, speed } (id)}
+    <button
+      type="button"
+      aria-label={COMMANDS[id].label}
+      aria-pressed={game.speed === speed}
+      title={tooltip(id)}
+      onclick={actions[id]}
+    >
+      {speed}
+    </button>
+  {/each}
+</div>
+
+<style>
+  .stat {
+    display: grid;
+    flex: none;
+    /* Wide enough that the header holds still while the numbers change. */
+    min-width: 4.5rem;
+    line-height: var(--leading-tight);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .stat span {
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
+  .speeds {
+    display: flex;
+    flex: none;
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-bg);
+  }
+
+  button {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-md);
+    background: none;
+    color: var(--color-text);
+    font: var(--weight-bold) var(--text-sm) var(--font-sans);
+    cursor: pointer;
+  }
+
+  button:hover {
+    background: var(--color-surface-raised);
+  }
+
+  button[aria-pressed="true"] {
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+  }
+
+  button:focus-visible {
+    outline: 3px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  svg {
+    width: 1.25rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+  }
+</style>

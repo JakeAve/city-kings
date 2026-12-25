@@ -1,17 +1,10 @@
 import { expect, test } from "vite-plus/test";
-import { areaOf, build, tally, undo, type Tool } from "./build";
-import { newCity, type City } from "./city";
+import { DAYS_IN_YEAR } from "./balance";
+import { areaOf, build, canUndo, tally, undo, type Tool } from "./build";
+import { cityOf as city } from "./test-city";
+import type { City } from "./city";
 import { toFiles } from "./kings";
 
-/** A small city from rows of letters, as `map.kings` writes them. */
-function city(...rows: string[]): City {
-  const lands = { ".": "empty", "#": "road", H: "homes", S: "shops", W: "works" } as const;
-  const tiles = rows
-    .join("")
-    .split("")
-    .map((letter) => lands[letter as keyof typeof lands]);
-  return { ...newCity("Test"), width: rows[0]!.length, height: rows.length, tiles };
-}
 const rows = (from: City): string[] => JSON.parse(toFiles(from)["map.kings"]!).tiles;
 
 /** Drags a tool from one tile to another, each written as [col, row]. */
@@ -54,7 +47,7 @@ test("bulldoze clears everything in its rectangle and nothing outside it", () =>
 
 test("a build that changes nothing leaves nothing to undo", () => {
   const on = city("##", "HH");
-  expect(drag(on, "homes", [0, 0], [1, 1])).toEqual({ changed: 0, roads: 2, before: null });
+  expect(drag(on, "homes", [0, 0], [1, 1])).toMatchObject({ changed: 0, roads: 2, before: null });
 });
 
 test("undoing every build, latest first, brings back the city", () => {
@@ -68,4 +61,52 @@ test("undoing every build, latest first, brings back the city", () => {
   expect(rows(on)).not.toEqual(start);
   for (const { before } of done.reverse()) undo(on, before!);
   expect(rows(on)).toEqual(start);
+});
+
+test("a zone goes around another zone's buildings, and changes the empty lots between them", () => {
+  const on = city("HHHS#");
+  on.sizes = [0, 2, 0, 3, 0];
+  expect(drag(on, "works", [0, 0], [4, 0])).toMatchObject({
+    changed: 2,
+    cleared: 0,
+    roads: 1,
+    buildings: 2,
+  });
+  expect([rows(on), on.sizes]).toEqual([["WHWS#"], [0, 2, 0, 3, 0]]);
+});
+
+test("marking a zone again leaves its buildings alone", () => {
+  const on = city("HH");
+  on.sizes = [1, 3];
+  expect(drag(on, "homes", [0, 0], [1, 0])).toMatchObject({ changed: 0, buildings: 0 });
+  expect(on.sizes).toEqual([1, 3]);
+});
+
+test("roads and bulldozing clear buildings, and undo brings them back", () => {
+  for (const tool of ["road", "bulldoze"] as const) {
+    const on = city("HSW.");
+    on.sizes = [1, 0, 3, 0];
+    const { cleared, before } = drag(on, tool, [0, 0], [3, 0]);
+    expect([cleared, on.sizes]).toEqual([2, [0, 0, 0, 0]]);
+    undo(on, before!);
+    expect([rows(on), on.sizes]).toEqual([["HSW."], [1, 0, 3, 0]]);
+  }
+});
+
+test("undo leaves every lot the build didn't change as time has made it", () => {
+  const on = city("H.");
+  const { before } = drag(on, "homes", [0, 0], [1, 0]);
+  on.sizes = [2, 1];
+  undo(on, before!);
+  expect([rows(on), on.sizes]).toEqual([["H."], [2, 0]]);
+});
+
+test("a build can be undone for a year", () => {
+  const on = city("..");
+  on.day = 100;
+  const { before } = drag(on, "homes", [0, 0], [1, 0]);
+  on.day += DAYS_IN_YEAR;
+  expect(canUndo(on, before!)).toBe(true);
+  on.day++;
+  expect(canUndo(on, before!)).toBe(false);
 });

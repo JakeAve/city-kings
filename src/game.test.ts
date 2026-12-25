@@ -1,0 +1,68 @@
+import { expect, test } from "vite-plus/test";
+import { Game, type Speed } from "./game.svelte";
+import { toFiles } from "./kings";
+import { streets } from "./test-city";
+
+const quiet = { changed: () => {}, aged: () => {} };
+
+/** Plays to the same day with frames of these lengths, one after another. */
+function play(speed: Speed, frames: number[], pauseOn = -1): string {
+  const game = new Game(streets(20, "HHSW"), quiet);
+  game.setSpeed(speed);
+  for (let at = 0; game.city.day < 300; at++) {
+    if (game.city.day === pauseOn && game.speed) {
+      game.pause();
+      for (let still = 0; still < 50; still++) game.pass(100);
+      expect(game.city.day).toBe(pauseOn);
+      game.pause();
+      expect(game.speed).toBe(speed);
+    }
+    game.pass(frames[at % frames.length]!);
+  }
+  while (game.city.day > 300) throw new Error("Went past the day");
+  return JSON.stringify(toFiles(game.city));
+}
+
+test("speed, frame rate and pausing make no difference to the city", () => {
+  const usual = play(1, [16.7]);
+  expect(play(2, [16.7])).toBe(usual);
+  expect(play(3, [16.7])).toBe(usual);
+  expect(play(3, [6.9, 41, 13])).toBe(usual);
+  expect(play(2, [8.3], 123)).toBe(usual);
+});
+
+test("speeds are 2, 6 and 18 days a second, and a long gap is not caught up", () => {
+  for (const [speed, days] of [
+    [0, 0],
+    [1, 20],
+    [2, 60],
+    [3, 180],
+  ] as const) {
+    const game = new Game(streets(8, "H"), quiet);
+    game.setSpeed(speed);
+    // A little over 10 seconds, so that rounding can't hide the last day.
+    for (let frame = 0; frame < 1001; frame++) game.pass(10);
+    expect(game.day).toBe(days);
+  }
+  const game = new Game(streets(8, "H"), quiet);
+  game.setSpeed(3);
+  game.pass(3_600_000);
+  expect(game.day).toBe(4);
+});
+
+test("time passing, building and pausing each tell autosave", () => {
+  const calls: string[] = [];
+  const game = new Game(streets(8, "H"), {
+    changed: () => calls.push("changed"),
+    aged: () => calls.push("aged"),
+  });
+  game.pass(100);
+  expect(calls).toEqual([]);
+  for (let frame = 0; frame < 5; frame++) game.pass(100);
+  expect(calls).toEqual(["aged"]);
+  game.changed();
+  game.setSpeed(2);
+  game.pause();
+  game.setSpeed(0);
+  expect(calls).toEqual(["aged", "changed", "changed"]);
+});

@@ -63,3 +63,41 @@ test("saving with nothing changed writes nothing", async () => {
   await autosave.now();
   expect([saves.length, autosave.state]).toEqual([0, "saved"]);
 });
+
+test("time passing saves every 30 seconds, and still says saved", async () => {
+  const { saves, autosave } = slow();
+  for (let second = 0; second < 90; second++) {
+    autosave.aged();
+    expect(autosave.state).toBe("saved");
+    await vi.advanceTimersByTimeAsync(1000);
+    // Time goes on while each save is being written.
+    autosave.aged();
+    saves.at(-1)?.done();
+    await settle();
+  }
+  expect(saves.length).toBe(3);
+});
+
+test("a save already due takes the time that passed with it, and so does one asked for", async () => {
+  const { saves, autosave } = slow();
+  autosave.aged();
+  autosave.changed();
+  await vi.advanceTimersByTimeAsync(1000);
+  saves[0]!.done();
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(saves.length).toBe(1);
+  autosave.aged();
+  void autosave.now();
+  expect(saves.length).toBe(2);
+  saves[1]!.done();
+  await settle();
+});
+
+test("time that couldn't be saved says so", async () => {
+  const { saves, autosave } = slow();
+  autosave.aged();
+  void autosave.now();
+  saves[0]!.fail(new Error("oops"));
+  await settle();
+  expect(autosave.state).toBe("failed");
+});

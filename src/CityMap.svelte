@@ -1,8 +1,11 @@
 <script lang="ts">
-  import { areaOf, build, NAMES, tally, undo, type Before, type Tool } from "./build";
-  import type { City, Tile } from "./city";
+  import { areaOf, build, canUndo, NAMES, tally, undo, type Before, type Tool } from "./build";
+  import { isZone, type Tile } from "./city";
   import { COMMANDS, keyLabel, runKey, tooltip, type Actions } from "./commands";
+  import { HOLDS } from "./balance";
   import { drawMap, mapColors, type Colors } from "./draw";
+  import type { Game } from "./game.svelte";
+  import { outlook } from "./simulate";
   import Tools from "./Tools.svelte";
   import {
     CLOSEST,
@@ -18,8 +21,8 @@
     type View,
   } from "./view";
 
-  /** `onchange` is called after every change to the city. */
-  let { city, onchange }: { city: City; onchange: () => void } = $props();
+  let { game }: { game: Game } = $props();
+  const city = $derived(game.city);
 
   /** The canvas in CSS pixels, and in the screen's own. Null until it has been measured. */
   let screen = $state.raw<(Size & { pixels: Size; density: number }) | null>(null);
@@ -43,15 +46,20 @@
     if (start) return end && areaOf(tool, start, end);
     return hover && areaOf(tool, hover, hover);
   });
-  /** Goes up with every change to the city, because Svelte can't see inside it. */
-  let edits = $state(0);
   const result = $derived.by(() => {
-    void edits;
+    void game.edits;
     return tool && start && area ? tally(city, tool, area) : null;
   });
-  const selectedLand = $derived.by(() => {
-    void edits;
-    return selected && NAMES[city.tiles[selected.row * city.width + selected.col]!];
+  /** What is on the selected lot, and how it is doing if something can grow there. */
+  const lot = $derived.by(() => {
+    void game.edits;
+    if (!selected) return null;
+    const at = selected.row * city.width + selected.col;
+    const land = city.tiles[at]!;
+    if (!isZone(land)) return { what: NAMES[land], outlook: "" };
+    const holds = HOLDS[land][city.sizes[at]!]!;
+    const what = holds ? `${holds} ${land === "homes" ? "people" : "jobs"}` : "empty";
+    return { what: `${NAMES[land]}: ${what}`, outlook: outlook(city, at, land, game.demand[land]) };
   });
 
   function live(canvas: HTMLCanvasElement) {
@@ -70,7 +78,7 @@
     const recolor = () => (colors = mapColors(canvas));
     theme.addEventListener("change", recolor);
     $effect(() => {
-      void edits;
+      void game.edits;
       const preview = tool && area && { tool, area, begun: !!start };
       const under = start ? null : hover;
       if (screen && view)
@@ -115,24 +123,20 @@
   /** What was there before each build, latest last. Gone when the city is closed. */
   const history: Before[] = [];
 
-  function changed() {
-    edits++;
-    onchange();
-  }
-
   function finish() {
     const before = tool && area && build(city, tool, area);
     start = null;
     if (!before) return;
     history.push(before);
-    changed();
+    game.changed();
   }
 
   function takeBack() {
-    const before = history.pop();
-    if (!before) return;
+    const before = history.at(-1);
+    if (!before || !canUndo(city, before)) return;
+    history.pop();
     undo(city, before);
-    changed();
+    game.changed();
   }
 
   /** The keyboard's way to drag: once to begin at the selected lot, and again to build. */
@@ -272,34 +276,50 @@
     runKey(event, tool && start?.by !== "mouse" ? { ...actions, build: use } : actions);
   }
 
+  /** Gives the keys back to the map after a mouse click, or Space would press that button instead of pausing. */
+  function clicked(event: MouseEvent) {
+    // A button pressed with the keyboard also clicks, but counts no clicks, and it keeps its focus.
+    if (event.detail && (event.target as Element).closest("button")) map?.focus();
+  }
+
   const key = (id: "build" | "cancel" | "undo") => keyLabel(COMMANDS[id].keys[0]);
-  const lots = (count: number) => (count === 1 ? "1 lot" : `${count.toLocaleString()} lots`);
+  const count = (many: number, thing: string) =>
+    `${many.toLocaleString()} ${thing}${many === 1 ? "" : "s"}`;
   const headline = $derived.by(() => {
     if (!tool || !result) return tool && NAMES[tool];
     if (tool === "bulldoze")
-      return result.changed ? `Clear ${lots(result.changed)}` : "Nothing to clear";
-    return result.changed ? `${NAMES[tool]}: ${lots(result.changed)}` : "Nothing to build";
+      return result.changed ? `Clear ${count(result.changed, "lot")}` : "Nothing to clear";
+    return result.changed ? `${NAMES[tool]}: ${count(result.changed, "lot")}` : "Nothing to build";
   });
 
   const lotName = ({ col, row }: Tile) => `Lot ${col + 1} · ${row + 1}`;
   /** Beside the headline, whichever matters most now. */
   const aside = $derived.by(() => {
-    void edits;
+    void game.edits;
+    void game.day;
     if (result) {
-      if (!result.roads) return "";
-      return result.roads === 1 ? "1 road stays" : `${result.roads.toLocaleString()} roads stay`;
+      const { cleared, roads, buildings } = result;
+      if (cleared) return `Clears ${count(cleared, "building")}`;
+      const staying = [
+        ...(roads ? [count(roads, "road")] : []),
+        ...(buildings ? [count(buildings, "building")] : []),
+      ];
+      if (!staying.length) return "";
+      return `${staying.join(", ")} ${roads + buildings === 1 ? "stays" : "stay"}`;
     }
-    if (selected) return `${selectedLand}, ${lotName(selected).toLowerCase()}`;
-    return history.length ? `${key("undo")} undoes` : "";
+    if (selected) return `${lot!.what}, ${lotName(selected).toLowerCase()}`;
+    const last = history.at(-1);
+    return last && canUndo(city, last) ? `${key("undo")} undoes` : "";
   });
 </script>
 
 <svelte:window
+  onclick={clicked}
   onkeydown={(event) => runKey(event, tool || selected ? { ...everywhere, cancel } : everywhere)}
 />
 
 <div class="play">
-  <Tools {tool} onpick={pick} />
+  <Tools {game} {tool} onpick={pick} />
   <main class="panel">
     <!-- Without this role a screen reader keeps the arrow keys for itself. -->
     <!-- svelte-ignore a11y_no_interactive_element_to_noninteractive_role -->
@@ -349,7 +369,7 @@
 
     <div class="lot" role="status">
       {#if tool}
-        <div class="panel tool">
+        <div class="panel">
           <div class="row">
             <strong>{headline}</strong>
             <span>{aside}</span>
@@ -363,10 +383,13 @@
             <span>Drag on the map or press {key("build")}. {key("cancel")} puts it down.</span>
           {/if}
         </div>
-      {:else if selected}
-        <div class="panel row">
-          <strong>{selectedLand}</strong>
-          <span>{lotName(selected)}</span>
+      {:else if selected && lot}
+        <div class="panel">
+          <div class="row">
+            <strong>{lot.what}</strong>
+            <span>{lotName(selected)}</span>
+          </div>
+          <span>{lot.outlook}</span>
         </div>
       {/if}
     </div>
@@ -468,14 +491,9 @@
   .lot .panel {
     box-sizing: border-box;
     max-width: 100%;
-    width: 16rem;
-    margin-left: auto;
-    padding: var(--space-4);
-  }
-
-  /* Two lines have to fit in the map's margin, or they would hide its corner. */
-  .lot .tool {
     width: 26rem;
+    margin-left: auto;
+    /* Two lines have to fit in the map's margin, or they would hide its corner. */
     padding: var(--space-2) var(--space-4);
   }
 
