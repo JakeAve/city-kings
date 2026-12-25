@@ -634,7 +634,7 @@
   .lot .panel {
     box-sizing: border-box;
     max-width: 100%;
-    width: 26rem;
+    width: 30rem;
     margin-left: auto;
     /* Three lines have to fit in the map's margin, or they would hide its corner. */
     padding: var(--space-2) var(--space-4);

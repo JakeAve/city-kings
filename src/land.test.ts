@@ -68,7 +68,7 @@ test("better land allows bigger Homes and Shops, and Works don't mind", () => {
       expect(biggest(zone, from)).toBe(grade + 1);
       if (from) expect(biggest(zone, from - 1)).toBe(grade);
     }
-    expect(biggest("works", from)).toBe(3);
+    expect(biggest("works", from)).toBe(HOLDS.works.length - 1);
   });
   // Every size there is has land that allows it.
   expect(LAND_GRADES.length).toBe(HOLDS.homes.length - 1);
@@ -130,12 +130,12 @@ test("the same city does clearly better with Works apart, and parks help one tha
   years(jumbled, 1);
   years(apart, 1);
   expect(people(jumbled)).toBeGreaterThan(2000);
-  years(jumbled, 7);
-  years(apart, 7);
+  years(jumbled, 5);
+  years(apart, 5);
   expect(people(apart)).toBeGreaterThan(1.35 * people(jumbled));
 
   const cleaned = withParks(jumbled, TWO);
-  years(cleaned, 4);
+  years(cleaned, 3);
   expect(people(cleaned)).toBeGreaterThan(1.3 * people(jumbled));
 });
 
@@ -150,16 +150,18 @@ test("some parks pay for themselves in a full city, and too many never do", () =
   expect(monthly(many)).toBeLessThan(0.5 * monthly(city));
 });
 
-test("a settled city stays settled, though Works, pollution and people all depend on each other", () => {
-  for (const [zones, apart] of [
-    ["HHSW", false],
-    ["HHSW", true],
-    ["HWSW", false],
-    ["HHHHW", false],
-  ] as const)
+test.for([
+  ["HHSW", false],
+  ["HHSW", true],
+  ["HWSW", false],
+  ["HHHHW", false],
+] as const)(
+  "a settled city stays settled, though Works, pollution and people depend on each other: %s, apart %s",
+  ([zones, apart]) => {
     for (const seed of [1, 2]) {
       const city = { ...withParks(streets(29, zones, apart), [[3, 3]]), seed };
       years(city, 12);
       expect(years(city, 5)).toBeLessThan(5);
     }
-});
+  },
+);

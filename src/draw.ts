@@ -1,4 +1,4 @@
-import { PARK_REACH } from "./balance";
+import { BIGGEST, PARK_REACH } from "./balance";
 import { after, isIn, type Area, type Tool } from "./build";
 import { ZONES, type City, type Land, type Tile, type Zone } from "./city";
 import type { Size, View } from "./view";
@@ -106,8 +106,7 @@ const SHAPES: Record<Zone, [wide: number, high: number][]> = {
 };
 /** The outline goes once a building has filled it. */
 const FILLS_FROM = 2;
-/** The biggest size has a hole this wide in it, because it is hardly wider than the one before. */
-const HOLLOW_FROM = 4;
+/** `BIGGEST` has a hole this wide in it, because it is hardly wider than the size before. */
 const HOLE = 0.32;
 /** A park's trees, as parts of a tile from its middle: where the top is, and how wide and high the tree. */
 const TREES = [
@@ -274,7 +273,7 @@ function drawTiles(
       const size = sizeAt(scene, col, row);
       if (size < FILLS_FROM) add(outlines, SHAPES[zone][0]!);
       if (size) add(buildings, SHAPES[zone][size]!);
-      if (size >= HOLLOW_FROM) add(buildings, [HOLE, HOLE]);
+      if (size === BIGGEST) add(buildings, [HOLE, HOLE]);
     });
     ctx.stroke(outlines);
     ctx.fill(buildings, "evenodd");

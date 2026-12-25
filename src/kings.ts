@@ -22,6 +22,9 @@ const VERSION = 1;
 /** Add one in any release that adds a field or a file, so an older page never drops what it doesn't know. */
 const FORMAT = 5;
 
+/** The first format with parks in it. */
+const PARKS_FROM = 5;
+
 /** Holds a whole save while it is being written. See `writeFiles`. */
 export const SAVE = "save.kings";
 
@@ -92,7 +95,7 @@ const LINES = ["homes", "shops", "works", "grant", "roads", "parks", "building",
 function fromMoney({ format, funds, tax, ...rest }: Fields): Money {
   // Before there were parks, no month could have any.
   const old = (value: unknown) =>
-    (format as number) < 5 && isFields(value) ? { ...value, parks: 0 } : value;
+    (format as number) < PARKS_FROM && isFields(value) ? { ...value, parks: 0 } : value;
   const [month, last] = [old(rest.month), old(rest.last)];
   const whole = (value: unknown) => isWhole(value, -Infinity, Infinity);
   const has = (value: unknown, names: readonly string[]): value is Fields =>
