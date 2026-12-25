@@ -22,7 +22,7 @@ A command works where `runKey(event, actions)` is attached:
 - **One part of the screen:** `onkeydown` on that element, which must have focus. The map does this, and its
   zoom buttons take the zoom keys too. Use `aria-disabled` on such a button, because `disabled` drops its focus.
 - **Everywhere:** `<svelte:window onkeydown={(event) => runKey(event, actions)} />`. `CityMap.svelte` does it for
-  the tools, undo and Escape.
+  the tools, undo and Escape, and `Clock.svelte` for pause and speed.
 
 The focused element goes first, and a key it used is skipped further out, so Escape can mean one thing on the map
 and another elsewhere. Within one `Actions` object, a key must belong to one command only.
@@ -38,11 +38,13 @@ undoes text. Nothing runs behind an open modal dialog either.
 - W, A, S and D move the map while held. They go by place on the keyboard and are handled in `CityMap.svelte`,
   because a command runs once per press. Don't use those letters. On a French
   keyboard the same places are Z, Q, S and D, so avoid Z and Q without `mod` too.
-- Space and 1 to 3 are kept for pausing and game speed.
+- Space presses the button you reached with Tab, and pauses the city anywhere else. After a mouse click on a button,
+  `CityMap.svelte` gives focus back to the map, so Space pauses then too.
+- 1 to 3 set the game speed.
 - Leave the browser's keys alone: `mod` with T, N, W, Q, R, L, P, F, `+`, `-` or `0`.
 - The first key in the list is the one shown to the player. Named keys show as written, like "ArrowUp", so
   teach `keyLabel` a nicer name before putting one on a button.
-- Holding a key repeats its command. Players can't change keys, and nothing is stored.
+- Holding a key repeats its command, except pause and speed. Players can't change keys, and nothing is stored.
 
 ## Test
 

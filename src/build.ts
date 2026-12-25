@@ -1,6 +1,7 @@
 // What each tool does to the land. No DOM, no canvas, no Svelte: the simulation builds on it too.
 
-import type { City, Land, Tile } from "./city";
+import { DAYS_IN_YEAR } from "./balance";
+import { isZone, type City, type Land, type Tile } from "./city";
 
 export const TOOLS = ["road", "homes", "shops", "works", "bulldoze"] as const;
 export type Tool = (typeof TOOLS)[number];
@@ -36,11 +37,16 @@ export function areaOf(tool: Tool, start: Tile, end: Tile): Area {
 export const isIn = ({ left, top, right, bottom }: Area, col: number, row: number) =>
   col >= left && col <= right && row >= top && row <= bottom;
 
-/** What a tile holds once a tool has been used on it. The preview and the build both ask here. */
-export function after(tool: Tool, land: Land): Land {
+/**
+ * What a tile holds once a tool has been used on it. The preview and the build both ask here. If the land
+ * changes, any building on it goes.
+ */
+export function after(tool: Tool, land: Land, size: number): Land {
   if (tool === "bulldoze") return "empty";
-  // Zones go around roads, so one drag can fill the blocks of a whole street grid.
-  return tool !== "road" && land === "road" ? "road" : tool;
+  if (tool === "road") return tool;
+  // Zones go around roads and buildings, so one drag can fill the blocks of a whole street grid and never
+  // knocks anything down.
+  return land === "road" || (isZone(land) && size > 0) ? land : tool;
 }
 
 function* indexes({ width }: City, { left, top, right, bottom }: Area) {
@@ -48,35 +54,64 @@ function* indexes({ width }: City, { left, top, right, bottom }: Area) {
     for (let col = left; col <= right; col++) yield row * width + col;
 }
 
-/** What a build would do: how many tiles change, and how many roads a zone goes around. */
-export function tally(city: City, tool: Tool, area: Area): { changed: number; roads: number } {
-  let [changed, roads] = [0, 0];
+export type Tally = {
+  /** How many tiles change. */
+  changed: number;
+  /** Buildings that go. */
+  cleared: number;
+  /** Roads, and other zones' buildings, that a zone goes around. */
+  roads: number;
+  buildings: number;
+};
+
+/** What a build would do. */
+export function tally(city: City, tool: Tool, area: Area): Tally {
+  const result = { changed: 0, cleared: 0, roads: 0, buildings: 0 };
   for (const at of indexes(city, area)) {
-    const land = city.tiles[at]!;
-    if (after(tool, land) !== land) changed++;
-    else if (land === "road" && tool !== "road") roads++;
+    const [land, size] = [city.tiles[at]!, city.sizes[at]!];
+    if (after(tool, land, size) !== land) {
+      result.changed++;
+      if (size) result.cleared++;
+    } else if (land === tool) continue;
+    else if (land === "road") result.roads++;
+    else if (size) result.buildings++;
   }
-  return { changed, roads };
+  return result;
 }
 
-/** An area as it was before a build. */
-export type Before = { area: Area; tiles: Land[] };
+/** An area as it was before a build, and the day it was built. */
+export type Before = { area: Area; tiles: Land[]; sizes: number[]; day: number };
 
 /** Changes the city. Returns what `undo` needs, or null if nothing changed. */
 export function build(city: City, tool: Tool, area: Area): Before | null {
-  const tiles: Land[] = [];
+  const before: Before = { area, tiles: [], sizes: [], day: city.day };
   let changed = false;
   for (const at of indexes(city, area)) {
-    const land = city.tiles[at]!;
-    tiles.push(land);
-    city.tiles[at] = after(tool, land);
-    changed ||= city.tiles[at] !== land;
+    const [land, size] = [city.tiles[at]!, city.sizes[at]!];
+    before.tiles.push(land);
+    before.sizes.push(size);
+    const next = after(tool, land, size);
+    if (next === land) continue;
+    city.tiles[at] = next;
+    city.sizes[at] = 0;
+    changed = true;
   }
-  return changed ? { area, tiles } : null;
+  return changed ? before : null;
 }
 
-/** Puts an area back. Only right for the latest build that hasn't been undone. */
-export function undo(city: City, { area, tiles }: Before) {
+/** An old build can't be undone, because a whole neighborhood may have grown on it since. */
+export const canUndo = (city: City, { day }: Before) => city.day - day <= DAYS_IN_YEAR;
+
+/**
+ * Puts back what a build changed, with the buildings that were there. Only right for the latest build that hasn't
+ * been undone. Time changes only sizes, so any other land in the area is as the build found it and stays as it is.
+ */
+export function undo(city: City, { area, tiles, sizes }: Before) {
   let next = 0;
-  for (const at of indexes(city, area)) city.tiles[at] = tiles[next++]!;
+  for (const at of indexes(city, area)) {
+    const [land, size] = [tiles[next]!, sizes[next++]!];
+    if (city.tiles[at] === land) continue;
+    city.tiles[at] = land;
+    city.sizes[at] = size;
+  }
 }

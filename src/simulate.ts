@@ -1,0 +1,136 @@
+// How a city changes as time passes. No DOM, no canvas, no Svelte, no clock and no `Math.random`: the same city
+// always has the same next day.
+
+import {
+  BIGGEST,
+  CATCH_UP,
+  DAYS_IN_MONTH,
+  DAYS_IN_YEAR,
+  FASTEST,
+  HOLDS,
+  OUTSIDE_JOBS,
+  PEOPLE_PER_JOB,
+  ROAD_REACH,
+  SETTLERS,
+  SHOP_JOBS_PER_PERSON,
+  SHRINK_PACE,
+  SPARE,
+  SPARE_ROOM,
+  WORKS_JOBS_PER_PERSON,
+} from "./balance";
+import { isZone, ZONES, type City, type Zone } from "./city";
+
+export type Demand = {
+  /** People in Homes, jobs in Shops and Works. */
+  has: number;
+  /** How many the city would like. */
+  wants: number;
+  /** Lots shrink above this. Between `wants` and here nothing changes, so they don't flicker. */
+  most: number;
+};
+
+/** Worked out from the buildings each time and never kept, so it can't disagree with them. */
+export function demand({ tiles, sizes }: City): Record<Zone, Demand> {
+  const has = { homes: 0, shops: 0, works: 0 };
+  for (let at = 0; at < tiles.length; at++) {
+    const land = tiles[at]!;
+    if (isZone(land)) has[land] += HOLDS[land][sizes[at]!]!;
+  }
+  const wants = {
+    homes: (has.shops + has.works) * PEOPLE_PER_JOB + SETTLERS,
+    shops: has.homes * SHOP_JOBS_PER_PERSON,
+    works: has.homes * WORKS_JOBS_PER_PERSON + OUTSIDE_JOBS,
+  };
+  const of = (zone: Zone): Demand => ({
+    has: has[zone],
+    wants: wants[zone],
+    most: wants[zone] * SPARE + SPARE_ROOM[zone],
+  });
+  return { homes: of("homes"), shops: of("shops"), works: of("works") };
+}
+
+/** Whether a road is close enough for a lot to grow. */
+export function nearRoad({ width, height, tiles }: City, at: number): boolean {
+  const col = at % width;
+  const row = (at - col) / width;
+  const [left, right] = [Math.max(0, col - ROAD_REACH), Math.min(width - 1, col + ROAD_REACH)];
+  const bottom = Math.min(height - 1, row + ROAD_REACH);
+  for (let r = Math.max(0, row - ROAD_REACH); r <= bottom; r++)
+    for (let c = left; c <= right; c++) if (tiles[r * width + c] === "road") return true;
+  return false;
+}
+
+/**
+ * Chance, from 0 up to 1, for one lot on one day. It depends on nothing else, so there is nothing to save and
+ * no order to keep.
+ */
+function chance(seed: number, day: number, at: number): number {
+  let mix = seed ^ Math.imul(day + 1, 0x9e3779b1);
+  mix = Math.imul(mix ^ (mix >>> 16), 0x85ebca6b) ^ Math.imul(at + 1, 0xc2b2ae35);
+  mix = Math.imul(mix ^ (mix >>> 15), 0x2c1b3c6d);
+  mix = Math.imul(mix ^ (mix >>> 12), 0x297a2d39);
+  return ((mix ^ (mix >>> 15)) >>> 0) / 2 ** 32;
+}
+
+/** How likely one lot is to change today, so that together they close part of the gap. */
+const pace = (gap: number, zone: Zone, lots: number) =>
+  Math.min(FASTEST, (Math.max(0, gap) * CATCH_UP) / (lots * HOLDS[zone][1]));
+
+/** Moves the city on by one day. Says whether any building changed. */
+export function tick(city: City): boolean {
+  const { seed, day, tiles, sizes } = city;
+  // Everything is decided from the city as the day began, so no lot can matter to a later one.
+  const today = demand(city);
+  // Lots no road reaches don't count, or zoning a lot of land early would slow down the rest.
+  const near = tiles.map((land, at) => isZone(land) && nearRoad(city, at));
+  const lots = { homes: 0, shops: 0, works: 0 };
+  tiles.forEach((land, at) => {
+    if (near[at] && isZone(land)) lots[land]++;
+  });
+  const grow = { homes: 0, shops: 0, works: 0 };
+  const shrink = { homes: 0, shops: 0, works: 0 };
+  for (const zone of ZONES) {
+    const { has, wants, most } = today[zone];
+    grow[zone] = pace(wants - has, zone, lots[zone]);
+    shrink[zone] = pace(has - most, zone, lots[zone]) * SHRINK_PACE;
+  }
+
+  let changed = false;
+  for (let at = 0; at < tiles.length; at++) {
+    const land = tiles[at]!;
+    if (!isZone(land)) continue;
+    const luck = chance(seed, day, at);
+    if (luck >= FASTEST) continue;
+    const size = sizes[at]!;
+    const road = near[at]!;
+    if (road && size < BIGGEST && luck < grow[land] / (size + 1)) sizes[at] = size + 1;
+    else if (size && luck < (road ? shrink[land] : FASTEST * SHRINK_PACE)) sizes[at] = size - 1;
+    else continue;
+    changed = true;
+  }
+  city.day++;
+  return changed;
+}
+
+/** Everything here counts from 0. */
+export const dateOf = (day: number) => ({
+  day: day % DAYS_IN_MONTH,
+  month: Math.floor((day % DAYS_IN_YEAR) / DAYS_IN_MONTH),
+  year: Math.floor(day / DAYS_IN_YEAR),
+});
+
+const LACKING: Record<Zone, string> = {
+  homes: "not enough jobs. Add Shops or Works.",
+  shops: "not enough people. Add Homes.",
+  works: "not enough people. Add Homes.",
+};
+
+/** Why a zoned lot is or isn't growing, for the player. */
+export function outlook(city: City, at: number, zone: Zone, { has, wants, most }: Demand): string {
+  const size = city.sizes[at]!;
+  if (!nearRoad(city, at))
+    return `${size ? "Shrinking" : "Not growing"}: no road within ${ROAD_REACH} lots.`;
+  if (size && has > most) return `Shrinking: ${LACKING[zone]}`;
+  if (size === BIGGEST) return "As big as it gets.";
+  return has < wants ? "Wanted. It will grow soon." : `Not growing: ${LACKING[zone]}`;
+}

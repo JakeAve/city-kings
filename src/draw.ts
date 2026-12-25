@@ -1,5 +1,5 @@
 import { after, isIn, type Area, type Tool } from "./build";
-import type { City, Land, Tile } from "./city";
+import { ZONES, type City, type Land, type Tile, type Zone } from "./city";
 import type { Size, View } from "./view";
 
 const COLORS = {
@@ -44,19 +44,55 @@ export type Scene = {
 
 /** Below this many pixels a tile, grid lines would blur into a gray sheet. */
 const GRID_FROM = 6;
-/** Below this many, lane marks and the line inside a zone would crowd out its shape. */
+/** Below this many, lane marks would crowd out the road. */
 const DETAIL_FROM = 16;
-const ZONES = ["homes", "shops", "works"] as const;
 /** How strong a zone's color is, and the red over what a bulldoze will clear. */
 const ZONE_TINT = 0.2;
 const GOING_TINT = 0.45;
+/** The same, by the size of the building, where a lot is too small to show its shape. */
+const SIZE_TINTS = [ZONE_TINT, 0.45, 0.7, 1];
+
+/**
+ * How wide and high each zone's shape is, as parts of a tile: the outline first, which a building fills in, then
+ * the building at each size. Homes are round, so theirs are widths.
+ */
+const SHAPES: Record<Zone, [wide: number, high: number][]> = {
+  homes: [
+    [0.44, 0.44],
+    [0.24, 0.24],
+    [0.48, 0.48],
+    [0.76, 0.76],
+  ],
+  shops: [
+    [0.4, 0.4],
+    [0.2, 0.2],
+    [0.44, 0.44],
+    [0.72, 0.72],
+  ],
+  works: [
+    [0.6, 0.22],
+    [0.34, 0.1],
+    [0.64, 0.26],
+    [0.84, 0.46],
+  ],
+};
+/** The outline goes once a building has filled it. */
+const FILLS_FROM = 2;
 
 /** What to show on a tile. A tool's result looks built already, but bulldozing shows what will go. */
 function landAt({ city, preview }: Scene, col: number, row: number): Land {
-  const land = city.tiles[row * city.width + col]!;
+  const at = row * city.width + col;
+  const land = city.tiles[at]!;
   return preview && preview.tool !== "bulldoze" && isIn(preview.area, col, row)
-    ? after(preview.tool, land)
+    ? after(preview.tool, land, city.sizes[at]!)
     : land;
+}
+
+/** How big the building there is. A tool that changes the land clears it. */
+function sizeAt(scene: Scene, col: number, row: number): number {
+  const { tiles, sizes, width } = scene.city;
+  const at = row * width + col;
+  return sizes[at] && landAt(scene, col, row) === tiles[at] ? sizes[at]! : 0;
 }
 
 /** Too small to show more than a color, and too many to draw one by one: a pixel each, for scaling up. */
@@ -67,16 +103,18 @@ function smallTiles(scene: Scene): OffscreenCanvas {
   const mix = (over: string, part: number, under: number[]) =>
     rgb(over).map((value, at) => value * part + under[at]! * (1 - part));
   const land = rgb(colors.land);
-  const usual: Record<Land, number[]> = {
-    empty: land,
-    road: rgb(colors.road),
-    homes: mix(colors.homes, ZONE_TINT, land),
-    shops: mix(colors.shops, ZONE_TINT, land),
-    works: mix(colors.works, ZONE_TINT, land),
+  const zone = (color: string) => SIZE_TINTS.map((tint) => mix(color, tint, land));
+  /** By the size of the building there. */
+  const usual: Record<Land, number[][]> = {
+    empty: [land],
+    road: [rgb(colors.road)],
+    homes: zone(colors.homes),
+    shops: zone(colors.shops),
+    works: zone(colors.works),
   };
   const going = { ...usual };
   for (const each of ["road", ...ZONES] as const)
-    going[each] = mix(colors.danger, GOING_TINT, usual[each]);
+    going[each] = usual[each].map((color) => mix(colors.danger, GOING_TINT, color));
   const cleared = preview?.tool === "bulldoze" ? preview.area : null;
 
   const image = new ImageData(city.width, city.height);
@@ -84,7 +122,7 @@ function smallTiles(scene: Scene): OffscreenCanvas {
   for (let row = 0, at = 0; row < city.height; row++)
     for (let col = 0; col < city.width; col++, at += 4) {
       const look = cleared && isIn(cleared, col, row) ? going : usual;
-      image.data.set(look[landAt(scene, col, row)], at);
+      image.data.set(look[landAt(scene, col, row)][sizeAt(scene, col, row)]!, at);
     }
   const small = new OffscreenCanvas(city.width, city.height);
   small.getContext("2d")!.putImageData(image, 0, 0);
@@ -157,22 +195,26 @@ function drawTiles(
     });
   }
 
-  // An outline of the shape a building here will fill, so color is never the only sign of a zone.
+  // Each zone has its own shape, so color is never the only sign of it: in outline, then filled by its building.
   ctx.lineWidth = Math.max(line, Math.round(tile * 0.05));
   for (const zone of ZONES) {
-    ctx.strokeStyle = colors[zone];
-    ctx.beginPath();
+    ctx.fillStyle = ctx.strokeStyle = colors[zone];
+    const [outlines, buildings] = [new Path2D(), new Path2D()];
     each(zone, (col, row) => {
       const [midX, midY] = [(x(col) + line + x(col + 1)) / 2, (y(row) + line + y(row + 1)) / 2];
-      const box = (wide: number, high: number) =>
-        ctx.rect(midX - (wide * tile) / 2, midY - (high * tile) / 2, wide * tile, high * tile);
-      if (zone === "homes") {
-        ctx.moveTo(midX + tile * 0.22, midY);
-        ctx.arc(midX, midY, tile * 0.22, 0, Math.PI * 2);
-      } else if (zone === "shops") box(0.4, 0.4);
-      else box(0.6, 0.22);
+      const add = (path: Path2D, shape: number) => {
+        const [wide, high] = SHAPES[zone][shape]!.map((part) => part * tile) as [number, number];
+        if (zone === "homes") {
+          path.moveTo(midX + wide / 2, midY);
+          path.arc(midX, midY, wide / 2, 0, Math.PI * 2);
+        } else path.rect(midX - wide / 2, midY - high / 2, wide, high);
+      };
+      const size = sizeAt(scene, col, row);
+      if (size < FILLS_FROM) add(outlines, 0);
+      if (size) add(buildings, size);
     });
-    ctx.stroke();
+    ctx.stroke(outlines);
+    ctx.fill(buildings);
   }
 
   if (preview?.tool === "bulldoze") {

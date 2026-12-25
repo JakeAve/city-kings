@@ -1,15 +1,20 @@
 const WAIT = 1000;
+/** How long a running city goes unsaved, so it doesn't write to the player's disk all the time. */
+const WAIT_AGED = 30_000;
 
 /** Saves soon after a change, one save at a time. */
 export class Autosave {
-  /** "saving" from the first change on, so "saved" is only ever said when it is true. */
+  /** About what the player did: "saving" from the first change on. Time passing doesn't count as unsaved. */
   state = $state.raw<"saved" | "saving" | "failed">("saved");
   /** Why the last save failed. */
   error = $state.raw<unknown>(null);
 
   #write: () => Promise<void>;
   #changed = false;
+  /** Whether time has passed since the last save began. */
+  #aged = false;
   #timer: ReturnType<typeof setTimeout> | undefined;
+  #agedTimer: ReturnType<typeof setTimeout> | undefined;
   #running: Promise<void> | null = null;
 
   constructor(write: () => Promise<void>) {
@@ -23,17 +28,25 @@ export class Autosave {
     this.#timer ??= setTimeout(() => this.now(), WAIT);
   }
 
+  /** Call this when time has passed in the city and nothing else has changed. */
+  aged() {
+    this.#aged = true;
+    this.#agedTimer ??= setTimeout(() => this.now(), WAIT_AGED);
+  }
+
   /** Saves without waiting. Done when everything is saved, or a save has failed. */
   now(): Promise<void> {
     clearTimeout(this.#timer);
-    this.#timer = undefined;
+    clearTimeout(this.#agedTimer);
+    this.#timer = this.#agedTimer = undefined;
     this.#running ??= this.#run().finally(() => (this.#running = null));
     return this.#running;
   }
 
   async #run() {
-    while (this.#changed) {
-      this.#changed = false;
+    // Time that passes during a save waits for the next one, or a running city would never stop saving.
+    for (let aged = this.#aged; this.#changed || aged; aged = false) {
+      this.#changed = this.#aged = false;
       try {
         await this.#write();
       } catch (error) {

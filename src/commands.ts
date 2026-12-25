@@ -20,6 +20,10 @@ export const COMMANDS = {
   build: { label: "Start building, then build", keys: ["Enter"] },
   cancel: { label: "Cancel, put the tool down or clear the selection", keys: ["Escape"] },
   undo: { label: "Undo", keys: ["mod+z"] },
+  pause: { label: "Pause or carry on", keys: ["Space"] },
+  "speed-1": { label: "Speed 1", keys: ["1"] },
+  "speed-2": { label: "Speed 2", keys: ["2"] },
+  "speed-3": { label: "Speed 3", keys: ["3"] },
 } satisfies Record<string, Command>;
 
 export type CommandId = keyof typeof COMMANDS;
@@ -53,6 +57,9 @@ export function runKey(event: KeyboardEvent, actions: Actions, mac = onMac) {
   if (event.defaultPrevented || (event.target as Element | null)?.closest?.(FIELDS)) return;
   if (globalThis.document?.querySelector("dialog:modal")) return;
   const pressed = combo(event, mac);
+  // Space presses the button you have moved to with the keyboard, as it does everywhere else.
+  if (pressed === "Space" && (event.target as Element | null)?.closest?.("button:focus-visible"))
+    return;
   for (const [id, run] of Object.entries(actions)) {
     const { keys }: Command = COMMANDS[id as CommandId];
     if (!pressed || !keys.includes(pressed)) continue;

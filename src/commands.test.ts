@@ -63,6 +63,18 @@ test("a key is left alone when no action has it, something else took it, or you 
   }
 });
 
+test("Space presses the button the keyboard is on, and pauses anywhere else", () => {
+  const pause = vi.fn();
+  const onButton = event(" ");
+  const closest = (selector: string) => (selector === "button:focus-visible" ? {} : null);
+  Object.assign(onButton.pressed, { target: { closest } });
+  runKey(onButton.pressed, { pause });
+  expect(pause).not.toHaveBeenCalled();
+  expect(onButton.preventDefault).not.toHaveBeenCalled();
+  runKey(event(" ").pressed, { pause });
+  expect(pause).toHaveBeenCalledOnce();
+});
+
 test("keys are shown the way the player's computer writes them", () => {
   expect(keyLabel("mod+shift+z", true)).toBe("⇧⌘Z");
   expect(keyLabel("mod+shift+z", false)).toBe("Ctrl+Shift+Z");

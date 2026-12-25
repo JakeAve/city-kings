@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Autosave } from "./autosave.svelte";
   import CityMap from "./CityMap.svelte";
+  import Clock from "./Clock.svelte";
   import {
     copyCity,
     explain,
@@ -10,10 +11,12 @@
     type Folder,
     type OpenCity,
   } from "./folder";
+  import { Game } from "./game.svelte";
   import Start from "./Start.svelte";
 
   let root = $state.raw<Folder | null>(null);
   let open = $state.raw<OpenCity | null>(null);
+  let game = $state.raw<Game | null>(null);
   const autosave = new Autosave(async () => open?.save());
 
   let notSaved = $state<HTMLDialogElement>();
@@ -56,11 +59,18 @@
       await autosave.now();
     });
 
+  function play(city: OpenCity) {
+    open = city;
+    game = new Game(city.city, autosave);
+  }
+
   async function leave() {
+    // Days that passed while it was being saved would be lost.
+    game?.setSpeed(0);
     await autosave.now();
     if (autosave.state === "failed") return showNotSaved();
     const old = open;
-    open = null;
+    open = game = null;
     await old?.close();
   }
 </script>
@@ -90,13 +100,14 @@
           <span class="muted">{autosave.state === "saved" ? "Saved" : "Saving…"}</span>
         {/if}
       </div>
+      {#if game}<Clock {game} />{/if}
       <button type="button" class="button" onclick={leave}>Cities</button>
     {/if}
   </header>
-  {#if open}
-    <CityMap city={open.city} onchange={() => autosave.changed()} />
+  {#if game}
+    <CityMap {game} />
   {:else}
-    <Start bind:root onopen={(city) => (open = city)} />
+    <Start bind:root onopen={play} />
   {/if}
 </div>
 

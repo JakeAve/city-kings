@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vite-plus/test";
-import { emptyLand, newCity, type Land } from "./city";
+import { emptyLand, newCity, noBuildings, type Land } from "./city";
 import {
   copyCity,
   createCity,
@@ -119,16 +119,24 @@ const kings = (fields: object) =>
 /** A whole map with one letter on every tile. */
 const mapOf = (letter: string, width = 64, height = 64) =>
   kings({ format: 2, tiles: Array<string>(height).fill(letter.repeat(width)) });
+const sizesOf = (digit: string, width = 64, height = 64) =>
+  kings({ format: 3, sizes: Array<string>(height).fill(digit.repeat(width)) });
 
 test("a city opens as it was left", async () => {
   const { root, fake } = folderWith();
   const made = await createCity(root, newCity("Riverton"));
   made.city.tiles.splice(0, 6, "road", "homes", "empty", "shops", "works", "road");
+  made.city.sizes.splice(0, 6, 0, 3, 0, 1, 2, 0);
+  made.city.day = 400;
   await made.save();
   await made.close();
   const open = await openCity(root, "Riverton");
   expect(open.city).toEqual(made.city);
-  expect(Object.keys(contents(fake, "Riverton"))).toEqual(["city.kings", "map.kings"]);
+  expect(Object.keys(contents(fake, "Riverton"))).toEqual([
+    "city.kings",
+    "map.kings",
+    "buildings.kings",
+  ]);
   await open.close();
 });
 
@@ -246,7 +254,7 @@ test("a city with a file it can't use is listed with the reason and never writte
     [{ "city.kings": kings({ format: null }) }, "city.kings can't be read."],
     [{ "city.kings": good, "map.kings": "\0\0" }, "map.kings can't be read."],
     [
-      { "city.kings": good, "map.kings": kings({ format: 3 }) },
+      { "city.kings": good, "map.kings": kings({ format: 4 }) },
       "Made with a newer release. Reload the page to update.",
     ],
     [{ "city.kings": kings({ format: 2 }) }, "map.kings is missing."],
@@ -263,6 +271,33 @@ test("a city with a file it can't use is listed with the reason and never writte
     ].map((map): [Contents, string] => [
       { "city.kings": good, "map.kings": map },
       "map.kings can't be read.",
+    ]),
+    [
+      { "city.kings": kings({ format: 3 }), "map.kings": mapOf("H") },
+      "buildings.kings is missing.",
+    ],
+    [
+      { "city.kings": kings({ format: 3 }), "buildings.kings": sizesOf("0") },
+      "map.kings is missing.",
+    ],
+    ...[
+      kings({ format: 3 }),
+      sizesOf("0", 64, 63),
+      sizesOf("0", 63, 64),
+      sizesOf("4"),
+      sizesOf(" "),
+    ].map((buildings): [Contents, string] => [
+      { "city.kings": good, "map.kings": mapOf("H"), "buildings.kings": buildings },
+      "buildings.kings can't be read.",
+    ]),
+    // A building on a road.
+    [
+      { "city.kings": good, "map.kings": mapOf("#"), "buildings.kings": sizesOf("1") },
+      "buildings.kings can't be read.",
+    ],
+    ...[-1, 1.5, "1"].map((day): [Contents, string] => [
+      { "city.kings": kings({ day }) },
+      "city.kings can't be read.",
     ]),
     [{ "city.kings": kings({ version: 2 }) }, "Made with City Kings 2."],
     [{ "city.kings": good, [SAVE]: kings({ version: 2 }) }, "Made with City Kings 2."],
@@ -309,6 +344,8 @@ test("a city from the first release still opens", async () => {
     width: 64,
     height: 64,
     tiles: emptyLand(64, 64),
+    sizes: noBuildings(64, 64),
+    day: 0,
   });
   await open.close();
 });
@@ -322,10 +359,27 @@ test("a city from the first release with a map opens exactly as it was saved", a
   const open = await openCity(root, "Riverton");
   const { city } = open;
   const count = (land: Land) => city.tiles.filter((tile) => tile === land).length;
-  expect(city).toMatchObject({ name: "Riverton", seed: 526829584, width: 64, height: 64 });
+  expect(city).toMatchObject({ name: "Riverton", seed: 526829584, width: 64, height: 64, day: 0 });
+  expect(city.sizes).toEqual(noBuildings(64, 64));
   expect([count("road"), count("homes"), count("shops"), count("works")]).toEqual([39, 37, 6, 6]);
   // Which way round it is: this road runs across, near the middle.
   expect(city.tiles.slice(30 * 64 + 24, 30 * 64 + 39)).toEqual(Array(15).fill("road"));
+  await open.close();
+});
+
+test("a city from the first release where time passes opens with its date and buildings", async () => {
+  const files = Object.fromEntries(
+    ["city.kings", "map.kings", "buildings.kings"].map((name) => [
+      name,
+      samples[`./samples/format-3/${name}`]!,
+    ]),
+  );
+  const { root } = folderWith({ Riverton: files });
+  const open = await openCity(root, "Riverton");
+  const { sizes, ...city } = open.city;
+  expect(city).toMatchObject({ name: "Riverton", seed: 526829584, day: 181 });
+  const count = (size: number) => sizes.filter((each) => each === size).length;
+  expect([count(0), count(1), count(2), count(3)]).toEqual([4061, 18, 14, 3]);
   await open.close();
 });
 
