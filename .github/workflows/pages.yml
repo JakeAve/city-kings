@@ -25,7 +25,7 @@ jobs:
       # Each major version lives at its own number, and a deploy replaces the whole site. When
       # version 2 starts, keep version 1 on a `v1` branch and build both here.
       - run: vp build --base=/${{ github.event.repository.name }}/1/ --outDir=site/1
-      - run: echo '<!doctype html><title>City Kings</title><meta http-equiv="refresh" content="0; url=1/"><a href="1/">Play City Kings</a>' > site/index.html
+      - run: cp .github/root.html site/index.html
       - uses: actions/upload-pages-artifact@v5.0.1
         with:
           path: site
