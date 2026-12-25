@@ -1,6 +1,15 @@
 import { newCity, noBuildings, type City } from "./city";
 
-const LANDS = { ".": "empty", "#": "road", H: "homes", S: "shops", W: "works", P: "park" } as const;
+const LANDS = {
+  ".": "empty",
+  "#": "road",
+  H: "homes",
+  S: "shops",
+  W: "works",
+  P: "park",
+  C: "coal",
+  L: "solar",
+} as const;
 
 /** A city for tests from rows of letters, as `map.kings` writes them. Always the same seed. */
 export function cityOf(...rows: string[]): City {

@@ -50,6 +50,7 @@
   --color-map-shops: light-dark(#6a45e0, #a78bff);
   --color-map-works: light-dark(#a86200, #ffb547);
   --color-map-park: light-dark(#4b7f12, #a5d65a);
+  --color-map-plant: light-dark(#7a6400, #ffe36b);
   --color-map-value: light-dark(#1452e0, #7fb0ff);
   --color-map-pollution: light-dark(#8a3b12, #ff9d66);
 }

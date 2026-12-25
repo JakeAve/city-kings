@@ -112,7 +112,7 @@ function withParks(city: City, spots: [col: number, row: number][]): City {
       (land === "homes" || land === "shops") &&
       spots.some(([c, r]) => col % 7 === c && row % 7 === r)
     )
-      build(next, "park", areaOf("park", { col, row }, { col, row }));
+      build(next, "park", areaOf(next, "park", { col, row }, { col, row }));
   }
   return next;
 }

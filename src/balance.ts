@@ -75,15 +75,23 @@ export const PARK_REACH = 3;
 /** What a park adds to the land value for each lot it is nearer than just out of reach. */
 export const PARK_STEP = 10;
 
+/** Buildings that cover a square of lots, and how many lots wide and high each is. */
+export const SIDES = { coal: 3, solar: 4 } as const;
+
 /** What a new city starts with, in dollars. Every amount of money is in whole dollars. */
 export const START_FUNDS = 10_000;
-/** What each tool costs for every lot it changes. Clearing is free, so a city in debt can always cut its costs. */
+/**
+ * What each tool costs for every lot it changes, or for the whole building if it covers several (`SIDES`). Clearing is
+ * free, so a city in debt can always cut its costs.
+ */
 export const PRICES = {
   road: 20,
   homes: 30,
   shops: 30,
   works: 30,
   park: 500,
+  coal: 2500,
+  solar: 8000,
   bulldoze: 0,
 } as const;
 /** For each lot of road, each month. */

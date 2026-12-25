@@ -17,6 +17,8 @@ export const COMMANDS = {
   "tool-shops": { label: "Mark land for Shops", keys: ["p"] },
   "tool-works": { label: "Mark land for Works", keys: ["k"] },
   "tool-park": { label: "Build parks", keys: ["t"] },
+  "tool-coal": { label: "Build a coal plant", keys: ["c"] },
+  "tool-solar": { label: "Build a solar farm", keys: ["l"] },
   "tool-bulldoze": { label: "Clear land", keys: ["b"] },
   build: { label: "Start building, then build", keys: ["Enter"] },
   cancel: { label: "Cancel, put the tool down or clear the selection", keys: ["Escape"] },

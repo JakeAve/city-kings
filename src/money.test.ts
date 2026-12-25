@@ -11,7 +11,7 @@ import { cityOf, streets } from "./test-city";
 const land = (width: number, height: number) =>
   cityOf(...Array<string>(height).fill(".".repeat(width)));
 const drag = (city: City, tool: Tool, [c1, r1, c2, r2]: [number, number, number, number]) =>
-  build(city, tool, areaOf(tool, { col: c1, row: r1 }, { col: c2, row: r2 }));
+  build(city, tool, areaOf(city, tool, { col: c1, row: r1 }, { col: c2, row: r2 }));
 const people = (city: City) => demand(city).homes.has;
 const next = (city: City) => total(expected(city, demand(city)));
 function months(city: City, count: number, each = (_month: number) => {}) {

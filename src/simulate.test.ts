@@ -134,7 +134,7 @@ function story(between: (city: City) => City): string {
   };
   const drag = (tool: Tool, ...at: number[]) => {
     const [c1, r1, c2, r2] = at as [number, number, number, number];
-    return build(city, tool, areaOf(tool, { col: c1, row: r1 }, { col: c2, row: r2 }));
+    return build(city, tool, areaOf(city, tool, { col: c1, row: r1 }, { col: c2, row: r2 }));
   };
   drag("road", 0, 9, 19, 9);
   drag("homes", 0, 5, 19, 13);

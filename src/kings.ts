@@ -2,6 +2,7 @@
 
 import { BIGGEST, HOLDS, MOST_TAX } from "./balance";
 import {
+  bigBuildings,
   emptyLand,
   isZone,
   newCity,
@@ -20,7 +21,7 @@ const GAME = "city-kings";
 /** The major version. Nothing is converted between these. */
 const VERSION = 1;
 /** Add one in any release that adds a field or a file, so an older page never drops what it doesn't know. */
-const FORMAT = 5;
+const FORMAT = 6;
 
 /** The first format with parks in it. */
 const PARKS_FROM = 5;
@@ -80,6 +81,8 @@ const LETTERS: Record<Land, string> = {
   shops: "S",
   works: "W",
   park: "P",
+  coal: "C",
+  solar: "L",
 };
 const LANDS = new Map(Object.entries(LETTERS).map(([land, letter]) => [letter, land as Land]));
 
@@ -172,6 +175,7 @@ export function fromFiles(files: Files, folder: string): City {
   const map = all[MAP];
   if (!map && format >= 2) throw new Refused(`${MAP} is missing.`);
   const tiles = map ? fromRows(MAP, map.tiles, width, height, LANDS) : emptyLand(width, height);
+  if (!bigBuildings({ tiles, width, height })) throw unreadable(MAP);
 
   const buildings = all[BUILDINGS];
   if (!buildings && format >= 3) throw new Refused(`${BUILDINGS} is missing.`);

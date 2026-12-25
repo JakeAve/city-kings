@@ -258,7 +258,7 @@ test("a city with a file it can't use is listed with the reason and never writte
     [{ "city.kings": kings({ format: null }) }, "city.kings can't be read."],
     [{ "city.kings": good, "map.kings": "\0\0" }, "map.kings can't be read."],
     [
-      { "city.kings": good, "map.kings": kings({ format: 6 }) },
+      { "city.kings": good, "map.kings": kings({ format: 7 }) },
       "Made with a newer release. Reload the page to update.",
     ],
     [{ "city.kings": kings({ format: 2 }) }, "map.kings is missing."],
@@ -272,6 +272,8 @@ test("a city with a file it can't use is listed with the reason and never writte
       mapOf(".", 65, 65),
       mapOf("h"),
       mapOf("?"),
+      // Part of a coal plant at the edge, because 64 lots don't split into threes.
+      mapOf("C"),
     ].map((map): [Contents, string] => [
       { "city.kings": good, "map.kings": map },
       "map.kings can't be read.",

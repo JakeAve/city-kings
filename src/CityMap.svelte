@@ -1,6 +1,6 @@
 <script lang="ts">
   import { areaOf, build, canUndo, NAMES, tally, undo, type Before, type Tool } from "./build";
-  import { isZone, type Tile } from "./city";
+  import { isBig, isZone, type Building, type Tile } from "./city";
   import { COMMANDS, keyLabel, runKey, tooltip, type Actions } from "./commands";
   import {
     HOLDS,
@@ -9,6 +9,7 @@
     PARK_REACH,
     PARK_UPKEEP,
     POLLUTION_GRADES,
+    PRICES,
   } from "./balance";
   import { drawMap, LAYER_TINTS, mapColors, type Colors, type Layer } from "./draw";
   import type { Game } from "./game.svelte";
@@ -52,12 +53,13 @@
   /** The tiles the tool would change now, or the one under the pointer before a build has begun. */
   const area = $derived.by(() => {
     if (!tool) return null;
-    if (start) return end && areaOf(tool, start, end);
-    return hover && areaOf(tool, hover, hover);
+    if (start) return end && areaOf(city, tool, start, end);
+    return hover && areaOf(city, tool, hover, hover);
   });
+  /** What that would do. A big building says so as soon as it follows the pointer. */
   const result = $derived.by(() => {
     void game.edits;
-    return tool && start && area ? tally(city, tool, area) : null;
+    return tool && area && (start || isBig(tool)) ? tally(city, tool, area) : null;
   });
   /** How many more dollars the player needs for what the tool would build, or 0. */
   const short = $derived(result?.cost ? Math.max(0, result.cost - game.money.funds) : 0);
@@ -121,8 +123,15 @@
     theme.addEventListener("change", recolor);
     $effect(() => {
       void game.edits;
-      const preview = tool && area && { tool, area, begun: !!start, refused: short > 0 };
-      const under = start ? null : hover;
+      const preview = tool &&
+        area && {
+          tool,
+          area,
+          begun: !!start,
+          refused: short > 0,
+          blocked: !!result?.blocked,
+        };
+      const under = start || (tool && isBig(tool)) ? null : hover;
       if (screen && view)
         drawMap(canvas, { city, layer, view, ...screen, colors, hover: under, selected, preview });
     });
@@ -303,6 +312,8 @@
     "tool-shops": () => pick("shops"),
     "tool-works": () => pick("works"),
     "tool-park": () => pick("park"),
+    "tool-coal": () => pick("coal"),
+    "tool-solar": () => pick("solar"),
     "tool-bulldoze": () => pick("bulldoze"),
     "layer-value": show("value"),
     "layer-pollution": show("pollution"),
@@ -333,8 +344,20 @@
   const key = (id: "build" | "cancel" | "undo") => keyLabel(COMMANDS[id].keys[0]);
   const count = (many: number, thing: string) =>
     `${many.toLocaleString()} ${thing}${many === 1 ? "" : "s"}`;
+  /** "1 coal plant, 2 solar farms", one part for each kind. */
+  const named = (big: Building[]) =>
+    [...new Set(big.map(({ kind }) => kind))].map((kind) =>
+      count(big.filter((each) => each.kind === kind).length, NAMES[kind].toLowerCase()),
+    );
+  /** What stops a big building from being built here. */
+  const inTheWay = $derived.by(() => {
+    if (!result?.blocked) return "";
+    const what = result.roads ? "road" : result.big[0] && NAMES[result.big[0].kind].toLowerCase();
+    return what ? `A ${what} is in the way.` : "This map is too small for it.";
+  });
   const headline = $derived.by(() => {
     if (!tool || !result) return tool && NAMES[tool];
+    if (isBig(tool)) return `${NAMES[tool]}, ${dollars(PRICES[tool])}`;
     if (tool === "bulldoze")
       return result.changed ? `Clear ${count(result.changed, "lot")}, free` : "Nothing to clear";
     if (!result.changed) return "Nothing to build";
@@ -347,8 +370,10 @@
     void game.edits;
     void game.day;
     if (result) {
-      const { cleared, clearedParks, roads, parks, buildings } = result;
+      const { cleared, clearedParks, roads, parks, buildings, big, blocked } = result;
+      if (blocked) return "";
       const going = [
+        ...(tool === "bulldoze" ? named(big) : []),
         ...(cleared ? [count(cleared, "building")] : []),
         ...(clearedParks ? [count(clearedParks, "park")] : []),
       ];
@@ -357,9 +382,11 @@
         ...(roads ? [count(roads, "road")] : []),
         ...(parks ? [count(parks, "park")] : []),
         ...(buildings ? [count(buildings, "building")] : []),
+        ...named(big),
       ];
       if (!staying.length) return "";
-      return `${staying.join(", ")} ${roads + parks + buildings === 1 ? "stays" : "stay"}`;
+      const all = roads + parks + buildings + big.length;
+      return `${staying.join(", ")} ${all === 1 ? "stays" : "stay"}`;
     }
     if (selected) return `${lot!.what}, ${lotName(selected).toLowerCase()}`;
     const last = history.at(-1);
@@ -463,7 +490,9 @@
             <strong>{headline}</strong>
             <span>{aside}</span>
           </div>
-          {#if short}
+          {#if inTheWay}
+            <span class="short">{inTheWay}</span>
+          {:else if short}
             <span class="short">You need {dollars(short)} more, so nothing will be built.</span>
           {:else if start && tool === "park"}
             <span>

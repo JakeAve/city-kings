@@ -35,6 +35,10 @@
             <rect x="3" y="8" width="18" height="8" rx="1" />
           {:else if each === "park"}
             <path d="M12 3 5 16h14zM12 16v5" />
+          {:else if each === "coal"}
+            <path d="M3 21V9h7v7h11v5zM15 12V3h4v9" />
+          {:else if each === "solar"}
+            <path d="M7 5h14l-4 14H3zM5 12h14M14 5l-4 14" />
           {:else}
             <path d="M3 17h11V9H8L6 13H3zM14 12h4l3 7M5 20h9" />
           {/if}
@@ -95,6 +99,11 @@
 
   .ghost .park {
     color: var(--color-map-park);
+  }
+
+  .ghost .coal,
+  .ghost .solar {
+    color: var(--color-map-plant);
   }
 
   .name {
