@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { DAYS_IN_YEAR } from "./balance";
+import { DAYS_IN_YEAR, PRICES } from "./balance";
 import { areaOf, build, canUndo, tally, undo, type Tool } from "./build";
 import { cityOf as city } from "./test-city";
 import type { City } from "./city";
@@ -43,6 +43,26 @@ test("bulldoze clears everything in its rectangle and nothing outside it", () =>
   const on = city("HS#", "W.#", "###");
   expect(drag(on, "bulldoze", [0, 0], [1, 1])).toMatchObject({ changed: 3, roads: 0 });
   expect(rows(on)).toEqual(["..#", "..#", "###"]);
+});
+
+test("a park goes on anything but roads, and zones go around it", () => {
+  const on = city(".HW#", "...P");
+  on.sizes = [0, 3, 0, 0, 0, 0, 0, 0];
+  const { before, ...park } = drag(on, "park", [0, 0], [3, 0]);
+  expect(park).toMatchObject({ changed: 3, cleared: 1, roads: 1, cost: 3 * PRICES.park });
+  expect([rows(on), on.sizes]).toEqual([["PPP#", "...P"], Array(8).fill(0)]);
+  expect(drag(on, "homes", [0, 0], [3, 1])).toMatchObject({ changed: 3, roads: 1, parks: 4 });
+  expect(rows(on)).toEqual(["PPP#", "HHHP"]);
+  expect(drag(on, "road", [0, 0], [3, 0])).toMatchObject({ changed: 3, parks: 0 });
+  expect(drag(on, "bulldoze", [3, 1], [3, 1])).toMatchObject({ changed: 1, cost: 0 });
+  expect(rows(on)).toEqual(["####", "HHH."]);
+
+  const back = city(".HW#", "...P");
+  back.sizes = [0, 3, 0, 0, 0, 0, 0, 0];
+  const funds = back.money.funds;
+  undo(back, drag(back, "park", [0, 0], [3, 0]).before!);
+  expect([rows(back), back.sizes[1], back.money.funds]).toEqual([[".HW#", "...P"], 3, funds]);
+  expect(before!.cost).toBe(3 * PRICES.park);
 });
 
 test("a build that changes nothing leaves nothing to undo", () => {

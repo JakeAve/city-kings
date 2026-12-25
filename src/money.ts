@@ -7,32 +7,37 @@ import {
   GRANT,
   MONTHS_TO_ADJUST,
   MOST_OWED,
+  PARK_UPKEEP,
   ROAD_UPKEEP,
 } from "./balance";
-import { newMoney, ZONES, type Bill, type City, type Counts, type Zone } from "./city";
+import { newMoney, ZONES, type Bill, type City, type Counts, type Land, type Zone } from "./city";
 
 /** People in Homes, jobs in Shops and Works. */
 type Has = Record<Zone, { has: number }>;
 
-const roadsIn = ({ tiles }: City) =>
-  tiles.reduce((roads, land) => (land === "road" ? roads + 1 : roads), 0);
+const lotsOf = (land: Land, { tiles }: City) =>
+  tiles.reduce((lots, each) => (each === land ? lots + 1 : lots), 0);
 
 /** Counts one day. A total of whole numbers, so nothing is lost to rounding before the month ends. */
 function count(into: Counts, city: City, has: Has, days = 1) {
   for (const zone of ZONES) into[zone] += has[zone].has * city.money.tax * days;
-  into.roads += roadsIn(city) * days;
+  into.roads += lotsOf("road", city) * days;
+  into.parks += lotsOf("park", city) * days;
 }
 
 /** Turns counts into dollars, for a city with these funds. What the city pays is below 0. */
-function billFor({ homes, shops, works, roads, building }: Counts, funds: number): Bill {
+function billFor({ homes, shops, works, roads, parks, building }: Counts, funds: number): Bill {
   const tax = (counted: number) => Math.round((counted * FULL_TAX) / 100 / DAYS_IN_MONTH);
+  // Taken from 0, because a minus sign would make -0 when there is nothing to keep up.
+  const upkeep = (counted: number, each: number) =>
+    0 - Math.round((counted * each) / DAYS_IN_MONTH);
   const bill = {
     homes: tax(homes),
     shops: tax(shops),
     works: tax(works),
     grant: GRANT,
-    // Taken from 0, because a minus sign would make -0 when there are no roads.
-    roads: 0 - Math.round((roads * ROAD_UPKEEP) / DAYS_IN_MONTH),
+    roads: upkeep(roads, ROAD_UPKEEP),
+    parks: upkeep(parks, PARK_UPKEEP),
     building: 0 - building,
     letOff: 0,
   };

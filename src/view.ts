@@ -10,7 +10,7 @@ export type View = Point & { scale: number };
 const OPENING = 40;
 export const CLOSEST = 80;
 /** Space you can see past the map's edge, enough to move a corner tile clear of the buttons. */
-const MARGIN = 80;
+const MARGIN = 100;
 
 const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
 

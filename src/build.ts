@@ -4,7 +4,7 @@ import { DAYS_IN_YEAR, PRICES } from "./balance";
 import { isZone, type City, type Land, type Tile } from "./city";
 import { canPay, pay } from "./money";
 
-export const TOOLS = ["road", "homes", "shops", "works", "bulldoze"] as const;
+export const TOOLS = ["road", "homes", "shops", "works", "park", "bulldoze"] as const;
 export type Tool = (typeof TOOLS)[number];
 
 /** What the player calls them. */
@@ -14,6 +14,7 @@ export const NAMES: Record<Land | Tool, string> = {
   homes: "Homes",
   shops: "Shops",
   works: "Works",
+  park: "Park",
   bulldoze: "Bulldoze",
 };
 
@@ -45,9 +46,10 @@ export const isIn = ({ left, top, right, bottom }: Area, col: number, row: numbe
 export function after(tool: Tool, land: Land, size: number): Land {
   if (tool === "bulldoze") return "empty";
   if (tool === "road") return tool;
-  // Zones go around roads and buildings, so one drag can fill the blocks of a whole street grid and never
+  if (tool === "park") return land === "road" ? land : tool;
+  // Zones go around roads, parks and buildings, so one drag can fill the blocks of a whole street grid and never
   // knocks anything down.
-  return land === "road" || (isZone(land) && size > 0) ? land : tool;
+  return land === "road" || land === "park" || (isZone(land) && size > 0) ? land : tool;
 }
 
 function* indexes({ width }: City, { left, top, right, bottom }: Area) {
@@ -62,14 +64,15 @@ export type Tally = {
   cost: number;
   /** Buildings that go. */
   cleared: number;
-  /** Roads, and other zones' buildings, that a zone goes around. */
+  /** What a zone or a park goes around: roads, parks and other zones' buildings. */
   roads: number;
+  parks: number;
   buildings: number;
 };
 
 /** What a build would do. */
 export function tally(city: City, tool: Tool, area: Area): Tally {
-  const result = { changed: 0, cost: 0, cleared: 0, roads: 0, buildings: 0 };
+  const result = { changed: 0, cost: 0, cleared: 0, roads: 0, parks: 0, buildings: 0 };
   for (const at of indexes(city, area)) {
     const [land, size] = [city.tiles[at]!, city.sizes[at]!];
     if (after(tool, land, size) !== land) {
@@ -77,6 +80,7 @@ export function tally(city: City, tool: Tool, area: Area): Tally {
       if (size) result.cleared++;
     } else if (land === tool) continue;
     else if (land === "road") result.roads++;
+    else if (land === "park") result.parks++;
     else if (size) result.buildings++;
   }
   result.cost = result.changed * PRICES[tool];

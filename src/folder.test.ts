@@ -258,7 +258,7 @@ test("a city with a file it can't use is listed with the reason and never writte
     [{ "city.kings": kings({ format: null }) }, "city.kings can't be read."],
     [{ "city.kings": good, "map.kings": "\0\0" }, "map.kings can't be read."],
     [
-      { "city.kings": good, "map.kings": kings({ format: 5 }) },
+      { "city.kings": good, "map.kings": kings({ format: 6 }) },
       "Made with a newer release. Reload the page to update.",
     ],
     [{ "city.kings": kings({ format: 2 }) }, "map.kings is missing."],
@@ -288,12 +288,17 @@ test("a city with a file it can't use is listed with the reason and never writte
       kings({ format: 3 }),
       sizesOf("0", 64, 63),
       sizesOf("0", 63, 64),
-      sizesOf("4"),
+      sizesOf("5"),
       sizesOf(" "),
     ].map((buildings): [Contents, string] => [
       { "city.kings": good, "map.kings": mapOf("H"), "buildings.kings": buildings },
       "buildings.kings can't be read.",
     ]),
+    // Works never get that big.
+    [
+      { "city.kings": good, "map.kings": mapOf("W"), "buildings.kings": sizesOf("4") },
+      "buildings.kings can't be read.",
+    ],
     // A building on a road.
     [
       { "city.kings": good, "map.kings": mapOf("#"), "buildings.kings": sizesOf("1") },
@@ -427,8 +432,17 @@ test("a city from the first release with money opens with it, partway through a 
   expect(open.city.money).toEqual({
     funds: 7960,
     tax: 12,
-    month: { homes: 130680, shops: 29340, works: 28080, roads: 189, building: 0 },
-    last: { homes: 143, shops: 32, works: 30, grant: 100, roads: -42, building: 0, letOff: 0 },
+    month: { homes: 130680, shops: 29340, works: 28080, roads: 189, parks: 0, building: 0 },
+    last: {
+      homes: 143,
+      shops: 32,
+      works: 30,
+      grant: 100,
+      roads: -42,
+      parks: 0,
+      building: 0,
+      letOff: 0,
+    },
   });
   await open.close();
 });

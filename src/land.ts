@@ -1,0 +1,82 @@
+// How good each lot's land is, and how big that lets a building get. No DOM, no canvas, no Svelte. Worked out from what
+// is on the map each time and never saved, so it can't disagree with it.
+
+import {
+  HOLDS,
+  LAND_GRADES,
+  LAND_VALUE,
+  PARK_REACH,
+  PARK_STEP,
+  POLLUTION_REACH,
+  POLLUTION_STEP,
+} from "./balance";
+import type { City, Zone } from "./city";
+
+/** One lot's land, in whole points. */
+export type LandValue = {
+  /** What parks nearby add. */
+  parks: number;
+  /** What Works nearby take off. */
+  pollution: number;
+  /** What that leaves. */
+  value: number;
+};
+
+/**
+ * Adds up the sources around a lot, each times how many lots it is nearer than just out of reach. That is the same as
+ * adding up the squares of every size around the lot, and `corners` gives a whole square in one go.
+ */
+function nearby({ width, height }: City, sources: number[], reach: number) {
+  const across = width + 1;
+  /** The total of everything above and to the left of each corner between lots. */
+  const corners = new Int32Array(across * (height + 1));
+  for (let row = 0; row < height; row++) {
+    let line = 0;
+    for (let col = 0; col < width; col++) {
+      line += sources[row * width + col]!;
+      corners[(row + 1) * across + col + 1] = corners[row * across + col + 1]! + line;
+    }
+  }
+  return (at: number): number => {
+    const col = at % width;
+    const row = (at - col) / width;
+    let sum = 0;
+    for (let far = 0; far <= reach; far++) {
+      const left = Math.max(0, col - far);
+      const right = Math.min(width, col + far + 1);
+      const top = Math.max(0, row - far) * across;
+      const bottom = Math.min(height, row + far + 1) * across;
+      sum += corners[bottom + right]! - corners[bottom + left]!;
+      sum -= corners[top + right]! - corners[top + left]!;
+    }
+    return sum;
+  };
+}
+
+/**
+ * Takes the city as it is now, and answers for one lot at a time. A day only asks about the few lots that chance picks,
+ * which is far quicker than working out all of them.
+ */
+export function landOf(city: City): (at: number) => LandValue {
+  const { tiles, sizes } = city;
+  const works = tiles.map((land, at) => (land === "works" ? sizes[at]! : 0));
+  const green = tiles.map((land) => (land === "park" ? 1 : 0));
+  const [dirtNear, parksNear] = [
+    nearby(city, works, POLLUTION_REACH),
+    nearby(city, green, PARK_REACH),
+  ];
+  return (at) => {
+    const parks = Math.round(parksNear(at) * PARK_STEP);
+    const pollution = Math.round(dirtNear(at) * POLLUTION_STEP);
+    const { least, plain, most } = LAND_VALUE;
+    return { parks, pollution, value: Math.max(least, Math.min(most, plain + parks - pollution)) };
+  };
+}
+
+/** Where a number falls in a list of grades, counted from 0. */
+export const gradeOf = (points: number, grades: readonly { from: number }[]) =>
+  grades.findLastIndex(({ from }) => points >= from);
+
+/** The biggest a building can get on land of this value. */
+export const biggest = (zone: Zone, value: number) =>
+  zone === "works" ? HOLDS.works.length - 1 : gradeOf(value, LAND_GRADES) + 1;

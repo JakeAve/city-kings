@@ -1,3 +1,4 @@
+import { PARK_REACH } from "./balance";
 import { after, isIn, type Area, type Tool } from "./build";
 import { ZONES, type City, type Land, type Tile, type Zone } from "./city";
 import type { Size, View } from "./view";
@@ -14,6 +15,11 @@ const COLORS = {
   homes: "--color-map-homes",
   shops: "--color-map-shops",
   works: "--color-map-works",
+  trees: "--color-map-trees",
+  park: "--color-map-park",
+  value: "--color-map-value",
+  pollution: "--color-map-pollution",
+  text: "--color-text",
 };
 export type Colors = typeof COLORS;
 
@@ -29,8 +35,17 @@ export function mapColors(canvas: HTMLCanvasElement): Colors {
   return colors;
 }
 
+/** Something about the land to show instead of what is on it: a grade for each lot, from 0. */
+export type Layer = {
+  color: "value" | "pollution";
+  grades: number[];
+  /** How many dots grade 0 gets. Each grade after it has one more. */
+  dots: 0 | 1;
+};
+
 export type Scene = {
   city: City;
+  layer: Layer | null;
   view: View;
   /** The canvas's size in the screen's own pixels, and how many of them make a CSS pixel. */
   pixels: Size;
@@ -53,7 +68,13 @@ const DETAIL_FROM = 16;
 const ZONE_TINT = 0.2;
 const GOING_TINT = 0.45;
 /** The same, by the size of the building, where a lot is too small to show its shape. */
-const SIZE_TINTS = [ZONE_TINT, 0.45, 0.7, 1];
+const SIZE_TINTS = [ZONE_TINT, 0.4, 0.6, 0.8, 1];
+/** How strong a layer's color is at each grade. They differ in brightness, so they can be told apart without color. */
+export const LAYER_TINTS = [0.08, 0.28, 0.5, 0.78];
+/** With a layer on, what is on the land steps back: smaller, fainter and moved up, clear of the dots. */
+const BEHIND = { part: 0.6, strength: 0.55, up: 0.1 };
+/** A layer's dots, as parts of a tile: how wide, how far apart and how far from the bottom edge. */
+const DOT = { wide: 0.11, apart: 0.18, up: 0.1 };
 
 /**
  * How wide and high each zone's shape is, as parts of a tile: the outline first, which a building fills in, then
@@ -65,12 +86,14 @@ const SHAPES: Record<Zone, [wide: number, high: number][]> = {
     [0.24, 0.24],
     [0.48, 0.48],
     [0.76, 0.76],
+    [0.9, 0.9],
   ],
   shops: [
     [0.4, 0.4],
     [0.2, 0.2],
     [0.44, 0.44],
     [0.72, 0.72],
+    [0.86, 0.86],
   ],
   works: [
     [0.6, 0.22],
@@ -81,6 +104,15 @@ const SHAPES: Record<Zone, [wide: number, high: number][]> = {
 };
 /** The outline goes once a building has filled it. */
 const FILLS_FROM = 2;
+/** The biggest size has a hole this wide in it, because it is hardly wider than the one before. */
+const HOLLOW_FROM = 4;
+const HOLE = 0.32;
+/** A park's trees, as parts of a tile from its middle: where the top is, and how wide and high the tree. */
+const TREES = [
+  { x: -0.2, y: -0.2, wide: 0.36, high: 0.44 },
+  { x: 0.2, y: -0.2, wide: 0.36, high: 0.44 },
+  { x: 0, y: -0.14, wide: 0.44, high: 0.5 },
+];
 
 /** What to show on a tile. A tool's result looks built already, but bulldozing shows what will go. */
 function landAt({ city, preview }: Scene, col: number, row: number): Land {
@@ -100,7 +132,7 @@ function sizeAt(scene: Scene, col: number, row: number): number {
 
 /** Too small to show more than a color, and too many to draw one by one: a pixel each, for scaling up. */
 function smallTiles(scene: Scene): OffscreenCanvas {
-  const { city, colors, preview } = scene;
+  const { city, colors, preview, layer } = scene;
   // The browser gives every color as "rgb(1, 2, 3)".
   const rgb = (color: string) => color.match(/[\d.]+/g)!.map(Number);
   const mix = (over: string, part: number, under: number[]) =>
@@ -114,9 +146,11 @@ function smallTiles(scene: Scene): OffscreenCanvas {
     homes: zone(colors.homes),
     shops: zone(colors.shops),
     works: zone(colors.works),
+    park: [rgb(colors.park)],
   };
+  const shades = layer && LAYER_TINTS.map((tint) => mix(colors[layer.color], tint, land));
   const going = { ...usual };
-  for (const each of ["road", ...ZONES] as const)
+  for (const each of ["road", "park", ...ZONES] as const)
     going[each] = usual[each].map((color) => mix(colors.danger, GOING_TINT, color));
   const cleared = preview?.tool === "bulldoze" ? preview.area : null;
 
@@ -124,8 +158,13 @@ function smallTiles(scene: Scene): OffscreenCanvas {
   image.data.fill(255);
   for (let row = 0, at = 0; row < city.height; row++)
     for (let col = 0; col < city.width; col++, at += 4) {
-      const look = cleared && isIn(cleared, col, row) ? going : usual;
-      image.data.set(look[landAt(scene, col, row)][sizeAt(scene, col, row)]!, at);
+      const on = landAt(scene, col, row);
+      const clearing = cleared && isIn(cleared, col, row) && on !== "empty";
+      const color =
+        shades && on !== "road" && !clearing
+          ? shades[layer.grades[at / 4]!]!
+          : (clearing ? going : usual)[on][sizeAt(scene, col, row)]!;
+      image.data.set(color, at);
     }
   const small = new OffscreenCanvas(city.width, city.height);
   small.getContext("2d")!.putImageData(image, 0, 0);
@@ -140,7 +179,7 @@ function drawTiles(
   y: (row: number) => number,
   line: number,
 ) {
-  const { city, view, pixels, density, colors, preview } = scene;
+  const { city, view, pixels, density, colors, preview, layer } = scene;
   const [left, top, right, bottom] = [x(0), y(0), x(city.width), y(city.height)];
   // Only what is on the screen is drawn.
   const tile = view.scale * density;
@@ -153,23 +192,36 @@ function drawTiles(
       for (let col = firstCol; col <= lastCol; col++)
         if (landAt(scene, col, row) === land) draw(col, row);
   };
-  /** Fills all the tiles with this on them, neighbors in one go. */
-  const fill = (land: Land) => {
+  /** Fills all the tiles that are like this, neighbors in one go. */
+  const fillWhere = (like: (col: number, row: number) => boolean) => {
     for (let row = firstRow; row <= lastRow; row++)
       for (let col = firstCol; col <= lastCol; col++) {
-        if (landAt(scene, col, row) !== land) continue;
+        if (!like(col, row)) continue;
         const from = col;
-        while (col < lastCol && landAt(scene, col + 1, row) === land) col++;
+        while (col < lastCol && like(col + 1, row)) col++;
         ctx.fillRect(x(from), y(row), x(col + 1) - x(from), y(row + 1) - y(row));
       }
   };
+  const fill = (land: Land) => fillWhere((col, row) => landAt(scene, col, row) === land);
+  const gradeAt = (col: number, row: number) => layer!.grades[row * city.width + col]!;
 
-  ctx.globalAlpha = ZONE_TINT;
-  for (const zone of ZONES) {
-    ctx.fillStyle = colors[zone];
-    fill(zone);
+  if (layer) {
+    ctx.fillStyle = colors[layer.color];
+    LAYER_TINTS.forEach((tint, grade) => {
+      ctx.globalAlpha = tint;
+      fillWhere((col, row) => gradeAt(col, row) === grade);
+    });
+    ctx.globalAlpha = 1;
+  } else {
+    ctx.fillStyle = colors.trees;
+    fill("park");
+    ctx.globalAlpha = ZONE_TINT;
+    for (const zone of ZONES) {
+      ctx.fillStyle = colors[zone];
+      fill(zone);
+    }
+    ctx.globalAlpha = 1;
   }
-  ctx.globalAlpha = 1;
 
   ctx.fillStyle = colors.grid;
   for (let col = Math.max(1, firstCol); col <= lastCol; col++)
@@ -200,24 +252,67 @@ function drawTiles(
 
   // Each zone has its own shape, so color is never the only sign of it: in outline, then filled by its building.
   ctx.lineWidth = Math.max(line, Math.round(tile * 0.05));
+  const scale = tile * (layer ? BEHIND.part : 1);
+  const up = layer ? BEHIND.up * tile : 0;
+  if (layer) ctx.globalAlpha = BEHIND.strength;
+  const middle = (col: number, row: number) =>
+    [(x(col) + line + x(col + 1)) / 2, (y(row) + line + y(row + 1)) / 2 - up] as const;
   for (const zone of ZONES) {
-    ctx.fillStyle = ctx.strokeStyle = colors[zone];
+    ctx.fillStyle = ctx.strokeStyle = layer ? colors.text : colors[zone];
     const [outlines, buildings] = [new Path2D(), new Path2D()];
     each(zone, (col, row) => {
-      const [midX, midY] = [(x(col) + line + x(col + 1)) / 2, (y(row) + line + y(row + 1)) / 2];
-      const add = (path: Path2D, shape: number) => {
-        const [wide, high] = SHAPES[zone][shape]!.map((part) => part * tile) as [number, number];
+      const [midX, midY] = middle(col, row);
+      const add = (path: Path2D, [width, height]: readonly [number, number]) => {
+        const [wide, high] = [width * scale, height * scale];
         if (zone === "homes") {
           path.moveTo(midX + wide / 2, midY);
           path.arc(midX, midY, wide / 2, 0, Math.PI * 2);
         } else path.rect(midX - wide / 2, midY - high / 2, wide, high);
       };
       const size = sizeAt(scene, col, row);
-      if (size < FILLS_FROM) add(outlines, 0);
-      if (size) add(buildings, size);
+      if (size < FILLS_FROM) add(outlines, SHAPES[zone][0]!);
+      if (size) add(buildings, SHAPES[zone][size]!);
+      if (size >= HOLLOW_FROM) add(buildings, [HOLE, HOLE]);
     });
     ctx.stroke(outlines);
-    ctx.fill(buildings);
+    ctx.fill(buildings, "evenodd");
+  }
+  ctx.fillStyle = layer ? colors.text : colors.park;
+  ctx.beginPath();
+  each("park", (col, row) => {
+    const [midX, midY] = middle(col, row);
+    for (const tree of TREES) {
+      const [topX, topY] = [midX + tree.x * scale, midY + tree.y * scale];
+      ctx.moveTo(topX, topY);
+      ctx.lineTo(topX + (tree.wide / 2) * scale, topY + tree.high * scale);
+      ctx.lineTo(topX - (tree.wide / 2) * scale, topY + tree.high * scale);
+      ctx.closePath();
+    }
+  });
+  ctx.fill();
+  ctx.globalAlpha = 1;
+
+  if (layer) {
+    // Dots say the same as the shade, so color is never the only sign of it.
+    const [wide, apart, high] = [DOT.wide, DOT.apart, DOT.up].map((part) => part * tile) as [
+      number,
+      number,
+      number,
+    ];
+    const size = Math.max(line, Math.round(wide));
+    for (let row = firstRow; row <= lastRow; row++)
+      for (let col = firstCol; col <= lastCol; col++) {
+        if (landAt(scene, col, row) === "road") continue;
+        const dots = gradeAt(col, row) + layer.dots;
+        const from = (x(col) + line + x(col + 1) - (dots - 1) * apart - size) / 2;
+        for (let dot = 0; dot < dots; dot++)
+          ctx.fillRect(
+            Math.round(from + dot * apart),
+            y(row + 1) - Math.round(high) - size,
+            size,
+            size,
+          );
+      }
   }
 
   if (preview?.tool === "bulldoze") {
@@ -274,6 +369,18 @@ export function drawMap(canvas: HTMLCanvasElement, scene: Scene) {
       preview.tool === "bulldoze" || preview.refused ? colors.danger : colors.highlight;
     ctx.lineWidth = line * 2;
     ctx.strokeRect(l - line, t - line, x(right + 1) - l + line * 2, y(bottom + 1) - t + line * 2);
+  }
+  if (preview?.tool === "park") {
+    // How far the park reaches, so the player can see what it will lift before paying for it.
+    const { left, top, right, bottom } = preview.area;
+    const [l, t] = [x(Math.max(0, left - PARK_REACH)), y(Math.max(0, top - PARK_REACH))];
+    const r = x(Math.min(city.width, right + PARK_REACH + 1));
+    const b = y(Math.min(city.height, bottom + PARK_REACH + 1));
+    ctx.strokeStyle = colors.highlight;
+    ctx.lineWidth = line * 2;
+    ctx.setLineDash([line * 6, line * 5]);
+    ctx.strokeRect(l, t, r - l, b - t);
+    ctx.setLineDash([]);
   }
   if (hover) {
     ctx.fillStyle = colors.highlight;
