@@ -1,7 +1,8 @@
 // What each tool does to the land. No DOM, no canvas, no Svelte: the simulation builds on it too.
 
-import { DAYS_IN_YEAR } from "./balance";
+import { DAYS_IN_YEAR, PRICES } from "./balance";
 import { isZone, type City, type Land, type Tile } from "./city";
+import { canPay, pay } from "./money";
 
 export const TOOLS = ["road", "homes", "shops", "works", "bulldoze"] as const;
 export type Tool = (typeof TOOLS)[number];
@@ -57,6 +58,8 @@ function* indexes({ width }: City, { left, top, right, bottom }: Area) {
 export type Tally = {
   /** How many tiles change. */
   changed: number;
+  /** In dollars. */
+  cost: number;
   /** Buildings that go. */
   cleared: number;
   /** Roads, and other zones' buildings, that a zone goes around. */
@@ -66,7 +69,7 @@ export type Tally = {
 
 /** What a build would do. */
 export function tally(city: City, tool: Tool, area: Area): Tally {
-  const result = { changed: 0, cleared: 0, roads: 0, buildings: 0 };
+  const result = { changed: 0, cost: 0, cleared: 0, roads: 0, buildings: 0 };
   for (const at of indexes(city, area)) {
     const [land, size] = [city.tiles[at]!, city.sizes[at]!];
     if (after(tool, land, size) !== land) {
@@ -76,16 +79,18 @@ export function tally(city: City, tool: Tool, area: Area): Tally {
     else if (land === "road") result.roads++;
     else if (size) result.buildings++;
   }
+  result.cost = result.changed * PRICES[tool];
   return result;
 }
 
-/** An area as it was before a build, and the day it was built. */
-export type Before = { area: Area; tiles: Land[]; sizes: number[]; day: number };
+/** An area as it was before a build, the day it was built and what it cost. */
+export type Before = { area: Area; tiles: Land[]; sizes: number[]; day: number; cost: number };
 
-/** Changes the city. Returns what `undo` needs, or null if nothing changed. */
+/** Changes the city and pays for it. Returns what `undo` needs, or null if nothing changed or it costs too much. */
 export function build(city: City, tool: Tool, area: Area): Before | null {
-  const before: Before = { area, tiles: [], sizes: [], day: city.day };
-  let changed = false;
+  const { changed, cost } = tally(city, tool, area);
+  if (!changed || !canPay(city, cost)) return null;
+  const before: Before = { area, tiles: [], sizes: [], day: city.day, cost };
   for (const at of indexes(city, area)) {
     const [land, size] = [city.tiles[at]!, city.sizes[at]!];
     before.tiles.push(land);
@@ -94,19 +99,20 @@ export function build(city: City, tool: Tool, area: Area): Before | null {
     if (next === land) continue;
     city.tiles[at] = next;
     city.sizes[at] = 0;
-    changed = true;
   }
-  return changed ? before : null;
+  pay(city, cost);
+  return before;
 }
 
 /** An old build can't be undone, because a whole neighborhood may have grown on it since. */
 export const canUndo = (city: City, { day }: Before) => city.day - day <= DAYS_IN_YEAR;
 
 /**
- * Puts back what a build changed, with the buildings that were there. Only right for the latest build that hasn't
+ * Puts back what a build changed, with the buildings that were there, and gives back exactly what it cost. Only right for the latest build that hasn't
  * been undone. Time changes only sizes, so any other land in the area is as the build found it and stays as it is.
  */
-export function undo(city: City, { area, tiles, sizes }: Before) {
+export function undo(city: City, { area, tiles, sizes, cost }: Before) {
+  pay(city, -cost);
   let next = 0;
   for (const at of indexes(city, area)) {
     const [land, size] = [tiles[next]!, sizes[next++]!];

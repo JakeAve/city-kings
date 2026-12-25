@@ -169,6 +169,14 @@
     font-size: var(--text-xl);
   }
 
+  /* In a narrow window the city's own name matters more. Still there for screen readers. */
+  @media (max-width: 68rem) {
+    header:has(.city) h1 {
+      position: absolute;
+      clip-path: inset(50%);
+    }
+  }
+
   .city {
     display: flex;
     flex: 1;

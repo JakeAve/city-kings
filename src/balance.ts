@@ -41,3 +41,27 @@ export const SHRINK_PACE = 0.5;
 /** Nothing shrinks until there is this many times what is wanted, and this many people or jobs more. */
 export const SPARE = 1.15;
 export const SPARE_ROOM = { homes: 40, shops: 20, works: 20 } as const;
+
+/** What a new city starts with, in dollars. Every amount of money is in whole dollars. */
+export const START_FUNDS = 10_000;
+/** What each tool costs for every lot it changes. Clearing is free, so a city in debt can always cut its costs. */
+export const PRICES = { road: 20, homes: 30, shops: 30, works: 30, bulldoze: 0 } as const;
+/** For each lot of road, each month. */
+export const ROAD_UPKEEP = 2;
+/** What every city gets each month. Without it, an empty city in debt could never build again. */
+export const GRANT = 100;
+/** The most a city can owe. Upkeep beyond it is let off, so clearing roads always gets a city out within months. */
+export const MOST_OWED = 1000;
+
+/** The tax rate a city starts with, in percent. Here taxes change nothing about how much is wanted. */
+export const USUAL_TAX = 10;
+export const MOST_TAX = 20;
+/** What each person, and each job, would pay in a month at a rate of 100 percent. */
+export const FULL_TAX = 1;
+/** The part of what is wanted that each point of tax takes away, or adds below the usual rate. */
+export const TAX_PUTS_OFF = 0.02;
+/** The part of the spare room (`SPARE`) that each point above the usual rate takes away. */
+export const TAX_TAKES_ROOM = 0.2;
+
+/** A city from before money opens with enough for this many months of what it would lose. */
+export const MONTHS_TO_ADJUST = 24;

@@ -5,6 +5,7 @@
   import { HOLDS } from "./balance";
   import { drawMap, mapColors, type Colors } from "./draw";
   import type { Game } from "./game.svelte";
+  import { change, dollars } from "./money";
   import { outlook } from "./simulate";
   import Tools from "./Tools.svelte";
   import {
@@ -50,6 +51,8 @@
     void game.edits;
     return tool && start && area ? tally(city, tool, area) : null;
   });
+  /** How many more dollars the player needs for what the tool would build, or 0. */
+  const short = $derived(result?.cost ? Math.max(0, result.cost - game.money.funds) : 0);
   /** What is on the selected lot, and how it is doing if something can grow there. */
   const lot = $derived.by(() => {
     void game.edits;
@@ -79,7 +82,7 @@
     theme.addEventListener("change", recolor);
     $effect(() => {
       void game.edits;
-      const preview = tool && area && { tool, area, begun: !!start };
+      const preview = tool && area && { tool, area, begun: !!start, refused: short > 0 };
       const under = start ? null : hover;
       if (screen && view)
         drawMap(canvas, { city, view, ...screen, colors, hover: under, selected, preview });
@@ -288,8 +291,9 @@
   const headline = $derived.by(() => {
     if (!tool || !result) return tool && NAMES[tool];
     if (tool === "bulldoze")
-      return result.changed ? `Clear ${count(result.changed, "lot")}` : "Nothing to clear";
-    return result.changed ? `${NAMES[tool]}: ${count(result.changed, "lot")}` : "Nothing to build";
+      return result.changed ? `Clear ${count(result.changed, "lot")}, free` : "Nothing to clear";
+    if (!result.changed) return "Nothing to build";
+    return `${NAMES[tool]}: ${count(result.changed, "lot")}, ${dollars(result.cost)}`;
   });
 
   const lotName = ({ col, row }: Tile) => `Lot ${col + 1} · ${row + 1}`;
@@ -309,7 +313,8 @@
     }
     if (selected) return `${lot!.what}, ${lotName(selected).toLowerCase()}`;
     const last = history.at(-1);
-    return last && canUndo(city, last) ? `${key("undo")} undoes` : "";
+    if (!last || !canUndo(city, last)) return "";
+    return `${key("undo")} undoes${last.cost ? `, ${change(last.cost)}` : ""}`;
   });
 </script>
 
@@ -374,7 +379,9 @@
             <strong>{headline}</strong>
             <span>{aside}</span>
           </div>
-          {#if start}
+          {#if short}
+            <span class="short">You need {dollars(short)} more, so nothing will be built.</span>
+          {:else if start}
             <span>
               {start.by === "mouse" ? "Let go" : `Press ${key("build")}`} to
               {tool === "bulldoze" ? "clear" : "build"}. {key("cancel")} cancels.
@@ -511,5 +518,9 @@
   .lot span {
     color: var(--color-text-muted);
     font-size: var(--text-sm);
+  }
+
+  .lot .short {
+    color: var(--color-danger);
   }
 </style>

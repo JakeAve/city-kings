@@ -40,10 +40,14 @@ buttons, `.muted`, `.error`, and `dialog`. Everything else is styled in the comp
 
 ## Game screen
 
-Header (logo, city name and save state, funds, month, people, date, speed, sound, settings), tool rail on the
-left with each tool's key and price, and the Wanted bars under it, map filling the rest. A bar fills to the right for
+Header (logo, city name and save state, funds, people, date, speed, sound, settings), tool rail on the
+left with each tool's price and key, and the Wanted bars under it, map filling the rest. A bar fills to the right for
 "More" and to the left for "Too many", and is empty for "Enough". Over the map: lot details bottom right,
 zoom and layers bottom left, toasts beside them.
+
+Money is whole dollars, written by `dollars` and `change` in `src/money.ts`: "$1,250", "+$310", "−$72". Under the funds
+is what a month like today would bring, in `--color-warn` when funds run out within a year and `--color-danger` in debt.
+Clicking the funds opens the Monthly budget dialog. In a narrow window the logo loses its words.
 
 ## Map
 
@@ -53,8 +57,9 @@ Works wide bars, trees triangles. A road has a dashed lane toward each road it t
 the pointer gets a 16% `--color-highlight` tint. Below 6px a tile there is only color, stronger for
 bigger buildings: no grid and no shapes, and `draw.ts` paints one pixel a tile and scales it up.
 
-While a tool drags, the map looks as if it were already built, inside a 2px `--color-highlight` outline. What a
-bulldoze will clear keeps its look under a red tint and a cross, inside a `--color-danger` outline.
+While a tool drags, the map looks as if it were already built, inside a 2px `--color-highlight` outline. A build the
+city can't pay for gets a `--color-danger` outline, and the panel says how much is missing. What a bulldoze will clear
+keeps its look under a red tint and a cross, inside a `--color-danger` outline.
 
 The map has an 80px margin. Whatever sits over a corner has to fit in it, or it hides tiles.
 

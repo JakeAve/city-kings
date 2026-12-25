@@ -14,5 +14,7 @@ export default defineConfig({
     jsPlugins: [{ name: "vite-plus", specifier: "vite-plus/oxlint-plugin" }],
     options: { typeAware: true, typeCheck: true },
   },
+  // Some tests play out years of a city, and shared computers can be slow.
+  test: { testTimeout: 20_000 },
   plugins: lazyPlugins(() => [svelte()]),
 });

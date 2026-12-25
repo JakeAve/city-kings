@@ -16,9 +16,13 @@ import {
   SHRINK_PACE,
   SPARE,
   SPARE_ROOM,
+  TAX_PUTS_OFF,
+  TAX_TAKES_ROOM,
+  USUAL_TAX,
   WORKS_JOBS_PER_PERSON,
 } from "./balance";
 import { isZone, ZONES, type City, type Zone } from "./city";
+import { passDay } from "./money";
 
 export type Demand = {
   /** People in Homes, jobs in Shops and Works. */
@@ -30,22 +34,25 @@ export type Demand = {
 };
 
 /** Worked out from the buildings each time and never kept, so it can't disagree with them. */
-export function demand({ tiles, sizes }: City): Record<Zone, Demand> {
+export function demand({ tiles, sizes, money }: City, tax = money.tax): Record<Zone, Demand> {
   const has = { homes: 0, shops: 0, works: 0 };
   for (let at = 0; at < tiles.length; at++) {
     const land = tiles[at]!;
     if (isZone(land)) has[land] += HOLDS[land][sizes[at]!]!;
   }
+  const over = tax - USUAL_TAX;
+  const pull = 1 - over * TAX_PUTS_OFF;
+  const room = Math.max(0, 1 - Math.max(0, over) * TAX_TAKES_ROOM);
   const wants = {
     homes: (has.shops + has.works) * PEOPLE_PER_JOB + SETTLERS,
     shops: has.homes * SHOP_JOBS_PER_PERSON,
     works: has.homes * WORKS_JOBS_PER_PERSON + OUTSIDE_JOBS,
   };
-  const of = (zone: Zone): Demand => ({
-    has: has[zone],
-    wants: wants[zone],
-    most: wants[zone] * SPARE + SPARE_ROOM[zone],
-  });
+  const of = (zone: Zone): Demand => {
+    const wanted = wants[zone] * pull;
+    const most = wanted * (1 + (SPARE - 1) * room) + SPARE_ROOM[zone] * room;
+    return { has: has[zone], wants: wanted, most };
+  };
   return { homes: of("homes"), shops: of("shops"), works: of("works") };
 }
 
@@ -109,6 +116,7 @@ export function tick(city: City): boolean {
     changed = true;
   }
   city.day++;
+  passDay(city, today);
   return changed;
 }
 
@@ -130,7 +138,11 @@ export function outlook(city: City, at: number, zone: Zone, { has, wants, most }
   const size = city.sizes[at]!;
   if (!nearRoad(city, at))
     return `${size ? "Shrinking" : "Not growing"}: no road within ${ROAD_REACH} lots.`;
-  if (size && has > most) return `Shrinking: ${LACKING[zone]}`;
+  // Taxes are the reason if the same lot would do better at the usual rate.
+  const usual = city.money.tax > USUAL_TAX && demand(city, USUAL_TAX)[zone];
+  const taxed = "taxes are too high. Lower them in the budget.";
+  if (size && has > most) return `Shrinking: ${usual && has <= usual.most ? taxed : LACKING[zone]}`;
   if (size === BIGGEST) return "As big as it gets.";
-  return has < wants ? "Wanted. It will grow soon." : `Not growing: ${LACKING[zone]}`;
+  if (has < wants) return "Wanted. It will grow soon.";
+  return `Not growing: ${usual && has < usual.wants ? taxed : LACKING[zone]}`;
 }

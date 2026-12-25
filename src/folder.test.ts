@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vite-plus/test";
-import { emptyLand, newCity, noBuildings, type Land } from "./city";
+import { emptyLand, newCity, newMoney, noBuildings, type Land } from "./city";
 import {
   copyCity,
   createCity,
@@ -128,6 +128,9 @@ test("a city opens as it was left", async () => {
   made.city.tiles.splice(0, 6, "road", "homes", "empty", "shops", "works", "road");
   made.city.sizes.splice(0, 6, 0, 3, 0, 1, 2, 0);
   made.city.day = 400;
+  made.city.money.funds = -250;
+  made.city.money.tax = 13;
+  made.city.money.month.building = 90;
   await made.save();
   await made.close();
   const open = await openCity(root, "Riverton");
@@ -136,6 +139,7 @@ test("a city opens as it was left", async () => {
     "city.kings",
     "map.kings",
     "buildings.kings",
+    "money.kings",
   ]);
   await open.close();
 });
@@ -254,7 +258,7 @@ test("a city with a file it can't use is listed with the reason and never writte
     [{ "city.kings": kings({ format: null }) }, "city.kings can't be read."],
     [{ "city.kings": good, "map.kings": "\0\0" }, "map.kings can't be read."],
     [
-      { "city.kings": good, "map.kings": kings({ format: 4 }) },
+      { "city.kings": good, "map.kings": kings({ format: 5 }) },
       "Made with a newer release. Reload the page to update.",
     ],
     [{ "city.kings": kings({ format: 2 }) }, "map.kings is missing."],
@@ -295,6 +299,34 @@ test("a city with a file it can't use is listed with the reason and never writte
       { "city.kings": good, "map.kings": mapOf("#"), "buildings.kings": sizesOf("1") },
       "buildings.kings can't be read.",
     ],
+    [
+      {
+        "city.kings": kings({ format: 4 }),
+        "map.kings": mapOf("H"),
+        "buildings.kings": sizesOf("0"),
+      },
+      "money.kings is missing.",
+    ],
+    ...[
+      {},
+      { funds: 1.5 },
+      { funds: "10" },
+      { funds: null },
+      { tax: -1 },
+      { tax: 21 },
+      { month: null },
+      { month: { homes: 0 } },
+      { last: {} },
+      { last: undefined },
+    ].map((wrong, at): [Contents, string] => [
+      {
+        "city.kings": good,
+        "map.kings": mapOf("H"),
+        "buildings.kings": sizesOf("0"),
+        "money.kings": kings({ format: 4, ...(at ? { ...newMoney(), ...wrong } : {}) }),
+      },
+      "money.kings can't be read.",
+    ]),
     ...[-1, 1.5, "1"].map((day): [Contents, string] => [
       { "city.kings": kings({ day }) },
       "city.kings can't be read.",
@@ -346,6 +378,7 @@ test("a city from the first release still opens", async () => {
     tiles: emptyLand(64, 64),
     sizes: noBuildings(64, 64),
     day: 0,
+    money: newMoney(),
   });
   await open.close();
 });
@@ -380,6 +413,23 @@ test("a city from the first release where time passes opens with its date and bu
   expect(city).toMatchObject({ name: "Riverton", seed: 526829584, day: 181 });
   const count = (size: number) => sizes.filter((each) => each === size).length;
   expect([count(0), count(1), count(2), count(3)]).toEqual([4061, 18, 14, 3]);
+  await open.close();
+});
+
+test("a city from the first release with money opens with it, partway through a month", async () => {
+  const names = ["city.kings", "map.kings", "buildings.kings", "money.kings"];
+  const files = Object.fromEntries(
+    names.map((name) => [name, samples[`./samples/format-4/${name}`]!]),
+  );
+  const { root } = folderWith({ "Harbor Point": files });
+  const open = await openCity(root, "Harbor Point");
+  expect(open.city).toMatchObject({ name: "Harbor Point", seed: 3985445510, day: 279 });
+  expect(open.city.money).toEqual({
+    funds: 7960,
+    tax: 12,
+    month: { homes: 130680, shops: 29340, works: 28080, roads: 189, building: 0 },
+    last: { homes: 143, shops: 32, works: 30, grant: 100, roads: -42, building: 0, letOff: 0 },
+  });
   await open.close();
 });
 
