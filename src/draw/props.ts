@@ -27,15 +27,20 @@ export function pieceOf(model: Model, wires?: Place[][]): Piece {
   }
   return piece;
 }
-const DARK_BAY = "#232a3a";
+const DARK_GLASS = "#232a3a";
 const unlit = new WeakMap<Model, Model>();
 /** The same model with every light out. */
 export function darkOf(model: Model): Model {
   let dark = unlit.get(model);
   if (!dark) {
     const solids = model.solids.map((solid): Solid => {
-      const { glow: _, ring: _r, shop: _s, ...rest } = solid;
-      return { ...rest, busy: 0, ...(rest.bays && { bayLight: DARK_BAY }) };
+      const { glow: _, ring: _r, awn: _a, ...rest } = solid;
+      return {
+        ...rest,
+        busy: 0,
+        ...(rest.bays && { bayLight: DARK_GLASS }),
+        ...(rest.shop && { shop: DARK_GLASS }),
+      };
     });
     const flats = model.flats.map((flat): Flat => {
       const { glow: _, ...rest } = flat;

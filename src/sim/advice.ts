@@ -38,7 +38,7 @@ export function adviceFor(city: City, counted: Census): Advice[] {
       city.power.made > 0 && dark > allLots * (1 - ADVICE.powered),
       city.power.used >= city.power.made
         ? "The power plants can't make enough. Build another one."
-        : "Many zones have no power. Connect them with wires.",
+        : "Many zones have no power. Connect them with power lines.",
       "danger",
     ],
     [
