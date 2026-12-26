@@ -6,6 +6,7 @@
     FIRE_NEWS,
     FIRES_FROM,
     FIRES_NOTICE,
+    JAMS_BLAME,
     ROAD_GRADES,
     TRAFFIC_NOTICE,
   } from "./balance";
@@ -65,7 +66,8 @@
         says: `The fire is out. ${burned ? buildings(burned) : "No buildings"} lost.`,
       });
     const homes = jams.cutOff.filter((at) => city.tiles[at] === "homes");
-    const cutOff = homes.length >= CUT_OFF_NOTICE ? homes : jams.cutOff;
+    const jobs = jams.cutOff.filter((at) => city.tiles[at] !== "homes");
+    const cutOff = homes.length >= CUT_OFF_NOTICE ? homes : jobs;
     if (cutOff.length >= CUT_OFF_NOTICE)
       all.push({
         id: "cut-off",
@@ -83,7 +85,7 @@
         id: "traffic",
         tone: "warn",
         says:
-          2 * jams.jammed >= jams.held
+          jams.jammed >= JAMS_BLAME * jams.held
             ? `Traffic holds back ${buildings(jams.held)}. See which roads are full.`
             : `Long trips hold back ${buildings(jams.held)}. Put Shops and Works nearer to Homes.`,
         show: seeRoad,

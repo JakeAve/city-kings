@@ -160,6 +160,7 @@ export function lacking(
   city: City,
   wanted: Record<Zone, Demand>,
   { lots, spare }: Power,
+  traffic = trafficOf(city),
 ): Record<Zone, Lack> {
   const { tiles, sizes } = city;
   /** Lots of each zone by what power does for them, if nothing else stops them. */
@@ -177,7 +178,7 @@ export function lacking(
   // Roads and land take far longer to look at, and most of the time no lot is short of power.
   if (ZONES.every((zone) => !could[zone].supply.length && !could[zone].road.length))
     return { homes: null, shops: null, works: null };
-  const landAt = landOf(city);
+  const landAt = landOf(city, traffic);
   const most = (zone: Zone): Lack => {
     const fits = (at: number) => {
       const { value, covered, cutOff } = landAt(at);
@@ -199,8 +200,10 @@ export function lacking(
 export function heldBy(
   zone: Zone,
   size: number,
-  { value, calm, crime, traffic, covered }: LandValue,
+  { value, calm, crime, traffic, covered, cutOff }: LandValue,
 ): "crime" | "traffic" | null {
+  // Then nothing else would help it.
+  if (cutOff) return null;
   if (size < biggest(zone, value, covered) || size >= biggest(zone, calm, covered)) return null;
   return traffic > crime ? "traffic" : "crime";
 }

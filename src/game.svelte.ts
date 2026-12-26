@@ -106,7 +106,7 @@ export class Game {
   }
   /** On a big map this takes too long to do every time something grows. */
   #notice() {
-    this.lacks = lacking(this.city, this.demand, this.power);
+    this.lacks = lacking(this.city, this.demand, this.power, this.traffic);
     const land = landOf(this.city, this.traffic);
     this.crime = crimeIn(this.city, land);
     this.jams = jamsIn(this.city, land, this.traffic);

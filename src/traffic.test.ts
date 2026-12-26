@@ -13,7 +13,7 @@ import { isZone, type City } from "./city";
 import { fromFiles, toFiles } from "./kings";
 import { landOf } from "./land";
 import { powerOf } from "./power";
-import { demand, jamsIn, outlook, tick } from "./simulate";
+import { crimeIn, demand, jamsIn, outlook, tick } from "./simulate";
 import { cityOf, fireproof, powered, streets } from "./test-city";
 import { careful, drag, months, people } from "./test-player";
 import { JOINED, NO_ROAD, NO_WAY, trafficOf } from "./traffic";
@@ -110,6 +110,59 @@ test("long trips and full roads take points off Homes and Shops, up to a limit, 
   const works = 4 * 64 + first;
   expect(packed(works).minutes).toBeGreaterThan(TRIP_FREE);
   expect(packed(works).traffic).toBe(0);
+});
+
+test("everyone travels in every town, however full it is and whatever room another has", () => {
+  // Nothing joins the two. The left one has far too few jobs, and the right one far too many.
+  const left = "HHHHHHHHHSW";
+  const city = built(cityOf(`${left}....HSSSSSWWWWW`, `${"#".repeat(11)}....${"#".repeat(11)}`), 3);
+  const { toShops, toWorks, minutes } = trafficOf(city);
+  // The last lot of road before the Shops, and the one before the Works, carry all of the trips there.
+  const half = (9 * HOLDS.homes[3]) / 2;
+  expect(toShops[26 + 8]).toBeCloseTo(half);
+  expect(toWorks[26 + 9]).toBeCloseTo(half);
+  expect(minutes[0]).toBeGreaterThan(0);
+});
+
+test("Shops count the trips of their own visitors, not of people on their way to Works next door", () => {
+  // One Homes lives by the Shops. Everyone else comes a long way, to Works, with Shops of their own on the way.
+  const rows = (last: string) => [
+    `HHHHHHSSSSSS${".".repeat(40)}HS`,
+    "#".repeat(54),
+    `${".".repeat(53)}${last}`,
+  ];
+  const minutes = (last: string) => {
+    const city = built(cityOf(...rows(last)), 3);
+    return trafficOf(city).minutes;
+  };
+  expect(minutes("W")[2 * 54 + 53]).toBeGreaterThan(TRIP_FREE);
+  expect(minutes("W")[53]).toBeLessThan(5);
+});
+
+test("jobs within reach of two streets that don't join serve the Homes on both", () => {
+  // Neither Homes is near enough to the other street to use it.
+  const city = built(cityOf("H......", "#####..", ".....S.", ".....W.", "#####..", "H......"), 3);
+  const { toShops, toWorks, reach } = trafficOf(city);
+  const half = HOLDS.homes[3] / 2;
+  expect([reach[0], reach[35]]).toEqual([JOINED, JOINED]);
+  for (const row of [1, 4]) {
+    expect(toShops[row * 7 + 1]).toBeCloseTo(half);
+    expect(toWorks[row * 7 + 1]).toBeCloseTo(half);
+  }
+});
+
+test("a building with no way to jobs isn't held back by crime as well", () => {
+  // A crowded town of Homes, and Shops on a road of their own.
+  const city = streets(36, "H");
+  city.tiles = city.tiles.map((land, at) => {
+    const [col, row] = [at % 36, Math.floor(at / 36)];
+    return col < 29 ? land : col < 33 || row > 1 ? "empty" : row ? "road" : "shops";
+  });
+  city.sizes = built(city, 2).sizes;
+  const [landAt, traffic] = [landOf(city), trafficOf(city)];
+  expect(Math.max(...city.tiles.map((_, at) => landAt(at).crime))).toBeGreaterThan(0);
+  expect(jamsIn(city, landAt, traffic).cutOff.length).toBeGreaterThan(100);
+  expect(crimeIn(city, landAt).held).toBe(0);
 });
 
 test("a main road carries more, so the same trips are quicker", () => {
