@@ -1,0 +1,143 @@
+:root {
+  color-scheme: light dark;
+  --gap: 0.5rem;
+  --side: 21rem;
+  --tools: 11rem;
+  --line: 1px solid light-dark(#bbb, #555);
+  --alert: light-dark(#ffd9d9, #6b1d1d);
+  --on: light-dark(#cfe3ff, #24497a);
+  --small: 0.8125rem;
+  font:
+    0.875rem/1.4 system-ui,
+    sans-serif;
+}
+body {
+  margin: 0;
+}
+h1 {
+  font-size: 1.125rem;
+  margin: 0;
+}
+button[aria-pressed="true"],
+.changed {
+  background: var(--on);
+}
+label {
+  display: block;
+}
+.problem {
+  background: var(--alert);
+  padding: var(--gap);
+  margin: 0;
+}
+
+.start {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: var(--gap);
+}
+
+.town {
+  display: grid;
+  height: 100dvh;
+  grid-template: auto auto 1fr / var(--tools) 1fr var(--side);
+}
+.town > header,
+.town > .problem {
+  grid-column: 1 / -1;
+}
+.town > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap) 1rem;
+  padding: var(--gap);
+  border-bottom: var(--line);
+}
+.town > header .save {
+  /* Room for its longest text, so that saving doesn't push the map down. */
+  min-width: 24rem;
+  margin-left: auto;
+  text-align: right;
+}
+.town > nav,
+.town > main,
+.town > aside {
+  grid-row: 3;
+  min-height: 0;
+}
+.town > nav {
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+.town > nav button {
+  flex: none;
+  text-align: left;
+}
+.town > main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.town > aside {
+  overflow-y: auto;
+  padding: 0 var(--gap);
+  border-left: var(--line);
+  font-size: var(--small);
+}
+.town > aside label {
+  display: flex;
+  justify-content: space-between;
+}
+.town > aside input {
+  width: 6rem;
+}
+summary {
+  font-weight: bold;
+  padding: var(--gap) 0;
+}
+
+.status {
+  display: flex;
+  gap: 1rem;
+  margin: 0;
+  padding: var(--gap);
+  height: 3.5rem;
+  overflow-y: auto;
+}
+.map {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.map canvas {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+.zoom {
+  position: absolute;
+  left: var(--gap);
+  bottom: var(--gap);
+}
+
+dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0 var(--gap);
+  margin: 0;
+}
+dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+dd:has(> dl) {
+  grid-column: 1 / -1;
+  padding-left: 1rem;
+}
+.rules {
+  list-style: none;
+  padding: 0;
+}
