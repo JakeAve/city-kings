@@ -1,4 +1,4 @@
-import { SPEEDS } from "../balance";
+import { SPEEDS, STEPS_IN_YEAR, TICKS_IN_STEP } from "../balance";
 import type { Autosave } from "../save/autosave.svelte";
 import { build, type Plan } from "../sim/build";
 import { dateOf, stepOf, tell, type City, type News, type Service } from "../sim/city";
@@ -16,6 +16,8 @@ const BUDGET = 10;
 const MOST_TOASTS = 3;
 /** How long news that asks nothing of the player stays, in milliseconds. */
 const TOAST_LASTS = 12_000;
+
+const isLastTick = ({ tick }: City) => (tick + 1) % (TICKS_IN_STEP * STEPS_IN_YEAR) === 0;
 
 /** The city being played: how fast time runs, and what tells the screen and autosave about every change. */
 export class Game {
@@ -35,6 +37,8 @@ export class Game {
   readonly #autosave: Pick<Autosave, "changed" | "aged">;
   /** The speed to carry on at after a pause. */
   #last: Speed = 2;
+  /** The last year the player was asked about. */
+  #asked: number | null = null;
   #nextToast = 1;
 
   constructor(city: City, autosave: Pick<Autosave, "changed" | "aged">) {
@@ -126,13 +130,14 @@ export class Game {
         due = 0;
         break;
       }
-      tick(city);
-      if (dateOf(city).year !== year && !city.autoBudget) {
-        // The rest of this frame waits, and then the open budget holds the city until the player is done with it.
-        due = 0;
+      if (!city.autoBudget && this.#asked !== year && isLastTick(city)) {
+        // Before January pays for it all. The open budget holds the city until the player is done with it.
+        this.#asked = year;
         this.budgetDue++;
+        due = 0;
         break;
       }
+      tick(city);
     }
     this.between = due;
     if (stepOf(city) !== step || city.news.length) this.#look();

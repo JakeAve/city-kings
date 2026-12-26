@@ -52,18 +52,18 @@ go under the saved cities, as another panel. Everything fits in 1280x720 without
 `Play.svelte` puts everything together. The map fills the window, and panels float over it with `--space-2` around them. Only
 panels take the pointer. It must work at 1280x720, with a 40 letter name and seven figures of money.
 
-| Where          | What                                                                                                                     |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Top            | `TopBar.svelte`: name and save state, date, funds (opens the budget), people, score, demand bars, speed, disasters, menu |
-| Left           | `Tools.svelte`: every tool with its price and key, in groups. A price the city can't pay is in `--color-danger`          |
-| Top right      | `Toasts.svelte`: the newest three pieces of news. Info and good news leave by themselves, the rest wait to be closed     |
-| Bottom right   | From the bottom: small map, map controls (layers, time of day, turn, zoom), the layer's legend, the selected place       |
-| By the pointer | What the tool would cost, and what stops it                                                                              |
+| Where          | What                                                                                                                            |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Top            | `TopBar.svelte`: name and save state, date, funds (opens the budget), people, class, score, demand bars, speed, disasters, menu |
+| Left           | `Tools.svelte`: every tool with its price and key, in groups. A price the city can't pay is in `--color-danger`                 |
+| Top right      | `Toasts.svelte`: the newest three pieces of news. Info and good news leave by themselves, the rest wait to be closed            |
+| Bottom right   | From the bottom: small map, map controls (layers, time of day, turn, zoom), the layer's legend, the selected place              |
+| By the pointer | What the tool would cost, and what stops it                                                                                     |
 
 A demand bar fills to the right for "more wanted" and to the left for "too many". Colors are never the only cue: `wanted` in
 `text.ts` says it in words for screen readers. Words and number formats that more than one component uses are in `text.ts`.
 
-The city waits while any dialog is open. When the budget isn't automatic, it opens by itself every January.
+The city waits while any dialog is open. When the budget isn't automatic, it opens by itself at the end of every December.
 
 ## How the parts talk
 

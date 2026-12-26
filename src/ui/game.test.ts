@@ -3,6 +3,9 @@ import { SPEEDS, STEPS_IN_YEAR, TICKS_IN_STEP } from "../balance";
 import { newCity, tell } from "../sim/city";
 import { Game } from "./game.svelte";
 
+// A slow computer runs a slower city, which these tests must not depend on.
+vi.spyOn(performance, "now").mockReturnValue(0);
+
 const play = () => {
   const autosave = { changed: vi.fn(), aged: vi.fn() };
   const city = newCity("Test", 1);
@@ -32,14 +35,17 @@ test("a long gap counts as a short one", () => {
   expect(city.tick).toBeLessThanOrEqual(SPEEDS[1] / 4);
 });
 
-test("the year ends on the budget when it isn't automatic", () => {
+test("the budget is due once, just before the year ends, when it isn't automatic", () => {
   const { city, game } = play();
-  city.tick = STEPS_IN_YEAR * TICKS_IN_STEP - 1;
+  city.tick = STEPS_IN_YEAR * TICKS_IN_STEP - 3;
   city.autoBudget = false;
   game.setSpeed(4);
   game.pass(200);
   expect(game.budgetDue).toBe(1);
-  expect(city.tick).toBe(STEPS_IN_YEAR * TICKS_IN_STEP);
+  expect(city.tick).toBe(STEPS_IN_YEAR * TICKS_IN_STEP - 1);
+  game.pass(200);
+  expect(game.budgetDue).toBe(1);
+  expect(city.tick).toBeGreaterThanOrEqual(STEPS_IN_YEAR * TICKS_IN_STEP);
 });
 
 test("news becomes toasts, the newest three and never the same one twice", () => {

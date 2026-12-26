@@ -1,26 +1,36 @@
 <script lang="ts">
-  import { conducts, isZone, readField, xOf, yOf, type FieldName, type Tile } from "../sim/city";
+  import { isZone, Tile } from "../sim/city";
+  import { why } from "../sim/why";
   import type { Game } from "./game.svelte";
   import Icon from "./Icon.svelte";
   import type { MapState } from "./map.svelte";
-  import { grade, GRADES, LAYERS, TILE_NAMES } from "./text";
+  import { count, TILE_NAMES } from "./text";
 
   let { game, map, tile }: { game: Game; map: MapState; tile: number } = $props();
 
-  // Why it is or isn't growing goes under these facts, once the simulation can say.
   const about = $derived.by(() => {
     const city = game.live;
     const what = city.tiles[tile]! as Tile;
-    const first = city.plot[tile]!;
-    const facts = (Object.keys(GRADES) as FieldName[]).map((field) => ({
-      name: LAYERS[field].name,
-      value: grade(readField(city.fields[field], xOf(tile), yOf(tile)), GRADES[field]!),
-    }));
+    const { reasons, facts } = why(city, tile);
+    const level = city.level[city.plot[tile]!]!;
+    const lot = [
+      ...(isZone(what) ? [level ? `Size ${level} of 4` : "Empty lot"] : []),
+      ...(facts.people
+        ? [`${count(facts.people)} ${what === Tile.Homes ? "people" : "jobs"}`]
+        : []),
+    ];
     return {
-      name: what === 0 && city.ground[tile] ? "Water" : TILE_NAMES[what],
-      size: !isZone(what) ? "" : city.level[first] ? `Size ${city.level[first]} of 4` : "Empty lot",
-      power: conducts(what) ? (city.powered[first] ? "Powered" : "No power") : "",
-      facts,
+      name: what === Tile.Empty && city.ground[tile] ? "Water" : TILE_NAMES[what],
+      lot: lot.join(", "),
+      power: facts.power,
+      reasons,
+      facts: [
+        { name: "Land value", value: facts.value },
+        { name: "Pollution", value: facts.pollution },
+        { name: "Crime", value: facts.crime },
+        { name: "Traffic", value: facts.traffic },
+        { name: "Area", value: facts.growth },
+      ],
     };
   });
 </script>
@@ -37,13 +47,23 @@
       <Icon name="close" />
     </button>
   </header>
-  {#if about.size || about.power}
+  {#if about.lot || about.power !== null}
     <p>
-      {about.size}{about.size && about.power ? " · " : ""}
-      {#if about.power}
-        <span class={about.power === "No power" ? "none" : "muted"}>{about.power}</span>
+      {about.lot}{about.lot && about.power !== null ? " · " : ""}
+      {#if about.power !== null}
+        <span class={about.power ? "muted" : "none"}>{about.power ? "Powered" : "No power"}</span>
       {/if}
     </p>
+  {/if}
+  {#if about.reasons.length}
+    <ul>
+      {#each about.reasons as { text, good } (text)}
+        <li class={{ bad: !good }}>
+          <span class="unseen">{good ? "Good:" : "Bad:"}</span>
+          {text}
+        </li>
+      {/each}
+    </ul>
   {/if}
   <dl>
     {#each about.facts as { name, value } (name)}
@@ -56,7 +76,7 @@
 <style>
   section {
     box-sizing: border-box;
-    width: 15rem;
+    width: 17rem;
     padding: var(--space-2) var(--space-2) var(--space-3) var(--space-4);
     font-size: var(--text-sm);
   }
@@ -81,6 +101,30 @@
     font-weight: var(--weight-bold);
   }
 
+  ul {
+    margin: 0 0 var(--space-2);
+    padding: 0 var(--space-2) 0 0;
+    list-style: none;
+  }
+
+  li {
+    position: relative;
+    padding-left: var(--space-4);
+  }
+
+  li::before {
+    content: "+";
+    position: absolute;
+    left: 0;
+    color: var(--color-ok);
+    font-weight: var(--weight-bold);
+  }
+
+  .bad::before {
+    content: "−";
+    color: var(--color-danger);
+  }
+
   dl {
     display: grid;
     grid-template-columns: 1fr auto;
@@ -91,5 +135,9 @@
 
   dd {
     margin: 0;
+  }
+
+  dd::first-letter {
+    text-transform: uppercase;
   }
 </style>

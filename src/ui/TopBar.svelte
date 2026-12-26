@@ -1,7 +1,8 @@
 <script lang="ts">
   import type { Autosave } from "../save/autosave.svelte";
-  import { dateOf } from "../sim/city";
-  import { DISASTERS } from "../sim/disasters";
+  import { dateOf, Ground, Tile } from "../sim/city";
+  import { DISASTERS, type Disaster } from "../sim/disasters";
+  import { classOf } from "../sim/report";
   import { COMMANDS, tooltip } from "./commands";
   import Demand from "./Demand.svelte";
   import type { Game, Speed } from "./game.svelte";
@@ -33,6 +34,19 @@
   const date = $derived(dateOf(game.live));
 
   let menu = $state<HTMLElement>();
+  let choosing = $state(false);
+  /** Some need something to begin from. */
+  const possible = $derived.by((): Partial<Record<Disaster, boolean>> => {
+    if (!choosing) return {};
+    const { ground, tiles } = game.live;
+    const water = ground.includes(Ground.Water);
+    return {
+      ...Object.fromEntries(DISASTERS.map((each) => [each, true])),
+      flood: water,
+      monster: water,
+      meltdown: tiles.includes(Tile.Nuclear),
+    };
+  });
   let disasters = $state<HTMLElement>();
   const from = (panel: HTMLElement | undefined, run: () => void) => () => {
     panel?.hidePopover();
@@ -59,10 +73,9 @@
     <strong>{dollars(game.live.funds)}</strong>
     <span class="muted">Budget</span>
   </button>
-  <!-- "People" becomes the class of city, like "Town", once the simulation can say. -->
-  <div class="stat">
-    <strong>{count(game.live.people)}</strong>
-    <span class="muted">People</span>
+  <div class="stat people" title="People, and what a city of that size is called">
+    <strong>{count(game.live.people)} <span class="unseen">people</span></strong>
+    <span class="muted">{classOf(game.live.people)}</span>
   </div>
   {#if game.live.report}
     <div class="stat score">
@@ -107,11 +120,18 @@
   >
     <Icon name="storm" />
   </button>
-  <div class="panel over menu" id="disasters" popover bind:this={disasters}>
+  <div
+    class="panel over menu"
+    id="disasters"
+    popover
+    bind:this={disasters}
+    ontoggle={(event) => (choosing = event.newState === "open")}
+  >
     {#each DISASTERS as disaster (disaster)}
       <button
         type="button"
         class="button small ghost"
+        disabled={!possible[disaster]}
         onclick={from(disasters, () => game.strike(disaster))}
       >
         {DISASTER_NAMES[disaster]}
@@ -196,6 +216,10 @@
   /* Wide enough that the bar holds still while the numbers change. */
   .date {
     min-width: 5.25rem;
+  }
+
+  .people {
+    min-width: 4.5rem;
   }
 
   .funds {

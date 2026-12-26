@@ -1,10 +1,9 @@
 import { expect, test } from "vite-plus/test";
 import { at, Ground, newCity, place, put, roll, tell, Tile, type City } from "../sim/city";
-import { TICKS_IN_STEP } from "../balance";
-import { moveActors } from "../sim/actors";
 import { build, planBuild, type Tool } from "../sim/build";
-import { DISASTERS, stepDisasters, strike } from "../sim/disasters";
+import { DISASTERS, strike } from "../sim/disasters";
 import { makeLand } from "../sim/terrain";
+import { tick, wake } from "../sim/tick";
 import { pack, readHead, Refused, unpack } from "./format";
 
 /** A bit of everything, with no two values alike where that can be helped. */
@@ -38,6 +37,8 @@ function messy(): City {
   city.actors = [{ id: 1, kind: "monster", ...place_, heading: 1, age: 3, memo: [1, 2] }];
   city.outcome = "won";
   city.scenario = "floods";
+  city.taxSum = 21;
+  city.advised = { roads: 7 };
   tell(city, "A fire!", "danger", at(3, 3));
   tell(city, "Nothing.");
   return city;
@@ -132,12 +133,11 @@ test("a real city can always be saved, whatever disasters leave of it", async ()
       if (build(city, planBuild(city, tool, at(x, y), at(x + 4, y + 4)))) built++;
     }
   expect(built).toBeGreaterThan(40);
-  for (const disaster of [...DISASTERS, ...DISASTERS]) {
+  wake(city);
+  for (const disaster of DISASTERS) {
     strike(city, disaster);
-    for (let i = 0; i < 400; i++) {
-      city.tick++;
-      moveActors(city);
-      if (city.tick % TICKS_IN_STEP === 0) stepDisasters(city);
+    for (let i = 0; i < 240; i++) {
+      tick(city);
       if (i % 80 === 0) expect((await unpack(await pack(city))).tiles).toEqual(city.tiles);
     }
   }

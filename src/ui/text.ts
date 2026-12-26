@@ -3,7 +3,7 @@
 import { START_FUNDS } from "../balance";
 import type { Layer, Time } from "../draw";
 import type { Tool } from "../sim/build";
-import { Tile, type City, type Difficulty, type FieldName, type Problem } from "../sim/city";
+import { Tile, type Difficulty } from "../sim/city";
 import type { Disaster } from "../sim/disasters";
 import { COMMANDS } from "./commands";
 
@@ -72,16 +72,6 @@ export const LAYERS: Record<Layer, { name: string; low: string; high: string }> 
 };
 export const LAYER_ORDER = Object.keys(LAYERS) as Layer[];
 
-/** A field's value as one of four words, for the selected tile. */
-export const GRADES: Partial<Record<FieldName, [string, string, string, string]>> = {
-  landValue: ["Low", "Fair", "Good", "High"],
-  pollution: ["None", "Some", "Bad", "Awful"],
-  crime: ["Low", "Some", "High", "Out of hand"],
-  traffic: ["Light", "Steady", "Heavy", "Jammed"],
-};
-export const grade = (value: number, words: readonly string[]) =>
-  words[Math.min(words.length - 1, Math.floor((value / 256) * words.length))]!;
-
 export const TIMES: { time: Time; name: string }[] = [
   { time: "day", name: "Day" },
   { time: "dusk", name: "Dusk" },
@@ -98,16 +88,6 @@ export const DISASTER_NAMES: Record<Disaster, string> = {
   meltdown: "Meltdown",
 };
 
-export const PROBLEMS: Record<Problem, string> = {
-  crime: "crime",
-  pollution: "pollution",
-  housing: "the price of housing",
-  taxes: "taxes",
-  traffic: "traffic",
-  unemployment: "too few jobs",
-  fire: "fires",
-};
-
 export const DIFFICULTIES: { value: Difficulty; name: string; funds: number }[] = (
   ["Easy", "Medium", "Hard"] as const
 ).map((name, i) => ({ value: i as Difficulty, name, funds: START_FUNDS[i]! }));
@@ -115,6 +95,3 @@ export const DIFFICULTIES: { value: Difficulty; name: string; funds: number }[] 
 /** How the demand for a zone reads to someone who can't see its bar. */
 export const wanted = (demand: number) =>
   demand > 0.05 ? "more wanted" : demand < -0.05 ? "too many" : "enough";
-
-export const peopleIn = (city: City) =>
-  `${count(city.people)} ${city.people === 1 ? "person" : "people"}`;
