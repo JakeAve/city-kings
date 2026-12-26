@@ -21,7 +21,7 @@ import {
   measureLandValue,
   measurePollution,
 } from "./fields";
-import { settleYear } from "./money";
+import { sendAid, settleYear } from "./money";
 import { spreadPower } from "./power";
 import { judge, newClass, readingOf, recordCount } from "./report";
 import { fadeTraffic, wearRoads } from "./traffic";
@@ -67,6 +67,7 @@ function startMonth(city: City) {
   }
   updateNeeds(city);
   closeCivics(city, counted);
+  sendAid(city, counted);
   const reached = newClass(city);
   if (reached) tell(city, `${city.name} is now a ${reached.toLowerCase()}!`, "good");
   city.months.push(readingOf(city));

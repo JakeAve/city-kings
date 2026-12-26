@@ -19,9 +19,18 @@ export const JOB_WEIGHT = 8;
 export const PEOPLE_IN_UNIT = 20;
 
 // Growing and shrinking
-/** Chance that a lot is looked at. */
-export const LOOK_CHANCE = 1 / 8;
-/** A lot grows with chance (score + REACH) / OUT_OF, and shrinks with chance (REACH - score) / OUT_OF. */
+/** Chance that a lot is looked at, by its level. First houses come and go quickly. */
+export const LOOK_CHANCE = [1 / 4, 1 / 7, 1 / 8, 1 / 8, 1 / 8] as const;
+/**
+ * Added to a lot's score for each step up: to levels 1, 2, 3 and 4, then into a 2x2 and a 3x3. The first is easy and the last
+ * is hard, so that a poor place fills with small buildings, and only a good one gets big ones.
+ */
+export const STEP_SCORES = {
+  homes: [1_800, 600, -300, -1_000, -1_400, -1_800],
+  shops: [700, 300, 0, -300, -500, -700],
+  works: [900, 400, 0, -400, -600, -800],
+} as const;
+/** A lot steps up with chance (score + REACH) / OUT_OF, and shrinks with chance (REACH - score) / OUT_OF. */
 export const SCORE_REACH = 6_388;
 export const SCORE_OUT_OF = 65_536;
 /** Above this a lot only grows. Below minus this it only shrinks. */
@@ -37,7 +46,7 @@ export const SHOPS_CENTER_SLOPE = 4;
 /** Homes don't grow where pollution is above this. */
 export const HOMES_MAX_POLLUTION = 128;
 /** Homes need this much density around them to go past houses. */
-export const FLATS_DENSITY = 38;
+export const FLATS_DENSITY = 20;
 /** Land value that Shops need to grow out of each level. */
 export const SHOPS_VALUE = [0, 32, 64, 96] as const;
 /** When a full lot is looked at and wanted, it joins a 3x3 of full lots if there is one, or else a 2x2 this often. */
@@ -57,11 +66,11 @@ export const BIRTHS = 0.02;
 export const MAX_LABOR = 1.3;
 export const MARKET_SHARE = 3.7;
 /** What the rest of the world buys from Works, by difficulty. */
-export const OUTSIDE_MARKET = [1.2, 1.1, 0.98] as const;
+export const OUTSIDE_MARKET = [1.2, 1.1, 1.03] as const;
 export const MIN_WORKS_TARGET = 5;
 export const MAX_RATIO = 2;
 export const EMPTY_HOMES_RATIO = 1.3;
-/** Added to all demand, by tax rate plus difficulty. */
+/** Added to all demand, by tax rate. 7% neither draws people nor keeps them away. */
 export const TAX_EFFECT = [
   200, 150, 120, 100, 80, 50, 30, 0, -10, -40, -100, -150, -200, -250, -300, -350, -400, -450, -500,
   -550, -600,
@@ -78,7 +87,7 @@ export const DEAD_END_MOVES = 3;
 /** Units on a 3x3 patch that send out a trip every step. Less sends fewer. */
 export const TRIP_UNITS = { homes: 36, shops: 6, works: 6 } as const;
 /** A lot stops growing after this many trips in a row that got nowhere. */
-export const LOST_TRIPS = 3;
+export const LOST_TRIPS = 8;
 /** Traffic that a trip leaves on every second tile of its way. The original's is 50, for streets with fewer lots on them. */
 export const TRIP_TRAFFIC = 40;
 export const TRAFFIC_MAX = 240;
@@ -98,8 +107,8 @@ export const DENSITY_PER_UNIT = 8;
 export const DENSITY_SCALE = 1.2;
 /** Pollution from one tile. Roads are gentler than the original's 75 and 50, for the same reason as `TRIP_TRAFFIC`. */
 export const POLLUTION = {
-  heavyRoad: 60,
-  lightRoad: 35,
+  heavyRoad: 50,
+  lightRoad: 15,
   fire: 90,
   radiation: 255,
   works: 50,
@@ -111,8 +120,8 @@ export const NATURE_CELL = 4;
 export const NATURE_PER_TILE = 15;
 export const NATURE_MAX = 127;
 /** Land value starts at (BASE - distance to the city's middle, in cells) * SLOPE. */
-export const VALUE_BASE = 34;
-export const VALUE_SLOPE = 4;
+export const VALUE_BASE = 28;
+export const VALUE_SLOPE = 6;
 export const MAX_DISTANCE = 32;
 export const VALUE_MAX = 250;
 export const VALUE_CRIME = 190;

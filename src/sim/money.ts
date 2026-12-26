@@ -1,15 +1,18 @@
 import {
+  AID_DARK,
+  AID_FUNDS,
+  AID_GAP,
   HOMES_PER_TAXABLE,
   MONTHS_IN_YEAR,
   ROAD_UNITS,
   ROAD_UPKEEP,
   STATION_UPKEEP,
-  TAX_POWER,
+  STEPS_IN_MONTH,
   TAX_VALUE,
 } from "../balance";
 import { type Census, census } from "./census";
 import type { City, Service } from "./city";
-import { dateOf, tell, Tile } from "./city";
+import { dateOf, stepOf, tell, Tile } from "./city";
 import { averages } from "./fields";
 
 /** Who gets paid first when there isn't enough. */
@@ -20,7 +23,7 @@ export const taxable = (city: City) =>
 
 function taxAt(city: City, rate: number) {
   const base = Math.floor((taxable(city) * averages(city).landValue) / TAX_VALUE);
-  return Math.floor(base * rate * TAX_POWER[city.difficulty]);
+  return Math.floor(base * rate);
 }
 
 /** What each service needs for a year to work fully. */
@@ -92,4 +95,14 @@ export function settleYear(city: City, counted: Census) {
       "danger",
     );
   }
+}
+
+/** Once a month: help for a poor city that has lost its power. */
+export function sendAid(city: City, { allLots, dark }: Census) {
+  const last = city.advised.aid;
+  const isDue = last === undefined || stepOf(city) - last >= AID_GAP * STEPS_IN_MONTH;
+  if (!isDue || !taxable(city) || city.funds >= AID_FUNDS || dark <= allLots * AID_DARK) return;
+  city.advised.aid = stepOf(city);
+  city.funds = AID_FUNDS;
+  tell(city, "The state has sent money to bring the power back.", "good");
 }

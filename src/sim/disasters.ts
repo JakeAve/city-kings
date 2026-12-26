@@ -1,5 +1,6 @@
 import {
   DISASTER_ODDS,
+  DISASTER_PEOPLE,
   DISASTER_SHARES,
   FIRE_ACTS,
   FIRE_CATCHES,
@@ -299,7 +300,7 @@ export function stepDisasters(city: City): void {
     }
   }
   if (!city.disasters || !chance(city, DISASTER_ODDS[city.difficulty])) return;
-  if (!buildings(city).length) return;
+  if (city.people < DISASTER_PEOPLE || !buildings(city).length) return;
   const disaster = anyDisaster(city);
   if (disaster !== "monster" || pollutionOf(city) > MONSTER_POLLUTION) strike(city, disaster);
 }

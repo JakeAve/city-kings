@@ -1,6 +1,8 @@
 // Odds with "a step" are rolled once a step (a quarter of a month). Tables by difficulty go easy, medium, hard.
 
-export const DISASTER_ODDS = [1 / 481, 1 / 241, 1 / 61] as const;
+export const DISASTER_ODDS = [1 / 481, 1 / 241, 1 / 121] as const;
+/** They leave a city alone until it has had time to grow to this many people. */
+export const DISASTER_PEOPLE = 10_000;
 /** How often each comes up, against the others. A meltdown has its own odds, for each nuclear plant. */
 export const DISASTER_SHARES = {
   fire: 2,

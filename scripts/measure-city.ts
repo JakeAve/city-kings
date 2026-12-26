@@ -1,7 +1,11 @@
 // Prints how a small town and the cities of several robots grow, and how long a tick takes.
-// Run with `npx vpx scripts/measure-city.ts`. Takes about a minute, in 4 processes.
+// Run with `npx vpx scripts/measure-city.ts`. Takes about a minute, in 4 processes. Add a name, like `"careful, hard"`, to play
+// only those cities.
 
+// @ts-expect-error The repo has no types for Node, which only this script needs.
 import { fork } from "node:child_process";
+// @ts-expect-error The same.
+import process from "node:process";
 import { HEIGHT, MONTHS_IN_YEAR, TICKS_IN_STEP, TOP_LEVEL, WIDTH } from "../src/balance";
 import { type City, type Difficulty, isZone, newCity } from "../src/sim/city";
 import { type Disaster, strike } from "../src/sim/disasters";
@@ -55,6 +59,8 @@ const TRIALS: Record<string, Habits> = {
   "tax always 12%": { tax: 12 },
 };
 const strikes = { 8: "fire", 14: "fire", 20: "earthquake", 26: "fire", 32: "fire" } as const;
+/** Only the groups that start with this are played, if it is given. */
+const ONLY = process.argv[2] ?? "";
 const JOBS: Job[] = [
   ...seeds(6, { group: "careful, easy", years: 70, habits: CAREFUL }),
   ...seeds(3, { group: "careful, medium", years: 70, habits: CAREFUL, difficulty: 1 }),
@@ -64,7 +70,7 @@ const JOBS: Job[] = [
   ...Object.entries(TRIALS).flatMap(([group, change]) =>
     seeds(3, { group, years: 40, habits: { ...CAREFUL, ...change }, strikes }),
   ),
-];
+].filter((job) => job.group.startsWith(ONLY));
 
 function live({ seed, years, habits, difficulty, strikes: due }: Job): Life {
   const city = newCity("Robot", seed, difficulty);
@@ -89,7 +95,9 @@ const mean = (all: number[]) => all.reduce((sum, n) => sum + n, 0) / (all.length
 const round = (n: number) => Math.round(n * 10) / 10;
 
 function showLives(lives: Map<Job, Life>) {
-  const groups = Object.entries(Object.groupBy(lives.keys(), (job) => job.group));
+  const groups = [...new Set(JOBS.map((job) => job.group))].map(
+    (group) => [group, JOBS.filter((job) => job.group === group)] as const,
+  );
   const row = (all: Life[]) => {
     const at = (key: string) => {
       const years = all.map((life) => life.first[key]).filter((n) => n !== undefined);
@@ -124,20 +132,23 @@ function showLives(lives: Map<Job, Life>) {
   };
   const isTrial = (group: string) => group in TRIALS;
   for (const trials of [false, true]) {
+    const shown = groups.filter(([group]) => isTrial(group) === trials);
+    if (!shown.length) continue;
     console.log(
       trials
         ? "A careful robot without one thing, easy, 4 fires and an earthquake in 40 years"
         : "People by year, the year each size was reached, the year each big building was needed, and the end",
     );
-    const shown = groups.filter(([group]) => isTrial(group) === trials);
     console.table(
-      Object.fromEntries(shown.map(([group, jobs]) => [group, row(jobs!.map((j) => lives.get(j)!))])),
+      Object.fromEntries(
+        shown.map(([group, jobs]) => [group, row(jobs.map((j) => lives.get(j)!))]),
+      ),
     );
-    if (!trials)
+    if (!trials || ONLY)
       console.table(
         Object.fromEntries(
           shown.flatMap(([group, jobs]) =>
-            jobs!.map((job) => [`${group}, ${job.seed}`, lives.get(job)!.people]),
+            jobs.map((job) => [`${group}, ${job.seed}`, lives.get(job)!.people]),
           ),
         ),
       );
@@ -149,7 +160,7 @@ async function measureRobots() {
   const waiting = JOBS.map((_, n) => n).sort((a, b) => JOBS[b]!.years - JOBS[a]!.years);
   const worker = () =>
     new Promise<void>((done, fail) => {
-      const child = fork(process.argv[1]!, ["worker"]);
+      const child = fork(process.argv[1]!, [ONLY, "worker"]);
       const next = () => {
         const n = waiting.shift();
         if (n === undefined) child.disconnect();
@@ -159,7 +170,9 @@ async function measureRobots() {
         lives.set(JOBS[n]!, life);
         next();
       });
-      child.on("exit", (code) => (code ? fail(new Error(`A robot stopped: ${code}`)) : done()));
+      child.on("exit", (code: number | null) =>
+        code ? fail(new Error(`A robot stopped: ${code}`)) : done(),
+      );
       next();
     });
   await Promise.all(Array.from({ length: PROCESSES }, worker));
@@ -219,10 +232,10 @@ function measureSpeed() {
   );
 }
 
-if (process.argv[2] === "worker")
+if (process.argv[3] === "worker")
   process.on("message", (n: number) => process.send!([n, live(JOBS[n]!)]));
 else {
-  measureTowns();
+  if (!ONLY) measureTowns();
   await measureRobots();
-  measureSpeed();
+  if (!ONLY) measureSpeed();
 }

@@ -13,6 +13,7 @@ import {
   LOST_TRIPS,
   LOTS_IN_ZONE,
   MERGE_SMALL_CHANCE,
+  PLOT_BONUS,
   SCORE_OUT_OF,
   SCORE_REACH,
   SCORE_SURE,
@@ -20,6 +21,7 @@ import {
   SHOPS_CENTER,
   SHOPS_CENTER_SLOPE,
   SHOPS_VALUE,
+  STEP_SCORES,
   TOP_LEVEL,
   TRIP_UNITS,
   WIDTH,
@@ -46,6 +48,7 @@ import { nearestRoad, takeTrip } from "./traffic";
 
 type Center = { x: number; y: number };
 const LOOKS = 256;
+const MAX_SIDE = PLOT_BONUS.length - 1;
 
 /** Lets one share of the city's lots, spread evenly over the map, live a step. */
 export function stepZones(city: City, share: number, shares: number) {
@@ -65,14 +68,19 @@ function stepPlot(city: City, i: number, center: Center) {
     // A lot sends out its share of the trips a 3x3 patch would.
     if (road !== null && chance(city, zones)) sendTrip(city, i, road);
   }
-  if (!chance(city, LOOK_CHANCE)) return;
+  if (!chance(city, LOOK_CHANCE[level]!)) return;
   const score = scoreOf(city, i, center);
-  if (level === TOP_LEVEL && city.side[i] === 1 && score > SCORE_SURE && merge(city, i)) return;
-  if (score > -SCORE_SURE && chance(city, (score + SCORE_REACH) / SCORE_OUT_OF) && isFree(city, i))
-    return grow(city, i);
-  if (level && score < SCORE_SURE && chance(city, (SCORE_REACH - score) / SCORE_OUT_OF))
-    shrink(city, i);
+  const isWanted =
+    score > -SCORE_SURE && chance(city, (score + SCORE_REACH) / SCORE_OUT_OF) && isFree(city, i);
+  if (isWanted && (level < TOP_LEVEL ? grow(city, i) : merge(city, i))) return;
+  if (!level) return;
+  // What it is now was worth stepping up to once. Is it still?
+  const still = scoreOf(city, i, center, stageOf(city, i) - 1);
+  if (still < SCORE_SURE && chance(city, (SCORE_REACH - still) / SCORE_OUT_OF)) shrink(city, i);
 }
+
+/** Steps up from an empty lot: levels 1 to 4, then a 2x2, then a 3x3. */
+const stageOf = (city: City, i: number) => city.level[i]! + city.side[i]! - 1;
 
 function sendTrip(city: City, i: number, road: number) {
   const arrived = takeTrip(city, road, zoneOf(city.tiles[i]!));
@@ -87,11 +95,19 @@ function isFree(city: City, i: number): boolean {
   return !heldBackBy(city, i);
 }
 
-/** Above 0 it would rather grow, below it would rather shrink. */
-export function scoreOf(city: City, i: number, center: Center = cityCenter(city)): number {
+/** Above 0 it would rather step up from this stage, below it would rather not. */
+export function scoreOf(
+  city: City,
+  i: number,
+  center: Center = cityCenter(city),
+  stage = stageOf(city, i),
+): number {
   if (!city.powered[i]) return SCORE_UNPOWERED;
   const zone = zoneOf(city.tiles[i]!);
-  return wanted(city, zone) + placeScore(city, i, center);
+  const steps = STEP_SCORES[zone];
+  return (
+    wanted(city, zone) + placeScore(city, i, center) + steps[Math.min(stage, steps.length - 1)]!
+  );
 }
 
 /** How good the place itself is for what is on it. */
@@ -119,15 +135,16 @@ export function heldBackBy(city: City, i: number): Limit | null {
   return null;
 }
 
-function grow(city: City, i: number) {
+function grow(city: City, i: number): true {
   const level = city.level[i]!;
-  if (level === TOP_LEVEL) return;
   if (level === 0) {
-    if (city.tiles[i] === Tile.Homes && chance(city, CIVIC_CHANCE) && openCivic(city, i)) return;
+    if (city.tiles[i] === Tile.Homes && chance(city, CIVIC_CHANCE) && openCivic(city, i))
+      return true;
     city.look[i] = dice(city, LOOKS);
   }
   city.level[i] = level + 1;
   markGrowth(city, i, 1);
+  return true;
 }
 
 /** A bigger building splits into full lots, and a lot goes down one level. */
@@ -145,12 +162,13 @@ function markGrowth(city: City, i: number, sign: number) {
   data[at] = Math.max(0, Math.min(255, data[at]! + sign * GROWTH_PER_LOT * city.side[i]! ** 2));
 }
 
-/** Joins a full lot and its full neighbors into one bigger building, if they make a square. */
+/** Joins a full lot or a 2x2 and its full neighbors into one bigger building, if they make a square. */
 function merge(city: City, i: number): boolean {
   const tile = city.tiles[i] as Tile;
-  const isFull = (each: number) => city.tiles[each] === tile && city.level[each] === TOP_LEVEL;
-  for (const side of [3, 2]) {
-    if (side === 2 && !chance(city, MERGE_SMALL_CHANCE)) return false;
+  const isFull = (each: number) =>
+    city.tiles[each] === tile && city.level[city.plot[each]!] === TOP_LEVEL;
+  for (let side = MAX_SIDE; side > city.side[i]!; side--) {
+    if (side < MAX_SIDE && !chance(city, MERGE_SMALL_CHANCE)) return false;
     const first = squareAround(city, i, side, isFull);
     if (first === -1) continue;
     place(city, first, tile, side, dice(city, LOOKS), TOP_LEVEL);
@@ -160,7 +178,10 @@ function merge(city: City, i: number): boolean {
   return false;
 }
 
-/** The top left of a square of single lots that holds `i` and passes `fits`, tried from a random corner. Or -1. */
+/**
+ * The top left of a square that holds `i`, where every tile passes `fits` and is in a smaller plot that is all inside. Tried from
+ * a random corner. Or -1.
+ */
 function squareAround(city: City, i: number, side: number, fits: (i: number) => boolean): number {
   const start = dice(city, side * side);
   for (let n = 0; n < side * side; n++) {
@@ -170,7 +191,11 @@ function squareAround(city: City, i: number, side: number, fits: (i: number) => 
     let ok = true;
     for (let k = 0; ok && k < side * side; k++) {
       const each = (y + Math.floor(k / side)) * WIDTH + x + (k % side);
-      ok = city.plot[each] === each && city.side[each] === 1 && fits(each);
+      const plot = city.plot[each]!;
+      const own = city.side[plot]!;
+      const [px, py] = [xOf(plot), yOf(plot)];
+      ok = own < side && px >= x && py >= y && px + own <= x + side && py + own <= y + side;
+      ok &&= fits(each);
     }
     if (ok) return y * WIDTH + x;
   }
