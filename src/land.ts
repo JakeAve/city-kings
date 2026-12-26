@@ -2,6 +2,7 @@
 // is on the map each time and never saved, so it can't disagree with it.
 
 import {
+  BIGGEST,
   CRIME_FREE,
   CRIME_REACH,
   CRIME_STEP,
@@ -14,6 +15,7 @@ import {
   POLICE_CUT,
   POLLUTION_REACH,
   POLLUTION_STEP,
+  UNCOVERED_SIZE,
 } from "./balance";
 import { isPlant, type City, type Zone } from "./city";
 import { coverOf } from "./stations";
@@ -28,6 +30,8 @@ export type LandValue = {
   crime: number;
   /** Whether a police station reaches it. */
   policed: boolean;
+  /** Whether a fire station does. */
+  covered: boolean;
   /** What that leaves. */
   value: number;
   /** The same if there were no crime. */
@@ -93,7 +97,7 @@ export function landOf(city: City): (at: number) => LandValue {
     const within = (points: number) => Math.max(least, Math.min(most, points));
     const calm = within(plain + parks - pollution);
     const value = within(plain + parks - pollution - crime);
-    return { parks, pollution, crime, policed, value, calm };
+    return { parks, pollution, crime, policed, covered: !!cover.fire[at], value, calm };
   };
 }
 
@@ -101,6 +105,8 @@ export function landOf(city: City): (at: number) => LandValue {
 export const gradeOf = (points: number, grades: readonly { from: number }[]) =>
   grades.findLastIndex(({ from }) => points >= from);
 
-/** The biggest a building can get on land of this value. */
-export const biggest = (zone: Zone, value: number) =>
-  zone === "works" ? HOLDS.works.length - 1 : gradeOf(value, LAND_GRADES) + 1;
+/** The biggest a building can get on land of this value, whether or not a fire station covers it. Works don't mind either. */
+export const biggest = (zone: Zone, value: number, covered: boolean) =>
+  zone === "works"
+    ? HOLDS.works.length - 1
+    : Math.min(gradeOf(value, LAND_GRADES) + 1, covered ? BIGGEST : UNCOVERED_SIZE);

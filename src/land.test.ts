@@ -15,7 +15,7 @@ import type { City } from "./city";
 import { biggest, landOf } from "./land";
 import { expected, total } from "./money";
 import { demand, tick } from "./simulate";
-import { cityOf, guarded, powered, streets } from "./test-city";
+import { cityOf, fireproof, guarded, powered, streets } from "./test-city";
 
 function years(city: City, count: number): number {
   let busy = 0;
@@ -69,27 +69,27 @@ test("empty Works don't pollute, and bigger ones do more", () => {
 test("better land allows bigger Homes and Shops, and Works don't mind", () => {
   LAND_GRADES.forEach(({ from }, grade) => {
     for (const zone of ["homes", "shops"] as const) {
-      expect(biggest(zone, from)).toBe(grade + 1);
-      if (from) expect(biggest(zone, from - 1)).toBe(grade);
+      expect(biggest(zone, from, true)).toBe(grade + 1);
+      if (from) expect(biggest(zone, from - 1, true)).toBe(grade);
     }
-    expect(biggest("works", from)).toBe(HOLDS.works.length - 1);
+    expect(biggest("works", from, true)).toBe(HOLDS.works.length - 1);
   });
   // Every size there is has land that allows it.
   expect(LAND_GRADES.length).toBe(HOLDS.homes.length - 1);
   expect(LAND_GRADES.length).toBe(HOLDS.shops.length - 1);
   // Plain land has to allow what it did before there was any land value.
-  expect(biggest("homes", LAND_VALUE.plain)).toBe(3);
+  expect(biggest("homes", LAND_VALUE.plain, true)).toBe(3);
 });
 
 test("on bad land, buildings shrink one size at a time to what it allows", () => {
-  const city = powered(streets(29, "HHSW"));
+  const city = fireproof(powered(streets(29, "HHSW")));
   city.sizes = city.tiles.map((land) => (land in HOLDS ? 3 : 0));
   const tooBig = () => {
     const landAt = landOf(city);
     return city.tiles.filter(
       (land, at) =>
         (land === "homes" || land === "shops") &&
-        city.sizes[at]! > biggest(land, landAt(at).value + LAND_SLACK),
+        city.sizes[at]! > biggest(land, landAt(at).value + LAND_SLACK, true),
     ).length;
   };
   expect(tooBig()).toBeGreaterThan(50);
@@ -146,13 +146,15 @@ test("the same city does clearly better with Works apart, and parks help one tha
 
 test("some parks pay for themselves in a full city, and too many never do", () => {
   // Enough Works for the people who will come.
-  const city = powered(guarded(streets(43, "HHSWHW", true)));
+  const city = fireproof(powered(guarded(streets(43, "HHSWHW", true))));
+  // Upkeep let off would count as money made.
+  city.money.funds = 1e9;
   years(city, 8);
   const [some, many] = [withParks(city, [[3, 3]]), withParks(city, NINE)];
   for (const each of [city, some, many]) years(each, 4);
   expect(people(some)).toBeGreaterThan(1.2 * people(city));
-  // Not by much: more people also bring more crime than police can take off.
-  expect(monthly(some)).toBeGreaterThan(monthly(city));
+
+  expect(monthly(some)).toBeGreaterThan(1.1 * monthly(city));
   expect(monthly(many)).toBeLessThan(0.5 * monthly(city));
 });
 
@@ -165,7 +167,7 @@ test.for([
   "a settled city stays settled, though Works, pollution and people depend on each other: %s, apart %s",
   ([zones, apart]) => {
     for (const seed of [1, 2]) {
-      const city = { ...withParks(powered(streets(29, zones, apart)), [[3, 3]]), seed };
+      const city = { ...withParks(fireproof(powered(streets(29, zones, apart))), [[3, 3]]), seed };
       years(city, 12);
       expect(years(city, 5)).toBeLessThan(5);
     }

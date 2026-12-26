@@ -428,6 +428,7 @@ test("a city from the first release still opens", async () => {
     sizes: noBuildings(64, 64),
     day: 0,
     money: newMoney(),
+    fire: null,
   });
   await open.close();
 });

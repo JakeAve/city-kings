@@ -1,4 +1,4 @@
-import { DAYS_IN_MONTH, HOLDS, PRICES, SIDES, STATION_REACH } from "./balance";
+import { DAYS_IN_MONTH, HOLDS, PRICES, SIDES, STATION_REACH, UNCOVERED_SIZE } from "./balance";
 import { build, type Tool } from "./build";
 import { isIn, STATIONS, ZONES, type Big, type City, type Station, type Zone } from "./city";
 import { biggest, landOf, type LandValue } from "./land";
@@ -97,11 +97,18 @@ export function careful(
 
   /** Whether a station would do something for a lot that it doesn't have yet. */
   const helps: Record<Station, (at: number, land: LandValue) => boolean> = {
+    fire: (at, { covered, value }) => {
+      const zone = city.tiles[at]!;
+      if (zone !== "homes" && zone !== "shops") return false;
+      return (
+        !covered && city.sizes[at]! >= UNCOVERED_SIZE && biggest(zone, value, true) > UNCOVERED_SIZE
+      );
+    },
     police: (at, { crime, policed, value, calm }) => {
       const zone = city.tiles[at]!;
       if (zone !== "homes" && zone !== "shops") return false;
       if (policed || !crime) return false;
-      return stations === "everywhere" || biggest(zone, value) < biggest(zone, calm);
+      return stations === "everywhere" || biggest(zone, value, true) < biggest(zone, calm, true);
     },
   };
 

@@ -101,7 +101,7 @@ export const POWER_WARNING = 0.9;
 export const NEGLECT_PACE = 0.0025;
 
 /** Buildings that cover a square of lots, and how many lots wide and high each is. */
-export const SIDES = { coal: 3, solar: 4, police: 2 } as const;
+export const SIDES = { coal: 3, solar: 4, police: 2, fire: 2 } as const;
 
 /**
  * What a plant makes, what it costs each month, and how much each of its lots pollutes, where Works count as their size.
@@ -113,7 +113,7 @@ export const PLANTS = {
 } as const;
 
 /** What a station costs each month. This is what makes covering everything a waste. */
-export const STATION_UPKEEP = { police: 250 } as const;
+export const STATION_UPKEEP = { police: 250, fire: 100 } as const;
 /** How far a station reaches, in lots, diagonals included. */
 export const STATION_REACH = 10;
 
@@ -137,6 +137,22 @@ export const CRIME_GRADES = [
 /** How many Homes and Shops out of reach of the police have to have crime before the city is told. */
 export const CRIME_NOTICE = 10;
 
+/** The biggest a building gets, and stays, where no fire station reaches it. */
+export const UNCOVERED_SIZE = 3;
+/** How many people a city has before fires start. Until then nobody needs a fire station. */
+export const FIRES_FROM = 6000;
+/** How many it has when it is told that they are coming. */
+export const FIRES_NOTICE = 5000;
+/** How many fires a year each size of a building adds. There is never more than one at a time. */
+export const FIRE_RISK = { homes: 0.001, shops: 0.001, works: 0.002 } as const;
+/** How many days a fire burns that no station reaches, and how often it takes one more building. */
+export const FIRE_DAYS = 60;
+export const FIRE_SPREAD_DAYS = 5;
+/** So this is the most that one fire ever takes. */
+export const FIRE_MOST = FIRE_DAYS / FIRE_SPREAD_DAYS;
+/** How long it burns once a station reaches all of it. Then it doesn't spread, and takes one size instead of all. */
+export const FIRE_COVERED_DAYS = 15;
+
 /**
  * What a new city starts with, in dollars. Every amount of money is in whole dollars. Its first coal plant is free on top of
  * this, so that spending it all on zones first never leaves a city stuck without power.
@@ -155,6 +171,7 @@ export const PRICES = {
   coal: 2500,
   solar: 8000,
   police: 2000,
+  fire: 1000,
   bulldoze: 0,
 } as const;
 /** For each lot of road, each month. */

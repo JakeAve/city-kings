@@ -118,6 +118,10 @@
     color: var(--color-map-police);
   }
 
+  .ghost .fire {
+    color: var(--color-map-fire);
+  }
+
   .name {
     flex: 1;
     text-align: left;

@@ -2,8 +2,10 @@ import type { Autosave } from "./autosave.svelte";
 import { DAYS_A_SECOND, DAYS_IN_MONTH } from "./balance";
 import type { Bill, City, Money, Zone } from "./city";
 import { expected } from "./money";
+import { burning } from "./fire";
 import { landOf } from "./land";
 import { powerOf, type Power } from "./power";
+import { coverOf } from "./stations";
 import { crimeIn, demand, lacking, tick, type Crime, type Demand, type Lack } from "./simulate";
 
 export type Speed = 0 | 1 | 2 | 3;
@@ -24,6 +26,12 @@ export class Game {
   /** The buildings with crime that no police reach. As old as `lacks`. */
   crime = $state.raw<Crime>()!;
 
+  /** The lot the fire began on, the buildings burning now, and how many no fire station reaches. Null when nothing burns. */
+  fire = $state.raw<{ first: number; lots: number[]; bare: number } | null>(null);
+  /** How many buildings the last fire that spread took, for as long as the screen says so. */
+  burned = $state.raw<number | null>(null);
+  /** Whether a fire that no station reaches has paused the city since it was opened. Later ones don't. */
+  #warned = false;
   /** The city's money, and what a month like today would bring. */
   money = $state.raw<Omit<Money, "month"> & { next: Bill }>()!;
   /** How many times funds have dropped below $0 while playing. The city pauses each time. */
@@ -42,7 +50,7 @@ export class Game {
     this.#notice();
     this.#autosave = autosave;
     // The player may not know yet that it needs a plant, as in a city from before there was power.
-    if (this.power.short) this.speed = 0;
+    if (this.power.short || this.#alarm()) this.speed = 0;
   }
 
   /** Call this after every change the player makes to the city. */
@@ -60,9 +68,21 @@ export class Game {
   #look() {
     this.demand = demand(this.city);
     this.power = powerOf(this.city);
+    this.fire = this.#blaze();
     this.#count();
   }
 
+  #blaze() {
+    const lots = burning(this.city);
+    if (!lots.length) return null;
+    const { fire } = coverOf(this.city);
+    return { first: this.city.fire!.lots[0]!, lots, bare: lots.filter((at) => !fire[at]).length };
+  }
+  /** Whether the first fire that no station reaches is burning. True only once. */
+  #alarm() {
+    if (this.#warned || !this.city.fire || !this.#blaze()?.bare) return false;
+    return (this.#warned = true);
+  }
   /** On a big map this takes too long to do every time something grows. */
   #notice() {
     this.lacks = lacking(this.city, this.demand, this.power);
@@ -100,19 +120,23 @@ export class Game {
     const month = this.#month();
     let grew = false;
     let ranOut = false;
-    for (; this.#part >= 1 && !ranOut; this.#part--) {
+    let alarm = false;
+    for (; this.#part >= 1 && !ranOut && !alarm; this.#part--) {
       const had = this.city.money.funds;
+      const { lots, bare } = (this.city.fire && this.#blaze()) || { lots: [], bare: 0 };
       grew = tick(this.city) || grew;
       ranOut = had >= 0 && this.city.money.funds < 0;
+      if (bare && !this.city.fire) this.burned = lots.filter((at) => !this.city.sizes[at]).length;
+      alarm = this.#alarm();
     }
     this.day = this.city.day;
     if (grew) this.#edited();
     else this.#count();
     if (this.#month() !== month) this.#notice();
-    if (ranOut) {
-      // The rest of this frame's days wait too, so the player sees the month that did it.
+    if (ranOut) this.ranOut++;
+    if (ranOut || alarm) {
+      // The rest of this frame's days wait too, so the player sees the day that did it.
       this.#part = 0;
-      this.ranOut++;
       this.setSpeed(0);
     }
     this.#autosave.aged();

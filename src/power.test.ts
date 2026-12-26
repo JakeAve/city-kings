@@ -17,7 +17,7 @@ import { landOf } from "./land";
 import { expected, total } from "./money";
 import { GOES_WITHOUT, NOT_JOINED, POWERED, powerOf, type Power } from "./power";
 import { demand, lacking, outlook, tick } from "./simulate";
-import { cityOf, guarded, powered, streets } from "./test-city";
+import { cityOf, fireproof, guarded, powered, streets } from "./test-city";
 import { careful, drag, months, people } from "./test-player";
 
 const net = (city: City) => total(expected(city, demand(city)));
@@ -163,7 +163,7 @@ test("without a plant a city stops at the smallest size, and never empties", () 
 
 /** A whole small map that would like far more power than one plant makes. */
 function hungry(plants: number): City {
-  const city = streets(43, "HHSWHW", true);
+  const city = fireproof(streets(43, "HHSWHW", true));
   city.money.funds = 1e9;
   for (let at = 0; at < plants; at++) {
     const top = 1 + at * 7;
@@ -230,7 +230,7 @@ test("a lot does what it says when power is short", () => {
       tick(city);
       city.sizes.forEach((size, at) => {
         if (size > before[at]!) expect(says[at]).toMatch(/^Wanted/);
-        if (size < before[at]!) expect(says[at]).toMatch(/^Shrinking/);
+        if (size < before[at]!) expect(says[at]).toMatch(/^(Shrinking|On fire)/);
       });
       for (const each of says) said.add(each);
     }

@@ -11,6 +11,7 @@ const LANDS = {
   C: "coal",
   L: "solar",
   G: "police",
+  F: "fire",
 } as const;
 
 /** A city for tests from rows of letters, as `map.kings` writes them. Always the same seed. */
@@ -85,3 +86,6 @@ export function guarded(city: City): City {
       });
   return next;
 }
+
+/** The same city where nothing ever burns, to look at the other rules alone: a fire on no lot at all, and no other can start. */
+export const fireproof = (city: City): City => ({ ...city, fire: { left: Infinity, lots: [] } });

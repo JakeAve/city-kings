@@ -39,6 +39,7 @@
     farthest,
     nearestTile,
     openView,
+    center,
     reveal,
     settle,
     tileAt,
@@ -95,6 +96,7 @@
       dots: 0,
     },
     crime: { name: "Crime", grades: CRIME_GRADES, dots: 0 },
+    fire: { name: "Fire cover", grades: [{ name: "Not covered" }, { name: "Covered" }], dots: 0 },
   } as const;
   let shown = $state.raw<Layer["color"] | null>(null);
   const layer = $derived.by((): Layer | null => {
@@ -102,6 +104,8 @@
     const color = shown;
     if (color === "power")
       return { color, dots: 0, grades: game.power.lots, carries: game.power.carries };
+    if (color === "fire")
+      return { color, dots: 0, grades: city.tiles.map((_, at) => (land(at).covered ? 1 : 0)) };
     const { grades, dots } = LAYERS[color];
     return { color, dots, grades: city.tiles.map((_, at) => gradeOf(land(at)[color], grades)) };
   });
@@ -111,6 +115,8 @@
     void game.edits;
     return !roadsNear(city, area).next().done;
   };
+  /** What each kind of station does for the lots it reaches. */
+  const DOES = { police: "Cuts crime", fire: "Covers buildings" };
   /** What is on the selected lot, how good its land is and why, and how it is doing if something can grow there. */
   const lot = $derived.by(() => {
     void game.edits;
@@ -137,9 +143,11 @@
       });
       return {
         what: NAMES[on],
-        worth: `Reaches ${STATION_REACH} lots and costs ${dollars(STATION_UPKEEP[on])} a month.`,
+        worth: `${DOES[on]} up to ${STATION_REACH} lots away. Costs ${dollars(STATION_UPKEEP[on])} a month.`,
         outlook: joined(station!)
-          ? `Takes up to ${POLICE_CUT} off crime around it.`
+          ? on === "police"
+            ? `Takes up to ${POLICE_CUT} off what crime costs the land.`
+            : "Puts fires out before they spread."
           : `No road within ${ROAD_REACH} lots, so it does nothing.`,
       };
     }
@@ -323,6 +331,14 @@
     if (selected) view = reveal(view, selected, city, screen);
   }
 
+  /** Selects a lot and brings it to the middle of the map. */
+  function goTo(at: number) {
+    if (!view || !screen) return;
+    pick(null);
+    selected = { col: at % city.width, row: Math.floor(at / city.width) };
+    view = center(view, selected, city, screen);
+  }
+
   /** Which of WASD are down, by where they are on the keyboard. */
   const held = new Set<string>();
   const GLIDE = { KeyA: [1, 0], KeyD: [-1, 0], KeyW: [0, 1], KeyS: [0, -1] } as Record<
@@ -373,11 +389,13 @@
     "tool-coal": () => pick("coal"),
     "tool-solar": () => pick("solar"),
     "tool-police": () => pick("police"),
+    "tool-fire": () => pick("fire"),
     "tool-bulldoze": () => pick("bulldoze"),
     "layer-value": show("value"),
     "layer-pollution": show("pollution"),
     "layer-power": show("power"),
     "layer-crime": show("crime"),
+    "layer-fire": show("fire"),
     undo: takeBack,
   };
 
@@ -543,6 +561,15 @@
       </button>
       <button
         type="button"
+        aria-label={COMMANDS["layer-fire"].label}
+        title={tooltip("layer-fire")}
+        aria-pressed={shown === "fire"}
+        onclick={show("fire")}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d={MARKS.fire} /></svg>
+      </button>
+      <button
+        type="button"
         aria-label={COMMANDS["zoom-in"].label}
         title={tooltip("zoom-in")}
         aria-disabled={!!view && view.scale >= CLOSEST}
@@ -577,7 +604,7 @@
           {/each}
         </div>
       {/if}
-      <Alerts {game} onshow={(color) => (shown = color)} />
+      <Alerts {game} onlayer={(color) => (shown = color)} onlot={goTo} />
     </div>
 
     <div class="lot" role="status">
@@ -599,7 +626,7 @@
             {@render howToPlace()}
           {:else if isStation(tool)}
             <span>
-              Cuts crime up to {STATION_REACH} lots away for {dollars(STATION_UPKEEP[tool])} a
+              {DOES[tool]} up to {STATION_REACH} lots away for {dollars(STATION_UPKEEP[tool])} a
               month.
               {#if area && !joined(area)}No road is near enough yet.{/if}
             </span>

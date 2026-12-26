@@ -18,7 +18,7 @@ export const isBig = (land: string): land is Big => land in SIDES;
 export type Plant = keyof typeof PLANTS;
 export const isPlant = (land: string): land is Plant => land in PLANTS;
 /** Those that look after the lots around them. */
-export const STATIONS = ["police"] as const satisfies (keyof typeof STATION_UPKEEP)[];
+export const STATIONS = ["police", "fire"] as const satisfies (keyof typeof STATION_UPKEEP)[];
 export type Station = (typeof STATIONS)[number];
 export const isStation = (land: string): land is Station => land in STATION_UPKEEP;
 
@@ -84,6 +84,8 @@ export type City = {
   /** Days since the city began. */
   day: number;
   money: Money;
+  /** The fire burning now: how many more days, and every lot it has reached. */
+  fire: { left: number; lots: number[] } | null;
 };
 
 /** Counted from 0, starting at the top left. */
@@ -158,4 +160,5 @@ export const newCity = (name: string): City => ({
   sizes: noBuildings(64, 64),
   day: 0,
   money: newMoney(),
+  fire: null,
 });

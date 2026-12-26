@@ -4,6 +4,7 @@ import {
   CRIME_REACH,
   CRIME_STEP,
   DAYS_IN_YEAR,
+  MOST_OWED,
   PARK_STEP,
   POLICE_CUT,
   PRICES,
@@ -14,12 +15,12 @@ import { undo } from "./build";
 import { bigBuildings, isZone, type City } from "./city";
 import { fromFiles, toFiles } from "./kings";
 import { landOf } from "./land";
-import { expected } from "./money";
+import { expected, total } from "./money";
 import { powerOf } from "./power";
 import { crimeIn, demand, outlook, tick } from "./simulate";
 import { coverOf } from "./stations";
-import { cityOf, guarded, powered, streets } from "./test-city";
-import { drag, months, people } from "./test-player";
+import { cityOf, fireproof, guarded, powered, streets } from "./test-city";
+import { careful, drag, months, people } from "./test-player";
 
 const years = (city: City, count: number) => {
   for (let day = 0; day < count * DAYS_IN_YEAR; day++) tick(city);
@@ -117,7 +118,7 @@ test("a small town has no crime, and a big crowded one is held back by it until 
 
 /** A full city, far too crowded for its land once there is crime. */
 function crowded(): City {
-  const city = powered(streets(43, "HHSWHW", true));
+  const city = fireproof(powered(streets(43, "HHSWHW", true)));
   city.sizes = city.tiles.map((on) => (isZone(on) ? 3 : 0));
   city.money.funds = 1e9;
   return city;
@@ -148,7 +149,7 @@ test("a lot does what it says about crime, and says what would help", () => {
       tick(city);
       city.sizes.forEach((size, at) => {
         if (size > before[at]!) expect(says[at]).toMatch(/^Wanted/);
-        if (size < before[at]!) expect(says[at]).toMatch(/^Shrinking/);
+        if (size < before[at]!) expect(says[at]).toMatch(/^(Shrinking|On fire)/);
       });
       for (const each of says) said.add(each);
     }
@@ -175,4 +176,40 @@ test("Works don't mind crime", () => {
   );
   expect(works.length).toBeGreaterThan(10);
   for (const says of works) expect(says).not.toMatch(/crime|police|land/);
+});
+
+test("a careful city does best with stations where they help, and they cost a good part of its taxes", () => {
+  const [helped, never] = [careful(12), careful(12, { stations: "never" })];
+  const { city, first, lowest } = helped;
+  expect(lowest).toBeGreaterThan(500);
+  // Early years don't need any.
+  expect(first.police!.people).toBeGreaterThan(5000);
+  expect(first.fire!.month).toBeGreaterThan(5 * 12);
+  expect(people(city)).toBeGreaterThan(1.15 * people(never.city));
+  const { homes, shops, works, stations } = city.money.last!;
+  const share = -stations / (homes + shops + works);
+  expect(share).toBeGreaterThan(0.08);
+  expect(share).toBeLessThan(0.25);
+  // Not a free gain: whoever builds none has more money, and fewer people.
+  expect(city.money.funds).toBeLessThan(never.city.money.funds);
+  expect(never.city.money.funds).toBeGreaterThan(0);
+});
+
+test("a town that built too many stations gets out of debt within months by clearing them", () => {
+  const city = powered(streets(22, "HHSW", true));
+  years(city, 4);
+  city.money.funds = 1e6;
+  // One plant is enough for it.
+  drag(city, "bulldoze", [0, 22, 21, city.height - 1]);
+  drag(city, "coal", [1, 22, 3, 24]);
+  for (let col = 4; col < 20; col += 2) drag(city, "police", [col, 22, col + 1, 23]);
+  expect(total(expected(city, demand(city)))).toBeLessThan(-500);
+  city.money.funds = 0;
+  months(city, 12);
+  expect(city.money.funds).toBe(-MOST_OWED);
+  drag(city, "bulldoze", [4, 22, 19, 22]);
+  expect(bigBuildings(city)!.map(({ kind }) => kind)).toEqual(["coal"]);
+  let waited = 0;
+  while (city.money.funds < 0 && waited++ < 60) months(city, 1);
+  expect(waited).toBeLessThan(12);
 });

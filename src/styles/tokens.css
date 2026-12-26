@@ -52,6 +52,7 @@
   --color-map-park: light-dark(#4b7f12, #a5d65a);
   --color-map-power: light-dark(#7a6400, #ffe36b);
   --color-map-police: light-dark(#1f5fd6, #7db4ff);
+  --color-map-fire: light-dark(#c23a12, #ff8a5c);
   /* On a road, which is dark in both themes. */
   --color-map-current: #ffe36b;
   --color-map-value: light-dark(#1452e0, #7fb0ff);

@@ -1,6 +1,6 @@
 // What is inside a city's `.kings` files. Text in, text out: reading and writing them is folder.ts's job.
 
-import { BIGGEST, HOLDS, MOST_TAX } from "./balance";
+import { BIGGEST, FIRE_DAYS, FIRE_MOST, HOLDS, MOST_TAX } from "./balance";
 import {
   bigBuildings,
   emptyLand,
@@ -24,7 +24,7 @@ const VERSION = 1;
 /** Add one in any release that adds a field or a file, so an older page never drops what it doesn't know. */
 const FORMAT = 7;
 
-/** The first formats with parks, with power, and with stations in them. */
+/** The first formats with parks, with power, and with stations and fires in them. */
 const PARKS_FROM = 5;
 const POWER_FROM = 6;
 const STATIONS_FROM = 7;
@@ -87,6 +87,7 @@ const LETTERS: Record<Land, string> = {
   coal: "C",
   solar: "L",
   police: "G",
+  fire: "F",
 };
 const LANDS = new Map(Object.entries(LETTERS).map(([land, letter]) => [letter, land as Land]));
 
@@ -150,6 +151,18 @@ function fromMoney({ format, funds, tax, ...rest }: Fields): Money {
   };
 }
 
+/** Refuses anything that no fire can be. */
+function fromFire(fire: unknown, lots: number): City["fire"] {
+  if (fire === null) return null;
+  if (!isFields(fire) || !isWhole(fire.left, 1, FIRE_DAYS) || !Array.isArray(fire.lots))
+    throw unreadable(BUILDINGS);
+  const on = fire.lots as unknown[];
+  if (!on.length || on.length > FIRE_MOST || new Set(on).size < on.length)
+    throw unreadable(BUILDINGS);
+  if (!on.every((at) => isWhole(at, 0, lots - 1))) throw unreadable(BUILDINGS);
+  return { left: fire.left, lots: on as number[] };
+}
+
 /** One line of text for each row of the map, a letter a tile. */
 const toRows = ({ width, height }: City, letters: string): string[] =>
   Array.from({ length: height }, (_, row) => letters.slice(row * width, (row + 1) * width));
@@ -176,11 +189,11 @@ function fromRows<T>(
 }
 
 export function toFiles(city: City): Files {
-  const { name, seed, width, height, day, tiles, sizes, money } = city;
+  const { name, seed, width, height, day, tiles, sizes, money, fire } = city;
   return {
     "city.kings": write({ name, seed, width, height, day }),
     [MAP]: write({ tiles: toRows(city, tiles.map((land) => LETTERS[land]).join("")) }),
-    [BUILDINGS]: write({ sizes: toRows(city, sizes.join("")) }),
+    [BUILDINGS]: write({ sizes: toRows(city, sizes.join("")), fire }),
     [MONEY]: write(money),
   };
 }
@@ -222,10 +235,14 @@ export function fromFiles(files: Files, folder: string): City {
   const fits = (size: number, land: Land) => size === 0 || (isZone(land) && size in HOLDS[land]);
   if (!sizes.every((size, at) => fits(size, tiles[at]!))) throw unreadable(BUILDINGS);
 
+  // Before there were fires, nothing could be burning.
+  const older = !buildings || (buildings.format as number) < STATIONS_FROM;
+  const fire = older ? null : fromFire(buildings.fire, tiles.length);
+
   const saved = all[MONEY];
   if (!saved && format >= 4) throw new Refused(`${MONEY} is missing.`);
   const money = saved ? fromMoney(saved) : newMoney();
-  const city = { name, seed, width, height, tiles, sizes, day, money };
+  const city = { name, seed, width, height, tiles, sizes, day, money, fire };
   if (!saved) money.funds += helpFor(city, demand(city));
   if (format < POWER_FROM) money.funds = fundsForPower(city);
   return city;
