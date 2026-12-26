@@ -69,16 +69,16 @@ export function makeAll({ town, sprites }: Stage, { plots }: Standing, until: nu
 
 let turn = 0;
 /**
- * While the view turns: makes the pictures that are missing or far off, then paints others again until time runs out, going
- * on where the last frame stopped. The ones left are a step or two behind, which doesn't show in motion. True if none are.
- * Without `must` it only does what it has time for.
+ * While the view turns: makes missing pictures first, then paints others again, until time runs out, going on where the last
+ * frame stopped. The ones left are a step or two behind, which doesn't show in motion. True if none are left.
  */
-export function freshenSome({ town, sprites }: Stage, { plots }: Standing, until: number, must = true): boolean {
+export function freshenSome({ town, sprites }: Stage, { plots }: Standing, until: number): boolean {
   const pieces = new Set<Piece>();
   for (const i of plots) pieces.add(town.pieces[i]!);
-  if (must) for (const piece of pieces) sprites.get(piece, "body");
   const old = [...pieces].filter((piece) => !sprites.isFresh(sprites.find(piece, "body")));
-  old.sort((a, b) => ((a.id - turn) & 0xffff) - ((b.id - turn) & 0xffff));
+  const wait = (piece: Piece) =>
+    (sprites.find(piece, "body").sheet ? 1e6 : 0) + ((piece.id - turn) & 0xffff);
+  old.sort((a, b) => wait(a) - wait(b));
   for (const piece of old) {
     if (performance.now() > until) return false;
     sprites.freshen(piece, "body");
@@ -215,7 +215,7 @@ export function cover(pen: Pen, stage: Stage, i: number, box: Rect, x: number, y
   if (!front.size) return;
   for (const j of [...front].sort((a, b) => rank[a]! - rank[b]!)) {
     const [px, py] = project(look, j % WIDTH, Math.floor(j / WIDTH));
-    const s = sprites.get(town.pieces[j]!, "body");
+    const s = sprites.find(town.pieces[j]!, "body");
     if (!meet(boxOf(s, px, py, look.scale), box)) continue;
     const moved = { x0: box.x0 + x, y0: box.y0 + y, x1: box.x1 + x, y1: box.y1 + y };
     stampPart(pen, s, x + px, y + py, look.scale, moved);

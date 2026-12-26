@@ -195,17 +195,17 @@ export const LOT_COLORS = { homes: "#5fbf97", shops: "#9a86ea", works: "#dfa044"
 export function markLot(pen: Pen, ink: Inks, zone: keyof typeof LOT_COLORS) {
   const color = ink(LOT_COLORS[zone]);
   pen.fillStyle = pen.strokeStyle = color;
-  pen.globalAlpha = 0.25;
+  pen.globalAlpha = 0.1;
   pen.fillRect(0.03, 0.03, 0.94, 0.94);
-  pen.globalAlpha = 0.9;
-  pen.lineWidth = 0.05;
+  pen.globalAlpha = 0.62;
+  pen.lineWidth = 0.035;
   pen.strokeRect(0.055, 0.055, 0.89, 0.89);
-  pen.lineWidth = 0.1;
+  pen.lineWidth = 0.08;
   if (zone === "homes") {
     pen.beginPath();
     pen.arc(0.5, 0.5, 0.2, 0, quarter * 4);
     pen.stroke();
-  } else if (zone === "shops") pen.fillRect(0.31, 0.31, 0.38, 0.38);
+  } else if (zone === "shops") pen.fillRect(0.35, 0.35, 0.3, 0.3);
   else for (const y of [0.27, 0.45, 0.63]) pen.fillRect(0.24, y, 0.52, 0.1);
   pen.globalAlpha = 1;
 }

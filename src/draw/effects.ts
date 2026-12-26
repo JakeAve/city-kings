@@ -272,11 +272,11 @@ export function drawSmoke(frame: Frame, city: City) {
     chimneys(model).forEach(({ place, wide }, n) => {
       const [px, py] = project(look, ...place);
       smoke(frame, x + spot[0] + px, y + spot[1] + py, {
-        color: steam ? (night ? "#76808f" : "#f2f3f4") : night ? "#474b57" : "#77716b",
+        color: steam ? (night ? "#76808f" : "#f2f3f4") : night ? "#4d5260" : "#5a5450",
         seed: i + n,
         rise: steam ? 2 : 1.7,
-        wide: Math.max(0.24, wide * 0.75),
-        strength: steam ? 0.6 : 0.55,
+        wide: Math.max(0.28, wide * 0.8),
+        strength: 0.62,
       });
     });
   }

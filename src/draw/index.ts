@@ -78,7 +78,9 @@ const SPARE = 4;
 const FADE = 700;
 /** Milliseconds a frame can take in all while the view turns. What the rest leaves goes to painting buildings again. */
 const FRAME = 14;
-const LEAST = 2;
+const LEAST = 3;
+/** The very first picture may take longer, because there is nothing to show until then. */
+const FIRST = 60;
 /** The city stands still if no tick has passed for this long, and so do its cars. */
 const PAUSED = 400;
 
@@ -140,7 +142,7 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
   function warm(look: Look, box: Rect, spot: string) {
     if (warmed === spot) return;
     const stage = aimDraft(look, false);
-    if (freshenSome(stage, standing(stage, box), performance.now() + LEAST, false)) warmed = spot;
+    if (freshenSome(stage, standing(stage, box), performance.now() + LEAST)) warmed = spot;
   }
   /** False if some of its buildings are still a little behind the view. */
   function paintDraft(look: Look, faded: boolean, box: Rect, x: number, y: number): boolean {
@@ -149,7 +151,7 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
     ground.prepare(look, box, 0, Infinity);
     const found = standing(draftStage, box);
     const before = performance.now();
-    const done = freshenSome(draftStage, found, before + Math.max(LEAST, FRAME - otherWork));
+    const done = freshenSome(draftStage, found, before + (draftOf || otherWork ? Math.max(LEAST, FRAME - otherWork) : FIRST));
     const after = performance.now();
     paintCity(draftPen, draftStage, found, box, x, y, true);
     otherWork = performance.now() - after + before - start;

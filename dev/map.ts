@@ -1,5 +1,6 @@
 // The map with a made-up full city, to look at and to time. Only for development: the build never sees it.
-// The address sets the view: ?x=60&y=50&zoom=24&yaw=0.7&pitch=0.7&time=night&layer=crime. Drag to move, right-drag to turn.
+// The address sets the view: ?x=60&y=50&zoom=24&yaw=0.7&pitch=0.7&time=night&layer=crime.
+// &robot=600 shows a real city instead, that the robot player has built for so many months. Drag to move, right-drag to turn.
 
 import { HEIGHT, WIDTH } from "../src/balance";
 import {
@@ -15,7 +16,9 @@ import {
   Tile,
 } from "../src/sim/city";
 import { createRenderer, drawMiniMap, drawMiniView, type Layer, type Scene } from "../src/draw";
+import { robot } from "../src/sim/robot";
 import { makeLand } from "../src/sim/terrain";
+import { tick } from "../src/sim/tick";
 
 const params = new URLSearchParams(location.search);
 const number = (key: string, or: number) => Number(params.get(key) ?? or);
@@ -112,11 +115,20 @@ function sample(): City {
   return city;
 }
 
+function robots(months: number): City {
+  // Bare land, because the robot can't clear trees.
+  const city = newCity("Robot", number("seed", 12));
+  city.funds = 5_000_000;
+  city.disasters = false;
+  robot(city, { rail: true })(months);
+  return city;
+}
+
 const canvas = document.querySelector<HTMLCanvasElement>("#map")!;
 const mini = document.querySelector<HTMLCanvasElement>("#mini")!;
 const renderer = createRenderer(canvas);
 const scene: Scene = {
-  city: sample(),
+  city: number("robot", 0) ? robots(number("robot", 0)) : sample(),
   view: {
     x: number("x", 60),
     y: number("y", 50),
@@ -139,18 +151,28 @@ fit();
 const dev = { scene, renderer, before: null as ((now: number) => void) | null, draws: [] as number[], put, place, at };
 Object.assign(window, { dev });
 let miniAt = 0;
+const live = number("robot", 0) > 0;
+let owed = 0;
+let lastFrame = 0;
 function frame(now: number) {
   dev.before?.(now);
   const start = performance.now();
   renderer.draw(scene, now);
   dev.draws.push(performance.now() - start);
   if (dev.draws.length > 2000) dev.draws.length = 0;
-  if (!dev.before) {
+  if (live) {
+    // The real thing at the third speed.
+    owed += Math.min(100, now - lastFrame) / 25;
+    for (; owed >= 1; owed--) tick(scene.city);
+    scene.between = owed;
+    scene.city.news.length = 0;
+  } else if (!dev.before) {
     const ticks = now / 100;
     scene.city.tick = Math.floor(ticks);
     scene.between = ticks % 1;
     for (const actor of scene.city.actors) actor.age = Math.floor(ticks);
   }
+  lastFrame = now;
   if (now - miniAt > 500) {
     miniAt = now;
     const pen = mini.getContext("2d")!;
