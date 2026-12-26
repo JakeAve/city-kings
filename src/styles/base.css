@@ -21,6 +21,11 @@ h3 {
   background: var(--color-surface);
 }
 
+/* A panel that floats over the map. */
+.panel.over {
+  box-shadow: var(--shadow);
+}
+
 .muted {
   color: var(--color-text-muted);
   font-size: var(--text-sm);
@@ -36,7 +41,7 @@ h3 {
 }
 
 .button {
-  min-height: 2.75rem;
+  min-height: var(--size-button);
   padding: 0 var(--space-4);
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-md);
@@ -44,6 +49,23 @@ h3 {
   color: var(--color-text);
   font: var(--weight-bold) var(--text-sm) var(--font-sans);
   cursor: pointer;
+}
+
+.button.small {
+  min-height: var(--size-control);
+  padding: 0 var(--space-3);
+}
+
+/* Only an icon, so it needs an `aria-label`. */
+.button.icon {
+  display: inline-grid;
+  place-items: center;
+  width: var(--size-button);
+  padding: 0;
+}
+
+.button.small.icon {
+  width: var(--size-control);
 }
 
 .button.primary {
@@ -62,12 +84,17 @@ h3 {
   color: var(--color-danger);
 }
 
+.button.danger.sure {
+  background: var(--color-danger);
+  color: var(--color-bg);
+}
+
 .button:hover {
   filter: brightness(1.15);
 }
 
-.button:focus-visible {
-  outline: 3px solid var(--color-accent);
+:focus-visible {
+  outline: var(--focus-ring);
   outline-offset: 2px;
 }
 
@@ -75,6 +102,67 @@ h3 {
   opacity: 0.45;
   filter: none;
   cursor: default;
+}
+
+/* Buttons of which one is chosen. */
+.segments {
+  display: inline-flex;
+  padding: var(--border-width);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+}
+
+.segments .button {
+  border-color: transparent;
+  background: none;
+}
+
+.segments .button[aria-pressed="true"] {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+/* Buttons and settings that open from a button, below or above it. */
+.menu {
+  box-sizing: border-box;
+  max-height: 80vh;
+  padding: var(--space-2);
+  overflow: auto;
+  color: var(--color-text);
+}
+
+.menu .button {
+  display: block;
+  width: 100%;
+  text-align: left;
+}
+
+@supports (position-area: block-end) {
+  .menu {
+    inset: auto;
+    margin: var(--space-3) 0;
+    position-area: block-end span-inline-start;
+    position-try-fallbacks:
+      flip-block,
+      flip-inline,
+      flip-block flip-inline;
+  }
+}
+
+/* For screen readers only. */
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* What is in it has the focus ring. */
+dialog:focus-visible {
+  outline: none;
 }
 
 .actions {
@@ -96,6 +184,20 @@ dialog:modal,
 dialog::backdrop {
   overflow: auto;
   overscroll-behavior: contain;
+}
+
+dialog h2 {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+
+dialog /* What is in it has the focus ring. */
+dialog:focus-visible {
+  outline: none;
+}
+
+.actions {
+  margin-top: var(--space-5);
 }
 
 dialog::backdrop {

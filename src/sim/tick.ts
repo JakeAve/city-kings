@@ -24,6 +24,7 @@ import {
 import { settleYear } from "./money";
 import { spreadPower } from "./power";
 import { judge, newClass, readingOf, recordCount } from "./report";
+import { stepScenario } from "./scenarios";
 import { fadeTraffic, wearRoads } from "./traffic";
 import { closeCivics, stepZones } from "./zones";
 
@@ -52,7 +53,10 @@ export function tick(city: City): void {
     measureCover(city, "fire");
     measureDensity(city);
     measureCrime(city);
-  } else if (phase === 15) stepDisasters(city);
+  } else if (phase === 15) {
+    stepDisasters(city);
+    stepScenario(city);
+  }
   moveActors(city);
 }
 

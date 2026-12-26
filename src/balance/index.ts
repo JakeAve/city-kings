@@ -2,6 +2,7 @@
 export * from "./build";
 export * from "./disasters";
 export * from "./money";
+export * from "./scenarios";
 export * from "./sim";
 export * from "./terrain";
 export * from "./time";
