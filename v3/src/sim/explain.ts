@@ -1,0 +1,162 @@
+import {
+  type BuildingType,
+  type City,
+  density,
+  type Density,
+  type Income,
+  incomeOf,
+  isWater,
+  type RoadKind,
+  roadKind,
+  type Route,
+  Stop,
+  Track,
+  type TrackKind,
+  tripKey,
+  Use,
+  xOf,
+  yOf,
+} from "./city";
+import { type Check, checksFor, isLot, totalsOf } from "./growth";
+import { putUpOf, rateOf, type PutUp } from "./income";
+import { buildingAt } from "./land";
+import { jobTax, taxFrom, ticket, tileUpkeep } from "./money";
+import { layerOf, Layer, tileOf } from "./network";
+import { trackKind } from "./transit";
+import { sizeOf } from "./trips";
+import { type ValueParts, valueParts } from "./value";
+import { layoutOf, lifeOf, rulesOf } from "./world";
+
+const NAMES = {
+  [Use.Empty]: "empty",
+  [Use.Road]: "road",
+  [Use.Homes]: "homes",
+  [Use.Shops]: "shops",
+  [Use.Works]: "works",
+  [Use.Farm]: "farm",
+  [Use.Park]: "park",
+  [Use.Building]: "building",
+} as const;
+
+export interface Explain {
+  tile: number;
+  x: number;
+  y: number;
+  isWater: boolean;
+  is: (typeof NAMES)[Use];
+  track: TrackKind | null;
+  hasStation: boolean;
+  hasBusStop: boolean;
+  /** Dollars a month of everything on this tile, or of the whole building. Fares and ferries aren't in it. */
+  brings: number;
+  costs: number;
+  road?: {
+    kind: RoadKind;
+    /** People a day, by car. */
+    traffic: number;
+    room: number;
+    /** The homes whose people use it, on foot or by bus too. */
+    homes: number[];
+  };
+  building?: { type: BuildingType; x: number; y: number };
+  lot?: {
+    density: Density | null;
+    level: number;
+    /** People, or jobs. */
+    size: number;
+    /** The part of the jobs that is taken. Always 1 for homes. */
+    filled: number;
+    income: Income | null;
+    /** The street it uses, or -1. */
+    street: number;
+    landValue: number;
+    /** The points land value moves toward. */
+    valueParts: ValueParts;
+    /** The highest tax rate they put up with, as a sum, and the rate now. */
+    putsUp: PutUp;
+    tax: number;
+    /** What its next level needs. */
+    next: Check[];
+    crime: number;
+    pollution: number;
+  };
+  /** Where the people of a home go. */
+  work?: { minutes: number; jobless: number; routes: Route[] };
+}
+
+/** Everything about one tile. */
+export function explain(city: City, tile: number): Explain {
+  const [rules, layout, life] = [rulesOf(city), layoutOf(city), lifeOf(city)];
+  const { traffic, surroundings, businesses } = life;
+  const use = city.use[tile]! as Use;
+  const answer: Explain = {
+    tile,
+    x: xOf(tile),
+    y: yOf(tile),
+    isWater: isWater(city, tile),
+    is: NAMES[use],
+    track: city.track[tile] === Track.None ? null : trackKind(city, tile),
+    hasStation: (city.stops[tile]! & Stop.Station) !== 0,
+    hasBusStop: (city.stops[tile]! & Stop.Bus) !== 0,
+    brings: taxFrom(city, rules, layout, life, tile) / 12,
+    costs: tileUpkeep(city, rules, tile) / 12,
+  };
+  if (use === Use.Road) {
+    const homes = new Set<number>();
+    for (const trips of [city.work, city.shop])
+      for (const [key, { routes }] of trips)
+        if (routes.some(({ path }) => path.some((at) => isOnStreet(at) && tileOf(at) === tile)))
+          homes.add(key >> 1);
+    answer.road = {
+      kind: roadKind(city, tile),
+      traffic: layout.net.load[tile]!,
+      room: layout.net.room[tile]!,
+      homes: [...homes],
+    };
+  }
+  const building = buildingAt(city, rules, tile);
+  if (building) {
+    answer.building = { ...building };
+    answer.costs += rules.buildings[building.type].upkeep / 12;
+    const firm = layout.firms.find((each) => each.building === building);
+    if (firm?.business) {
+      const { served, can } = businesses.trade[firm.business];
+      const sizes = rules.business.sizes;
+      const share = sizes[building.type as keyof typeof sizes].serves / can;
+      const visitors = served * share * ticket(city, rules, firm.business);
+      answer.brings += (visitors + jobTax(city, rules, life, firm)) / 12;
+    }
+  }
+  if (use < Use.Homes || use > Use.Farm) return answer;
+
+  const street = layout.streets.door[tile]!;
+  const isHome = use === Use.Homes;
+  const putsUp = use === Use.Farm ? {} : putUpOf(city, rules, layout, life, tile);
+  const limit = Object.values(putsUp).reduce((sum, n) => sum + n, 0);
+  const totals = totalsOf(city, rules, layout, life);
+  const canGrow = isLot(use) && street >= 0;
+  answer.lot = {
+    density: use === Use.Farm ? null : density(city, tile),
+    level: city.level[tile]!,
+    size: sizeOf(city, rules, tile),
+    filled: isHome ? 1 : street < 0 ? 0 : traffic.staffed[street]!,
+    income: isHome && city.level[tile] ? incomeOf(city, tile) : null,
+    street,
+    landValue: city.value[tile]!,
+    valueParts: valueParts(city, rules, layout, life, tile),
+    putsUp,
+    tax: rateOf(city, tile),
+    next: canGrow ? checksFor(city, rules, layout, life, totals, tile, limit) : [],
+    crime: surroundings.crime[tile]!,
+    pollution: surroundings.pollution[tile]!,
+  };
+  if (isHome)
+    answer.work = {
+      minutes: traffic.minutes[tile]!,
+      jobless: traffic.jobless[tile]!,
+      routes: [true, false].flatMap((car) => city.work.get(tripKey(tile, car))?.routes ?? []),
+    };
+  return answer;
+}
+const STREET: Layer[] = [Layer.Car, Layer.Foot, Layer.Bus];
+const isOnStreet = (at: number) => STREET.includes(layerOf(at));

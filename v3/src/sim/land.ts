@@ -1,0 +1,160 @@
+import type { Rules } from "../balance";
+import {
+  type At,
+  type Building,
+  type BuildingType,
+  type City,
+  DENSITIES,
+  type Density,
+  inside,
+  isWater,
+  Stop,
+  tileAt,
+  Track,
+  Use,
+} from "./city";
+import { area, type Plan, refuse, wipe } from "./plan";
+import { isRoad, roadUpkeep } from "./roads";
+import { busUpkeep, ferryUpkeep, trackUpkeep } from "./transit";
+
+export type LotUse = "homes" | "shops" | "works";
+const LOT = { homes: Use.Homes, shops: Use.Shops, works: Use.Works } as const;
+
+/** Nothing stands here: open land, or a lot that is still empty. */
+const isFree = (city: City, i: number) =>
+  !isWater(city, i) &&
+  (city.use[i] === Use.Empty ||
+    (city.level[i] === 0 && city.use[i]! >= Use.Homes && city.use[i]! <= Use.Farm));
+
+/** Marks land. Tiles where it can't be are left out. Land with a building of the same use only changes its density. */
+export function planLots(
+  city: City,
+  rules: Rules,
+  use: LotUse | "farm" | "park",
+  level: Density | null,
+  from: At,
+  to: At,
+): Plan {
+  const all = area(from, to);
+  if (!all) return refuse("That is off the map");
+  const becomes = use === "farm" ? Use.Farm : use === "park" ? Use.Park : LOT[use];
+  const kind = level ? DENSITIES.indexOf(level) + 1 : 0;
+  const tiles = all.filter((i) =>
+    city.use[i] === becomes ? city.kind[i] !== kind : isFree(city, i),
+  );
+  if (!tiles.length) return refuse("There is no free land here");
+  const price = level ? rules.land[level].price : rules.land[use as "farm" | "park"].price;
+  const upkeep = level ? 0 : rules.land[use as "farm" | "park"].upkeep;
+  return {
+    price: price * tiles.length,
+    upkeep: upkeep * tiles.length,
+    why: null,
+    apply: () => {
+      for (const i of tiles) {
+        if (city.use[i] !== becomes) wipe(city, i);
+        city.use[i] = becomes;
+        city.kind[i] = kind;
+      }
+    },
+  };
+}
+
+/** The tiles of a building. It may stick out of the map, so check first. */
+export function plotOf(rules: Rules, { type, x, y }: Building): number[] {
+  const { size } = rules.buildings[type];
+  return area([x, y], [x + size - 1, y + size - 1]) ?? [];
+}
+export const buildingAt = (city: City, rules: Rules, i: number) =>
+  city.use[i] === Use.Building
+    ? city.buildings.find((each) => plotOf(rules, each).includes(i))
+    : undefined;
+
+const needsShore = (type: BuildingType) => type === "pump" || type === "pier";
+
+export function planBuilding(city: City, rules: Rules, type: BuildingType, at: At): Plan {
+  const [x, y] = at;
+  const building: Building = { type, x, y };
+  const { price, upkeep, size } = rules.buildings[type];
+  const tiles = plotOf(rules, building);
+  if (!tiles.length) return refuse("That is off the map");
+  if (type === "hydro") {
+    if (!tiles.every((i) => isWater(city, i) && city.use[i] === Use.Empty))
+      return refuse("A dam stands in open water");
+  } else if (!tiles.every((i) => isFree(city, i)))
+    return refuse(`It needs ${size} by ${size} tiles of free land`);
+  if (needsShore(type)) {
+    const { reach } = rules.shore;
+    let near = false;
+    for (let b = y - reach; b < y + size + reach; b++)
+      for (let a = x - reach; a < x + size + reach; a++)
+        near ||= inside(a, b) && isWater(city, tileAt(a, b));
+    if (!near) return refuse(`It needs water within ${reach} tiles`);
+  }
+  return {
+    price,
+    upkeep,
+    why: null,
+    apply: () => {
+      for (const i of tiles) {
+        wipe(city, i);
+        city.use[i] = Use.Building;
+      }
+      city.buildings.push(building);
+    },
+  };
+}
+
+export type ClearWhat = "surface" | "track" | "bus" | "ferry";
+
+export function planClear(city: City, rules: Rules, what: ClearWhat, from: At, to: At): Plan {
+  const all = area(from, to);
+  if (!all) return refuse("That is off the map");
+  const inIt = new Set(all);
+  let upkeep = 0;
+  let tiles: number[] = [];
+  let apply = () => {};
+  const clearBus = (i: number) => {
+    city.bus[i] = 0;
+    city.stops[i]! &= ~Stop.Bus;
+  };
+  if (what === "ferry") {
+    const gone = city.ferries.filter((ferry) => inIt.has(ferry.from) || inIt.has(ferry.to));
+    tiles = gone.map((ferry) => ferry.from);
+    for (const ferry of gone) upkeep -= ferryUpkeep(rules, ferry);
+    apply = () => {
+      city.ferries = city.ferries.filter((ferry) => !gone.includes(ferry));
+    };
+  } else if (what === "track") {
+    tiles = all.filter((i) => city.track[i] !== Track.None);
+    for (const i of tiles) upkeep -= trackUpkeep(city, rules, i);
+    apply = () => {
+      for (const i of tiles) {
+        city.track[i] = Track.None;
+        city.stops[i]! &= ~Stop.Station;
+      }
+    };
+  } else if (what === "bus") {
+    tiles = all.filter((i) => city.bus[i] || city.stops[i]! & Stop.Bus);
+    for (const i of tiles) upkeep -= busUpkeep(city, rules, i);
+    apply = () => tiles.forEach(clearBus);
+  } else {
+    const gone = city.buildings.filter((each) => plotOf(rules, each).some((i) => inIt.has(i)));
+    const plots = gone.flatMap((each) => plotOf(rules, each));
+    tiles = [...new Set([...all.filter((i) => city.use[i] !== Use.Empty), ...plots])];
+    for (const each of gone) upkeep -= rules.buildings[each.type].upkeep;
+    for (const i of tiles) {
+      if (isRoad(city, i)) upkeep -= roadUpkeep(city, rules, i) + busUpkeep(city, rules, i);
+      if (city.use[i] === Use.Park) upkeep -= rules.land.park.upkeep;
+      if (city.use[i] === Use.Farm) upkeep -= rules.land.farm.upkeep;
+    }
+    apply = () => {
+      for (const i of tiles) {
+        wipe(city, i);
+        clearBus(i);
+      }
+      city.buildings = city.buildings.filter((each) => !gone.includes(each));
+    };
+  }
+  if (!tiles.length) return refuse("There is nothing to clear here");
+  return { price: rules.land.clear * tiles.length, upkeep, why: null, apply };
+}

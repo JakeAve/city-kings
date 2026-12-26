@@ -1,0 +1,107 @@
+import type { Rules } from "../balance";
+import { type City, hash, type Income, incomeOf, INCOMES, Use } from "./city";
+import { quietOf, valueOf, type ValueParts, valueParts } from "./value";
+import type { Layout, Life } from "./world";
+
+/** The highest tax rate the people of a lot put up with, as a sum. */
+export type PutUp = Record<string, number>;
+const sum = (parts: PutUp) => Object.values(parts).reduce((all, n) => all + n, 0);
+const between0And1 = (n: number) => Math.max(0, Math.min(1, n));
+/** People differ, so not all leave at once. */
+const taste = (city: City, rules: Rules, i: number) =>
+  (hash(city.seed, i, 1) * 2 - 1) * rules.income.putUp.spread;
+
+/** What a home gets for its tax, each from 0 to 1. Safety can be below 0. */
+function comforts(
+  city: City,
+  rules: Rules,
+  layout: Layout,
+  life: Life,
+  i: number,
+  parts: ValueParts,
+) {
+  const { at, unknown } = rules.income;
+  const { traffic, surroundings } = life;
+  const isLivedIn = city.level[i]! > 0;
+  return {
+    safe: Math.max(-1, 1 - surroundings.crime[i]! / at.crime),
+    green: between0And1((parts.parks + parts.water) / at.green),
+    near: isLivedIn ? between0And1((at.far - traffic.minutes[i]!) / (at.far - at.near)) : unknown,
+    shops: isLivedIn ? 1 - traffic.shopless[i]! : unknown,
+    calm: quietOf(rules, layout, life, i),
+  };
+}
+export type Comforts = ReturnType<typeof comforts>;
+
+function homePutsUp(city: City, rules: Rules, i: number, income: Income, gets: Comforts): PutUp {
+  const { base } = rules.income.putUp;
+  const weight = rules.income.putUp[income];
+  return {
+    base,
+    taste: taste(city, rules, i),
+    safe: weight.safe * gets.safe,
+    green: weight.green * gets.green,
+    near: weight.near * gets.near,
+    shops: weight.shops * gets.shops,
+    calm: weight.calm * gets.calm,
+  };
+}
+function firmPutsUp(city: City, rules: Rules, layout: Layout, life: Life, i: number): PutUp {
+  const { base, safe, busy, trade } = rules.income.firmPutsUp;
+  const door = layout.streets.door[i]!;
+  const isShops = city.use[i] === Use.Shops;
+  const staffed = life.traffic.staffed[door]!;
+  const full = isShops
+    ? Math.min(staffed, life.traffic.shoppers[door]! + life.businesses.flownIn)
+    : staffed;
+  return {
+    base,
+    taste: taste(city, rules, i),
+    safe: safe * Math.max(-1, 1 - life.surroundings.crime[i]! / rules.income.at.crime),
+    busy: busy * (city.level[i] ? Math.min(1, full) : rules.income.unknown),
+    trade: trade * 100 * life.businesses.boost[isShops ? "shops" : "works"],
+  };
+}
+/** The sum for whoever is on this lot now. */
+export function putUpOf(city: City, rules: Rules, layout: Layout, life: Life, i: number): PutUp {
+  if (city.use[i] !== Use.Homes) return firmPutsUp(city, rules, layout, life, i);
+  const parts = valueParts(city, rules, layout, life, i);
+  const gets = comforts(city, rules, layout, life, i, parts);
+  return homePutsUp(city, rules, i, incomeOf(city, i), gets);
+}
+export const rateOf = (city: City, i: number) =>
+  city.taxes[
+    city.use[i] === Use.Homes ? incomeOf(city, i) : city.use[i] === Use.Shops ? "shops" : "works"
+  ];
+
+/** The income that fits this land value. People already there stay until it is well past a line. */
+function fitting(rules: Rules, value: number, was: number): number {
+  const { low, high, margin } = rules.income.lines;
+  if (!was) return value < low ? 1 : value > high ? 3 : 2;
+  if (was === 2) return value < low - margin ? 1 : value > high + margin ? 3 : 2;
+  if (was === 1) return value > low + margin ? 2 : 1;
+  return value < high - margin ? 2 : 3;
+}
+
+/** A week passes for land value and for who lives where. Gives the highest tax rate each lot puts up with. */
+export function settle(city: City, rules: Rules, layout: Layout, life: Life): Float64Array {
+  const putsUp = new Float64Array(city.value.length);
+  for (const i of layout.streets.lots) {
+    const parts = valueParts(city, rules, layout, life, i);
+    city.value[i]! += (valueOf(rules, parts) - city.value[i]!) * rules.value.speed;
+    if (city.use[i] !== Use.Homes) {
+      if (city.use[i] !== Use.Farm) putsUp[i] = sum(firmPutsUp(city, rules, layout, life, i));
+      continue;
+    }
+    const gets = comforts(city, rules, layout, life, i, parts);
+    const limit = (income: number) => sum(homePutsUp(city, rules, i, INCOMES[income - 1]!, gets));
+    const rate = (income: number) => city.taxes[INCOMES[income - 1]!];
+    let income = (city.natural[i] = fitting(rules, city.value[i]!, city.natural[i]!));
+    // Where the tax is too high for them, people of the income below move in if theirs isn't.
+    while (income > 1 && rate(income) > limit(income) && rate(income - 1) <= limit(income - 1))
+      income--;
+    city.income[i] = income;
+    putsUp[i] = limit(income);
+  }
+  return putsUp;
+}

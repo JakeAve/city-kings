@@ -1,0 +1,39 @@
+import { type At, type City, inside, tileAt, Use } from "./city";
+
+/** What an action would do. `quote` reads it and `act` applies it, so they never disagree. */
+export interface Plan {
+  price: number;
+  /** Change in dollars a year. */
+  upkeep: number;
+  why: string | null;
+  apply: () => void;
+}
+export const refuse = (why: string): Plan => ({ price: 0, upkeep: 0, why, apply: () => {} });
+export const free = (apply: () => void): Plan => ({ price: 0, upkeep: 0, why: null, apply });
+
+const isTile = ([x, y]: At) => Number.isInteger(x) && Number.isInteger(y) && inside(x, y);
+
+/** The tiles of a straight line, or null if it isn't straight or leaves the map. */
+export function line(from: At, to: At): number[] | null {
+  if (!isTile(from) || !isTile(to) || (from[0] !== to[0] && from[1] !== to[1])) return null;
+  return area(from, to);
+}
+/** The tiles between two corners, or null if it leaves the map. */
+export function area(from: At, to: At): number[] | null {
+  if (!isTile(from) || !isTile(to)) return null;
+  const tiles: number[] = [];
+  const stepX = to[0] < from[0] ? -1 : 1;
+  const stepY = to[1] < from[1] ? -1 : 1;
+  for (let y = from[1]; y !== to[1] + stepY; y += stepY)
+    for (let x = from[0]; x !== to[0] + stepX; x += stepX) tiles.push(tileAt(x, y));
+  return tiles;
+}
+
+/** Takes away what stands on a tile, but not its tracks. */
+export function wipe(city: City, i: number) {
+  city.use[i] = Use.Empty;
+  city.kind[i] = 0;
+  city.level[i] = 0;
+  city.income[i] = 0;
+  city.natural[i] = 0;
+}

@@ -1,0 +1,21 @@
+/** Stadiums, runways and piers. `most` is the price at which nobody comes: dollars a year for 1,000 served a day. `boost` is the share added when everyone is served. */
+export const business = {
+  /** The part of `most` a new city asks. */
+  price: 0.25,
+  stadium: { most: 35, boost: { homes: 0.15, shops: 0.05, works: 0 } },
+  runway: { most: 320, boost: { homes: 0, shops: 0.15, works: 0.04 } },
+  pier: { most: 60, boost: { homes: 0, shops: 0.05, works: 0.2 } },
+  sizes: {
+    stadium1: { jobs: 60, serves: 10_000 },
+    stadium2: { jobs: 150, serves: 25_000 },
+    stadium3: { jobs: 350, serves: 60_000 },
+    runway: { jobs: 500, serves: 4_000 },
+    pier: { jobs: 150, serves: 5_000 },
+  },
+  /** The nearest street must be less than this many tiles from its edge. */
+  reach: 6,
+  /** Flights a day for each filled Shops job and each resident. */
+  flights: { shops: 0.1, low: 0.01, middle: 0.03, high: 0.1 },
+  /** Works sell this much to each filled Shops job at home. The rest goes by sea. */
+  soldHome: 0.3,
+};

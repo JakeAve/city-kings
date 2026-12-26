@@ -1,0 +1,155 @@
+import type { RuleChanges } from "../balance";
+
+export const WIDTH = 120;
+export const HEIGHT = 100;
+export const SIZE = WIDTH * HEIGHT;
+
+// Kinds are saved as their place in these lists. In `City.kind` 0 means none, so there they are one higher.
+export const ROAD_KINDS = ["dirt", "unpainted", "road", "avenue", "highway"] as const;
+export const DENSITIES = ["light", "medium", "heavy"] as const;
+export const INCOMES = ["low", "middle", "high"] as const;
+export type RoadKind = (typeof ROAD_KINDS)[number];
+export type Density = (typeof DENSITIES)[number];
+export type Income = (typeof INCOMES)[number];
+export type TrackKind = "rail" | "subway";
+export type BuildingType =
+  | ("coal" | "gas" | "nuclear" | "solar" | "wind" | "hydro" | "waste" | "biogas" | "pump")
+  | ("police1" | "police2" | "police3" | "fire1" | "fire2" | "fire3")
+  | ("stadium1" | "stadium2" | "stadium3" | "runway" | "pier");
+export type Business = "stadium" | "runway" | "pier";
+export type Taxes = Record<Income | "shops" | "works", number>;
+
+export const Ground = {
+  Land: 0,
+  Water: 1,
+} as const;
+export type Ground = (typeof Ground)[keyof typeof Ground];
+export const Use = {
+  Empty: 0,
+  Road: 1,
+  Homes: 2,
+  Shops: 3,
+  Works: 4,
+  Farm: 5,
+  Park: 6,
+  Building: 7,
+} as const;
+export type Use = (typeof Use)[keyof typeof Use];
+export const Track = {
+  None: 0,
+  Rail: 1,
+  Subway: 2,
+} as const;
+export type Track = (typeof Track)[keyof typeof Track];
+/** Bits of `City.stops`. */
+export const Stop = {
+  Station: 1,
+  Bus: 2,
+} as const;
+export type Stop = (typeof Stop)[keyof typeof Stop];
+/** Bits of `City.bus`: which way a route runs over the tile. */
+export const Way = {
+  Across: 1,
+  Down: 2,
+} as const;
+export type Way = (typeof Way)[keyof typeof Way];
+
+export type At = readonly [x: number, y: number];
+export interface Building {
+  type: BuildingType;
+  /** The top left tile. */
+  x: number;
+  y: number;
+}
+export interface Ferry {
+  from: number;
+  to: number;
+}
+/** People who go the same way to the same place. */
+export interface Route {
+  count: number;
+  /** Thirds of a minute, when they chose it. */
+  time: number;
+  /** Nodes of the network from the street at home to the street at the other end. See `network.ts`. */
+  path: number[];
+}
+export interface Trip {
+  count: number;
+  /** How many of them found nothing in reach. */
+  left: number;
+  routes: Route[];
+}
+
+/** Plain data: everything that is saved. Change it only through `act` and `step`. The arrays have one value a tile. */
+export interface City {
+  name: string;
+  seed: number;
+  /** State of the city's own dice. Only `roll` touches it. */
+  dice: number;
+  /** Weeks since the city began. */
+  week: number;
+  funds: number;
+  /** What the last month brought, less what it cost. Null in the first month. */
+  lastMonth: number | null;
+  rules: RuleChanges;
+  /** Percent. */
+  taxes: Taxes;
+  /** Dollars a year for 1,000 riders a day. */
+  fare: number;
+  /** What each business asks, as a part of the price at which nobody comes. */
+  prices: Record<Business, number>;
+
+  ground: Uint8Array;
+  use: Uint8Array;
+  /** The road kind or the density, from 1. */
+  kind: Uint8Array;
+  level: Uint8Array;
+  /** Who lives in a home, from 1, and who would by land value alone. */
+  income: Uint8Array;
+  natural: Uint8Array;
+  value: Float32Array;
+  track: Uint8Array;
+  bus: Uint8Array;
+  stops: Uint8Array;
+  buildings: Building[];
+  ferries: Ferry[];
+  /** By home: see `tripKey`. */
+  work: Map<number, Trip>;
+  shop: Map<number, Trip>;
+}
+
+export const xOf = (i: number) => i % WIDTH;
+export const yOf = (i: number) => Math.floor(i / WIDTH);
+export const tileAt = (x: number, y: number) => y * WIDTH + x;
+export const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < WIDTH && y < HEIGHT;
+export const isWater = (city: City, i: number) => city.ground[i] === Ground.Water;
+export const roadKind = (city: City, i: number) => ROAD_KINDS[city.kind[i]! - 1]!;
+export const density = (city: City, i: number) => DENSITIES[city.kind[i]! - 1]!;
+export const incomeOf = (city: City, i: number): Income => INCOMES[(city.income[i] || 2) - 1]!;
+/** A home has two trips: of people with a car and of people without. */
+export const tripKey = (home: number, hasCar: boolean) => home * 2 + (hasCar ? 0 : 1);
+
+/** Calls `visit` for every tile within `reach` tiles across and down, with its distance on foot. */
+export function around(i: number, reach: number, visit: (tile: number, steps: number) => void) {
+  const [x, y] = [xOf(i), yOf(i)];
+  for (let dy = -reach; dy <= reach; dy++)
+    for (let dx = -reach; dx <= reach; dx++)
+      if (inside(x + dx, y + dy)) visit(tileAt(x + dx, y + dy), Math.abs(dx) + Math.abs(dy));
+}
+
+/** A number from 0 up to 1 from the city's own dice. */
+export function roll(city: City): number {
+  city.dice = (city.dice + 0x6d2b79f5) >>> 0;
+  let t = city.dice;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
+}
+/** A number from 0 up to 1 that depends only on what goes in, so it never uses up the city's dice. */
+export function hash(seed: number, a: number, b = 0): number {
+  let m = seed ^ Math.imul(a + 1, 0x9e3779b1);
+  m = Math.imul(m ^ (m >>> 16), 0x85ebca6b) ^ Math.imul(b + 1, 0xc2b2ae35);
+  m = Math.imul(m ^ (m >>> 15), 0x2c1b3c6d);
+  m = Math.imul(m ^ (m >>> 12), 0x297a2d39);
+  return ((m ^ (m >>> 15)) >>> 0) / 2 ** 32;
+}

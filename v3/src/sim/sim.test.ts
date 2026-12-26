@@ -1,0 +1,94 @@
+import { expect, test } from "vite-plus/test";
+import { act, type Action, type City, newCity, pack, quote, report, step, unpack } from "./index";
+import { forget } from "./world";
+
+const TOWN: Action[] = [
+  { do: "road", kind: "road", from: [40, 40], to: [70, 40] },
+  { do: "road", kind: "road", from: [55, 20], to: [55, 70] },
+  { do: "road", kind: "dirt", from: [40, 50], to: [70, 50] },
+  { do: "zone", use: "homes", density: "medium", from: [40, 37], to: [54, 43] },
+  { do: "zone", use: "shops", density: "medium", from: [56, 37], to: [62, 43] },
+  { do: "zone", use: "works", density: "light", from: [63, 37], to: [70, 43] },
+  { do: "zone", use: "homes", density: "heavy", from: [52, 48], to: [58, 60] },
+  { do: "park", from: [40, 44], to: [45, 46] },
+  { do: "build", type: "gas", at: [72, 38] },
+  { do: "build", type: "police1", at: [47, 45] },
+  { do: "bus", from: [40, 40], to: [70, 40] },
+  { do: "track", kind: "subway", from: [55, 22], to: [55, 68] },
+  { do: "station", at: [55, 41] },
+  { do: "station", at: [55, 58] },
+];
+function town(funds = 100_000): City {
+  const city = newCity({ name: "Test", seed: 7, map: "empty", funds });
+  for (const action of TOWN) expect(act(city, action)).toMatchObject({ ok: true });
+  return city;
+}
+const weeks = (city: City, n: number) => {
+  for (let i = 0; i < n; i++) step(city);
+  return city;
+};
+
+test("a town grows, and people work", () => {
+  const now = report(weeks(town(), 80));
+  expect(now.people).toBeGreaterThan(1_000);
+  expect(now.jobless).toBeLessThan(0.3);
+});
+
+test("the same seed and actions give the same city, also from a file or without its caches", () => {
+  const [a, b] = [weeks(town(), 60), town()];
+  let c = town();
+  for (let i = 0; i < 60; i++) {
+    forget(b);
+    step(b);
+    if (i % 7 === 0) c = unpack(pack(c));
+    report(c);
+    step(c);
+  }
+  expect(pack(b)).toBe(pack(a));
+  expect(pack(c)).toBe(pack(a));
+});
+
+test("people whose road is gone look for another way, and the others stay", () => {
+  const city = weeks(town(), 60);
+  const before = report(city);
+  act(city, { do: "clear", what: "surface", from: [55, 45], to: [55, 45] });
+  act(city, { do: "clear", what: "track", from: [55, 45], to: [55, 45] });
+  const cut = report(city);
+  expect(cut.jobless).toBeGreaterThan(before.jobless);
+  expect(cut.jobless).toBeLessThan(1);
+  for (const trip of city.work.values())
+    for (const { path } of trip.routes) expect(path.map((at) => at % 12_000)).not.toContain(5_455);
+  expect(pack(weeks(unpack(pack(city)), 8))).toBe(pack(weeks(city, 8)));
+});
+
+test("a quote is what an action does, and money adds up", () => {
+  const city = weeks(town(), 43);
+  const road: Action = { do: "road", kind: "avenue", from: [40, 40], to: [75, 40] };
+  const [before, asked] = [report(city), quote(city, road)];
+  expect(pack(city)).toBe(pack(city));
+  expect(act(city, road)).toEqual(asked);
+  expect(city.funds).toBeCloseTo(before.funds - asked.price);
+  expect(report(city).budget.costs.roads - before.budget.costs.roads).toBeCloseTo(asked.upkeep);
+  const funds = city.funds;
+  step(city);
+  expect(city.funds - funds).toBeCloseTo(report(city).budget.net);
+});
+
+test("a city without money can't build", () => {
+  const city = newCity({ name: "Test", seed: 1, map: "empty", funds: 9_000 });
+  expect(act(city, { do: "build", type: "nuclear", at: [80, 80] }).ok).toBe(false);
+});
+
+test("a damaged file is refused", () => {
+  const text = pack(town());
+  expect(() => unpack(text.replace('"week":0', '"week":9'))).toThrow("damaged");
+  expect(() => unpack(text.slice(0, -40))).toThrow("damaged");
+  expect(() => unpack(text.replace("city-kings-3/1", "city-kings-3/0"))).toThrow("version");
+});
+
+test("a city carries changes to the rules, and a wrong name is refused", () => {
+  const start = { name: "Test", seed: 1, map: "empty" } as const;
+  const city = newCity({ ...start, rules: { roads: { road: { price: 11 } } } });
+  expect(quote(city, { do: "road", kind: "road", from: [1, 1], to: [2, 1] }).price).toBe(22);
+  expect(() => newCity({ ...start, rules: { roads: { rode: 1 } } as object })).toThrow("rode");
+});
