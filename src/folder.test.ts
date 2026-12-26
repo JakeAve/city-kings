@@ -570,6 +570,28 @@ test("a city from the first release with power opens exactly as it was saved", a
   await open.close();
 });
 
+test("a city from the first release with stations and fires opens in the middle of its fire", async () => {
+  const names = ["city.kings", "map.kings", "buildings.kings", "money.kings"];
+  const files = Object.fromEntries(
+    names.map((name) => [name, samples[`./samples/format-7/${name}`]!]),
+  );
+  const { root } = folderWith({ "Elm Hill": files });
+  const open = await openCity(root, "Elm Hill");
+  const { city } = open;
+  expect(city).toMatchObject({ name: "Elm Hill", seed: 7, day: 1848 });
+  expect(bigBuildings(city)!.filter(({ kind }) => kind !== "solar")).toEqual([
+    { kind: "police", left: 9, top: 10, right: 10, bottom: 11 },
+    { kind: "fire", left: 18, top: 10, right: 19, bottom: 11 },
+  ]);
+  expect(city.fire).toEqual({ left: 45, lots: [769, 768, 726, 725] });
+  expect(city.money).toMatchObject({
+    funds: 48438,
+    month: { power: 27000, stations: 6300 },
+    last: { power: -1500, stations: -338 },
+  });
+  await open.close();
+});
+
 test("missing files and fields get defaults, and other files are left alone", async () => {
   const { root, fake } = folderWith({
     Old: { "city.kings": kings({}), "notes.txt": "mine", "._city.kings": "\0" },

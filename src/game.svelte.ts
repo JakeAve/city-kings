@@ -123,10 +123,11 @@ export class Game {
     let alarm = false;
     for (; this.#part >= 1 && !ranOut && !alarm; this.#part--) {
       const had = this.city.money.funds;
-      const { lots, bare } = (this.city.fire && this.#blaze()) || { lots: [], bare: 0 };
+      const alight = burning(this.city);
       grew = tick(this.city) || grew;
       ranOut = had >= 0 && this.city.money.funds < 0;
-      if (bare && !this.city.fire) this.burned = lots.filter((at) => !this.city.sizes[at]).length;
+      if (this.fire?.bare && !this.city.fire)
+        this.burned = alight.filter((at) => !this.city.sizes[at]).length;
       alarm = this.#alarm();
     }
     this.day = this.city.day;

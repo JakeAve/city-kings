@@ -129,6 +129,7 @@
   }
 
   svg {
+    display: block;
     width: 1rem;
     fill: none;
     stroke: currentColor;

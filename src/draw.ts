@@ -455,6 +455,7 @@ function drawTiles(
       number,
     ];
     const size = Math.max(line, Math.round(wide));
+    ctx.fillStyle = colors.text;
     for (let row = firstRow; row <= lastRow; row++)
       for (let col = firstCol; col <= lastCol; col++) {
         const land = landAt(scene, col, row);

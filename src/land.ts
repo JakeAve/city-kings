@@ -42,7 +42,7 @@ export type LandValue = {
  * Adds up the sources around a lot, each times how many lots it is nearer than just out of reach. That is the same as
  * adding up the squares of every size around the lot, and `corners` gives a whole square in one go.
  */
-function nearby({ width, height }: City, sources: number[], reach: number) {
+function nearby({ width, height }: City, sources: ArrayLike<number>, reach: number) {
   const across = width + 1;
   /** The total of everything above and to the left of each corner between lots. */
   const corners = new Int32Array(across * (height + 1));
@@ -57,6 +57,24 @@ function nearby({ width, height }: City, sources: number[], reach: number) {
     const col = at % width;
     const row = (at - col) / width;
     let sum = 0;
+    if (col >= reach && row >= reach && col + reach < width && row + reach < height) {
+      // The same without looking for the map's edge, which most lots are far from and a big map has no time for.
+      let topLeft = row * across + col;
+      let [topRight, bottomLeft, bottomRight] = [
+        topLeft + 1,
+        topLeft + across,
+        topLeft + across + 1,
+      ];
+      for (let far = 0; far <= reach; far++) {
+        sum += corners[bottomRight]! - corners[bottomLeft]!;
+        sum -= corners[topRight]! - corners[topLeft]!;
+        topLeft -= across + 1;
+        topRight -= across - 1;
+        bottomLeft += across - 1;
+        bottomRight += across + 1;
+      }
+      return sum;
+    }
     for (let far = 0; far <= reach; far++) {
       const left = Math.max(0, col - far);
       const right = Math.min(width, col + far + 1);
@@ -75,12 +93,18 @@ function nearby({ width, height }: City, sources: number[], reach: number) {
  */
 export function landOf(city: City): (at: number) => LandValue {
   const { tiles, sizes } = city;
-  const dirt = tiles.map((land, at) => {
-    if (land === "works") return sizes[at]!;
-    return isPlant(land) ? PLANTS[land].pollution : 0;
-  });
-  const green = tiles.map((land) => (land === "park" ? 1 : 0));
-  const crowd = tiles.map((land, at) => (land === "homes" || land === "shops" ? sizes[at]! : 0));
+  const [crowd, dirt, green] = [0, 0, 0].map(() => new Uint8Array(tiles.length)) as [
+    Uint8Array,
+    Uint8Array,
+    Uint8Array,
+  ];
+  for (let at = 0; at < tiles.length; at++) {
+    const land = tiles[at]!;
+    if (land === "homes" || land === "shops") crowd[at] = sizes[at]!;
+    else if (land === "works") dirt[at] = sizes[at]!;
+    else if (land === "park") green[at] = 1;
+    else if (isPlant(land)) dirt[at] = PLANTS[land].pollution;
+  }
   const cover = coverOf(city);
   const [crowdNear, dirtNear, parksNear] = [
     nearby(city, crowd, CRIME_REACH),

@@ -64,7 +64,7 @@
   .rail {
     flex: none;
     box-sizing: border-box;
-    width: 14rem;
+    width: 15rem;
     overflow-y: auto;
   }
 

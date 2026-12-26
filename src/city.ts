@@ -114,6 +114,8 @@ export function bigBuildings({
   const taken = new Set<number>();
   for (let at = 0; at < tiles.length; at++) {
     const kind = tiles[at]!;
+    // Most lots are one of these, and asking about them first saves a big map a lot of time.
+    if (kind === "road" || kind === "empty" || isZone(kind)) continue;
     if (!isBig(kind) || taken.has(at)) continue;
     const left = at % width;
     const top = (at - left) / width;
