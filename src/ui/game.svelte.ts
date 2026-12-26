@@ -1,4 +1,10 @@
-import { SPEEDS, STEPS_IN_YEAR, TICKS_IN_STEP } from "../balance";
+import {
+  ADVICE_REPEAT_DANGER,
+  SPEEDS,
+  STEPS_IN_MONTH,
+  STEPS_IN_YEAR,
+  TICKS_IN_STEP,
+} from "../balance";
 import type { Autosave } from "../save/autosave.svelte";
 import { build, planBuild, type Plan } from "../sim/build";
 import { dateOf, stepOf, ZONE_TILES, type City, type News, type Service } from "../sim/city";
@@ -11,7 +17,8 @@ import { setTheme, themeNow, type Theme } from "./settings";
 import { sound } from "./sound.svelte";
 
 export type Speed = 0 | 1 | 2 | 3 | 4;
-export type Toast = News & { id: number };
+/** `shown` is when it came up, by `performance.now()`. */
+export type Toast = News & { id: number; shown: number };
 
 /** The longest real time that one frame makes up for, in milliseconds. */
 const LONGEST_GAP = 250;
@@ -19,8 +26,10 @@ const LONGEST_GAP = 250;
 const BUDGET = 10;
 const MOST_TOASTS = 3;
 const NEWS_KEPT = 50;
-/** How long news that asks nothing of the player stays, in milliseconds. */
-const TOAST_LASTS = 12_000;
+/** How long news stays, in milliseconds. Advice that still holds comes again later. */
+const TOAST_LASTS = { good: 12_000, info: 12_000, warn: 30_000 };
+/** Danger stays until it is closed, or for this many steps of the city, when it is said again if it still holds. */
+const DANGER_LASTS = ADVICE_REPEAT_DANGER * STEPS_IN_MONTH;
 
 const NEWS_SOUNDS: Partial<Record<News["severity"], Effect>> = {
   good: "good",
@@ -96,12 +105,30 @@ export class Game {
     this.news = [...fresh.reverse(), ...this.news].slice(0, NEWS_KEPT);
   }
   #show(news: News): Toast {
-    const toast = { ...news, id: this.#nextToast++ };
+    const toast = { ...news, id: this.#nextToast++, shown: performance.now() };
     const others = this.toasts.filter((each) => each.text !== toast.text);
-    this.toasts = [...others, toast].slice(-MOST_TOASTS);
-    if (toast.severity === "info" || toast.severity === "good")
-      setTimeout(() => this.dismiss(toast.id), TOAST_LASTS);
+    // The oldest goes first, but never a danger to make room for something smaller.
+    while (others.length >= MOST_TOASTS)
+      others.splice(
+        Math.max(
+          0,
+          others.findIndex((each) => each.severity !== "danger"),
+        ),
+        1,
+      );
+    this.toasts = [...others, toast];
+    if (toast.severity !== "danger")
+      setTimeout(() => this.dismiss(toast.id), TOAST_LASTS[toast.severity]);
     return toast;
+  }
+  /** Lets old dangers go, once there was time to read them. */
+  #forget() {
+    const [step, now] = [stepOf(this.city), performance.now()];
+    const isOver = (toast: Toast) =>
+      toast.severity === "danger" &&
+      step - toast.step >= DANGER_LASTS &&
+      now - toast.shown >= TOAST_LASTS.warn;
+    if (this.toasts.some(isOver)) this.toasts = this.toasts.filter((toast) => !isOver(toast));
   }
   /** Answers something the player just did. It isn't news, so it isn't kept, and only the last one shows. */
   #answer(text: string) {
@@ -181,7 +208,10 @@ export class Game {
       tick(city);
     }
     this.between = due;
-    if (stepOf(city) !== step || city.news.length) this.#look();
+    if (stepOf(city) !== step || city.news.length) {
+      this.#look();
+      this.#forget();
+    }
     if (city.tick !== from) this.#autosave.aged();
   }
 }

@@ -150,7 +150,7 @@
 
   <div class="columns">
     <div class="side">
-      <NewCity ready={!!folder && !busy} onstart={start} />
+      <NewCity ready={!!folder && !busy} taken={(cities ?? []).map(nameOf)} onstart={start} />
       <Scenarios ready={!!folder && !busy} onstart={start} />
     </div>
 

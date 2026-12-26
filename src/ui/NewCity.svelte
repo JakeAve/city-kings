@@ -7,13 +7,33 @@
   import { wake } from "../sim/tick";
   import { DIFFICULTIES, dollars } from "./text";
 
-  let { ready, onstart }: { ready: boolean; onstart: (city: City) => void } = $props();
+  let {
+    ready,
+    taken,
+    onstart,
+  }: { ready: boolean; taken: string[]; onstart: (city: City) => void } = $props();
 
-  const NAMES = ["Riverton", "Fairbank", "Millbrook", "Eastwick", "Copperfield", "Lakemont"];
+  const NAMES = [
+    "Riverton",
+    "Fairbank",
+    "Millbrook",
+    "Eastwick",
+    "Copperfield",
+    "Lakemont",
+    "Ashford",
+    "Pinehurst",
+    "Marlow",
+    "Stonebridge",
+    "Halden",
+    "Westerly",
+  ];
 
   const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0]!;
   let seed = $state(newSeed());
-  let name = $state(NAMES[newSeed() % NAMES.length]!);
+  const first = newSeed() % NAMES.length;
+  const names = [...NAMES.slice(first), ...NAMES.slice(0, first)];
+  let typed = $state<string | null>(null);
+  const name = $derived(typed ?? names.find((each) => !taken.includes(each)) ?? names[0]!);
   let difficulty = $state<Difficulty>(0);
 
   function found(called: string): City {
@@ -48,7 +68,7 @@
     <label class="field">
       <span class="muted">Name</span>
       <input
-        bind:value={name}
+        bind:value={() => name, (value) => (typed = value)}
         required
         maxlength={LONGEST_NAME}
         pattern=".*\S.*"
