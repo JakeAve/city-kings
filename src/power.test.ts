@@ -427,7 +427,7 @@ test("a careful city can afford power, grows, and has far less left over", () =>
   expect(lowest).toBeGreaterThan(500);
   expect(people(city)).toBeGreaterThan(80_000);
   expect(plants).toBeGreaterThan(15);
-  expect(full).toBeLessThan(9 * 12);
+  expect(full).toBeLessThan(10 * 12);
   const { homes, shops, works, power } = city.money.last!;
   const share = -power / (homes + shops + works);
   expect(share).toBeGreaterThan(0.15);

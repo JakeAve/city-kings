@@ -137,6 +137,34 @@ export const CRIME_GRADES = [
 /** How many Homes and Shops out of reach of the police have to have crime before the city is told. */
 export const CRIME_NOTICE = 10;
 
+/** How many trips a day a road carries. At this many it is full, and takes twice as long. */
+export const ROAD_CARRIES = 4000;
+/** How many minutes a lot of road takes at worst. An empty one takes 1. */
+export const SLOWEST_ROAD = 6;
+/** How many people travel to each job in a day. Half of all people go to Shops and half to Works, so this is balanced. */
+export const TRIPS_PER_JOB = 2;
+/** When there are too few jobs for that, each has room for this many times its share. */
+export const TRIPS_SPARE = 1.1;
+/** In how many parts people set out, each seeing how full the ones before left the roads. More is smoother, and slower. */
+export const TRIP_PARTS = 3;
+/** How many minutes a trip can take before it costs the land anything. */
+export const TRIP_FREE = 30;
+/** What each minute more takes off the land value of Homes and Shops, and the most it ever takes. */
+export const TRIP_STEP = 1;
+export const TRAFFIC_MOST = 40;
+/** What a road is called, by the part of what it carries that is in use. */
+export const ROAD_GRADES = [
+  { from: 0, name: "Quiet" },
+  { from: 0.5, name: "Busy" },
+  { from: 0.8, name: "Nearly full" },
+  { from: 1, name: "Jammed" },
+] as const;
+/** The biggest a building gets, and stays, if its roads lead to no jobs, or to no people. */
+export const CUT_OFF_SIZE = 1;
+/** How many buildings traffic has to hold back, and how many have to be cut off, before the city is told. */
+export const TRAFFIC_NOTICE = 40;
+export const CUT_OFF_NOTICE = 5;
+
 /** The biggest a building gets, and stays, where no fire station reaches it. */
 export const UNCOVERED_SIZE = 3;
 /** How many people a city has before fires start. Until then nobody needs a fire station. */

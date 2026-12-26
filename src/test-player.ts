@@ -1,12 +1,21 @@
-import { DAYS_IN_MONTH, HOLDS, PRICES, SIDES, STATION_REACH, UNCOVERED_SIZE } from "./balance";
+import {
+  DAYS_IN_MONTH,
+  HOLDS,
+  PRICES,
+  SIDES,
+  STATION_REACH,
+  TRAFFIC_NOTICE,
+  UNCOVERED_SIZE,
+} from "./balance";
 import { build, type Tool } from "./build";
 import { isIn, STATIONS, ZONES, type Big, type City, type Station, type Zone } from "./city";
 import { biggest, landOf, type LandValue } from "./land";
 import { priceOf } from "./money";
 import { powerOf } from "./power";
-import { demand, tick } from "./simulate";
+import { demand, jamsIn, tick } from "./simulate";
 import { around } from "./stations";
 import { cityOf } from "./test-city";
+import { trafficOf } from "./traffic";
 
 export const people = (city: City) => demand(city).homes.has;
 
@@ -34,18 +43,28 @@ const BLOCK = 13 * PRICES.road + 36 * PRICES.homes;
  * six rows of blocks, Works and plants in the lower three. Once the map is full they swap blocks a zone has too many of
  * for one that is short, and add a park to each block of Homes and Shops.
  *
- * `stations` says when they buy one: where it helps at least 60 lots, never, or for any lot at all.
+ * `stations` says when they buy one: where it helps at least 60 lots, never, or for any lot at all. `streets` says whether every
+ * street leads to the Works or a single one does, and `widen` whether they turn full roads into main roads.
  */
 export function careful(
   years: number,
-  { tax = 10, plant = "coal" as Big, stations = "where they help" as Stations } = {},
+  {
+    tax = 10,
+    plant = "coal" as Big,
+    stations = "where they help" as Stations,
+    streets = "joined" as "joined" | "one link",
+    widen = false,
+  } = {},
 ) {
   const city = cityOf(...Array<string>(64).fill(".".repeat(64)));
   city.money.tax = tax;
   const columns = (rows: number[]) =>
     Array.from({ length: ACROSS }, (_, col) => rows.map((row) => row * ACROSS + col)).flat();
-  // The row next to the Works fills last.
-  const clean = [...columns([4, 3, 2, 1, 0]), ...columns([5])];
+  // Each column goes from the Works up, so every street leads there. With one link, the row next to them fills last.
+  const clean =
+    streets === "joined"
+      ? columns([5, 4, 3, 2, 1, 0])
+      : [...columns([4, 3, 2, 1, 0]), ...columns([5])];
   const dirty = columns([6, 7, 8]);
   /** What each block is for, in the order they were built. */
   const used = new Map<number, Zone | "plants">();
@@ -139,6 +158,15 @@ export function careful(
     const { last } = city.money;
     const reserve = last ? -3 * (last.roads + last.parks + last.power + last.stations) : 0;
     const canPay = (cost: number) => city.money.funds >= cost + reserve;
+    if (widen) {
+      const traffic = trafficOf(city);
+      if (jamsIn(city, landOf(city, traffic), traffic).held >= TRAFFIC_NOTICE)
+        for (const [at, full] of traffic.full.entries())
+          if (full >= 1 && canPay(PRICES.main)) {
+            const [col, row] = [at % 64, Math.floor(at / 64)];
+            drag(city, "main", [col, row, col, row]);
+          }
+    }
     for (let turns = 0; ; turns++) {
       const now = demand(city);
       const { needs, makes } = powerOf(city);

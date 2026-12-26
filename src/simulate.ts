@@ -3,6 +3,7 @@
 
 import {
   CATCH_UP,
+  CUT_OFF_SIZE,
   DAYS_IN_MONTH,
   DAYS_IN_YEAR,
   FASTEST,
@@ -31,6 +32,7 @@ import { burn } from "./fire";
 import { biggest, landOf, type LandValue } from "./land";
 import { passDay } from "./money";
 import { NOT_JOINED, POWERED, powerOf, type Power } from "./power";
+import { NO_ROAD, trafficOf, type Traffic } from "./traffic";
 
 export type Demand = {
   /** People in Homes, jobs in Shops and Works. */
@@ -79,18 +81,9 @@ export function nearRoad({ width, height, tiles }: City, at: number): boolean {
 const pace = (gap: number, zone: Zone, lots: number) =>
   Math.min(FASTEST, (Math.max(0, gap) * CATCH_UP) / (lots * HOLDS[zone][1]));
 
-/**
- * Which lots have a road close enough, and how many each zone has of them. The rest don't count, or zoning a lot of land
- * early would slow down the others.
- */
-function reached(city: City) {
-  const near = city.tiles.map((land, at) => isZone(land) && nearRoad(city, at));
-  const lots = { homes: 0, shops: 0, works: 0 };
-  city.tiles.forEach((land, at) => {
-    if (near[at] && isZone(land)) lots[land]++;
-  });
-  return { near, lots };
-}
+/** How many lots of a zone have a road close enough. The rest don't count, or zoning a lot of land early would slow down the others. */
+const lotsNear = (city: City, zone: Zone) =>
+  city.tiles.reduce((lots, land, at) => (land === zone && nearRoad(city, at) ? lots + 1 : lots), 0);
 
 /** How much more power a lot would use one size bigger. */
 const moreFor = (zone: Zone, size: number) => POWER_USE[zone][size + 1]! - POWER_USE[zone][size]!;
@@ -100,16 +93,17 @@ export function tick(city: City): boolean {
   const { seed, day, tiles, sizes } = city;
   // Everything is decided from the city as the day began, so no lot can matter to a later one.
   const today = demand(city);
-  const { near, lots } = reached(city);
+  const traffic = trafficOf(city);
+  const { near, reach } = traffic;
   const grow = { homes: 0, shops: 0, works: 0 };
   const shrink = { homes: 0, shops: 0, works: 0 };
   for (const zone of ZONES) {
     const { has, wants, most } = today[zone];
-    grow[zone] = pace(wants - has, zone, lots[zone]);
-    shrink[zone] = pace(has - most, zone, lots[zone]) * SHRINK_PACE;
+    grow[zone] = pace(wants - has, zone, near[zone]);
+    shrink[zone] = pace(has - most, zone, near[zone]) * SHRINK_PACE;
   }
 
-  const landAt = landOf(city);
+  const landAt = landOf(city, traffic);
   const power = powerOf(city);
   /** Lots that would grow today if there is enough power for them all. */
   const hopeful: { at: number; more: number; luck: number }[] = [];
@@ -121,9 +115,9 @@ export function tick(city: City): boolean {
     // Nothing else happens to a building on fire.
     if (luck >= FASTEST || city.fire?.lots.includes(at)) continue;
     const size = sizes[at]!;
-    const { value, calm, covered } = landAt(at);
-    const fits = near[at]! && size <= biggest(land, calm + LAND_SLACK, true);
-    if (fits && size < biggest(land, value, covered) && luck < grow[land] / (size + 1)) {
+    const { value, calm, covered, cutOff } = landAt(at);
+    const fits = reach[at] !== NO_ROAD && size <= biggest(land, calm + LAND_SLACK, true);
+    if (fits && size < biggest(land, value, covered, cutOff) && luck < grow[land] / (size + 1)) {
       const more = moreFor(land, size);
       if (!more || power.lots[at] === POWERED) {
         hopeful.push({ at, more, luck });
@@ -131,7 +125,7 @@ export function tick(city: City): boolean {
       }
     }
     const powerless = POWER_USE[land][size]! > 0 && power.lots[at] !== POWERED;
-    const neglected = powerless || size > biggest(land, value + LAND_SLACK, covered);
+    const neglected = powerless || size > biggest(land, value + LAND_SLACK, covered, cutOff);
     const pace = fits
       ? Math.max(shrink[land], neglected ? NEGLECT_PACE : 0)
       : FASTEST * SHRINK_PACE;
@@ -184,8 +178,8 @@ export function lacking(
   const landAt = landOf(city);
   const most = (zone: Zone): Lack => {
     const fits = (at: number) => {
-      const { value, covered } = landAt(at);
-      return nearRoad(city, at) && sizes[at]! < biggest(zone, value, covered);
+      const { value, covered, cutOff } = landAt(at);
+      return nearRoad(city, at) && sizes[at]! < biggest(zone, value, covered, cutOff);
     };
     const count = (some: number[]) => some.filter(fits).length;
     const [supply, road] = [count(could[zone].supply), count(could[zone].road)];
@@ -194,6 +188,19 @@ export function lacking(
     return supply >= road ? "supply" : "road";
   };
   return { homes: most("homes"), shops: most("shops"), works: most("works") };
+}
+
+/**
+ * What keeps a building of this size on this land from getting bigger, or null if it is neither of these. Crime and traffic can
+ * both be there, and then it is the one that costs the land more.
+ */
+export function heldBy(
+  zone: Zone,
+  size: number,
+  { value, calm, crime, traffic, covered }: LandValue,
+): "crime" | "traffic" | null {
+  if (size < biggest(zone, value, covered) || size >= biggest(zone, calm, covered)) return null;
+  return traffic > crime ? "traffic" : "crime";
 }
 
 /** Homes and Shops with crime that a police station could do something about. */
@@ -212,10 +219,41 @@ export function crimeIn({ tiles, sizes }: City, landAt: (at: number) => LandValu
     const land = landAt(at);
     if (!land.crime || land.policed) continue;
     crime.some++;
-    const most = biggest(zone, land.value, land.covered);
-    if (sizes[at]! >= most && most < biggest(zone, land.calm, land.covered)) crime.held++;
+    if (heldBy(zone, sizes[at]!, land) === "crime") crime.held++;
   }
   return crime;
+}
+
+/** What traffic does to a city. */
+export type Jams = {
+  /** Homes and Shops that would be bigger, or could get bigger, if trips were shorter, and how many of them full roads slow down. */
+  held: number;
+  jammed: number;
+  /** Buildings whose roads lead to no jobs, or to no people. */
+  cutOff: number[];
+  /** The lot of road that is fullest, and what part of it is in use. */
+  fullest: number;
+  full: number;
+};
+
+export function jamsIn(
+  { tiles, sizes }: City,
+  landAt: (at: number) => LandValue,
+  { full }: Traffic,
+): Jams {
+  const jams: Jams = { held: 0, jammed: 0, cutOff: [], fullest: 0, full: 0 };
+  for (let at = 0; at < tiles.length; at++) {
+    if (full[at]! > jams.full) [jams.fullest, jams.full] = [at, full[at]!];
+    const zone = tiles[at]!;
+    if (!isZone(zone) || !sizes[at]) continue;
+    const land = landAt(at);
+    if (land.cutOff) jams.cutOff.push(at);
+    else if (heldBy(zone, sizes[at]!, land) === "traffic") {
+      jams.held++;
+      if (land.jammed) jams.jammed++;
+    }
+  }
+  return jams;
 }
 
 /** Everything here counts from 0. */
@@ -231,15 +269,19 @@ const LACKING: Record<Zone, string> = {
   works: "not enough people. Add Homes.",
 };
 
+/** What a zone needs a way to. */
+const AWAY: Record<Zone, string> = { homes: "jobs", shops: "Homes", works: "Homes" };
+
 /** Why a zoned lot on this land is or isn't growing, for the player. */
 export function outlook(
   city: City,
   at: number,
   zone: Zone,
   { has, wants, most }: Demand,
-  { value, calm, policed, covered }: LandValue,
+  land: LandValue,
   power: Power,
 ): string {
+  const { value, calm, crime, traffic, minutes, jammed, policed, covered, cutOff } = land;
   const size = city.sizes[at]!;
   if (city.fire?.lots.includes(at)) {
     if (!size) return "Not growing: wait until the fire is out.";
@@ -251,7 +293,12 @@ export function outlook(
     return `Shrinking: this size needs a land value of ${LAND_GRADES[size - 1]!.from - LAND_SLACK}.`;
   // Police can't do more than they do already, but a park still lifts the land.
   const calmer = policed ? "Add parks nearby." : "Build a police station nearby.";
-  if (size > biggest(zone, value + LAND_SLACK, true)) return `Shrinking: too much crime. ${calmer}`;
+  const quicker = jammed ? "The roads are full." : "Put Shops and Works nearer to Homes.";
+  if (size > biggest(zone, value + LAND_SLACK, true))
+    return traffic > crime
+      ? `Shrinking: trips take ${minutes} minutes. ${quicker}`
+      : `Shrinking: too much crime. ${calmer}`;
+  if (cutOff && size > CUT_OFF_SIZE) return `Shrinking: no way by road to ${AWAY[zone]}.`;
   if (size > biggest(zone, value + LAND_SLACK, covered))
     return "Shrinking: this size needs a fire station nearby.";
   const joined = power.lots[at] !== NOT_JOINED;
@@ -263,8 +310,10 @@ export function outlook(
   const taxed = "taxes are too high. Lower them in the budget.";
   if (size && has > most) return `Shrinking: ${usual && has <= usual.most ? taxed : LACKING[zone]}`;
   if (size === HOLDS[zone].length - 1) return "As big as it gets.";
-  if (size >= biggest(zone, value, true) && size < biggest(zone, calm, true))
-    return `Held back by crime. ${calmer}`;
+  if (cutOff && size) return `Not growing: no way by road to ${AWAY[zone]}.`;
+  const held = heldBy(zone, size, { ...land, covered: true });
+  if (held === "crime") return `Held back by crime. ${calmer}`;
+  if (held) return `Held back by traffic: trips take ${minutes} minutes. ${quicker}`;
   if (size >= biggest(zone, value, true))
     return `As big as this land allows. Size ${size + 1} needs ${LAND_GRADES[size]!.from}.`;
   if (size >= biggest(zone, value, covered))
@@ -274,7 +323,7 @@ export function outlook(
     if (more && !joined) return `Not growing: bigger ones need power. ${connect}`;
     if (more > power.spare) return "Not growing: no power to spare. Build another plant.";
     // The few that are still wanted are shared out over every lot of the zone, so one of them can wait for years.
-    const chance = pace(wants - has, zone, reached(city).lots[zone]) / (size + 1);
+    const chance = pace(wants - has, zone, lotsNear(city, zone)) / (size + 1);
     if (chance * SOON >= 1) return "Wanted. It will grow soon.";
     return "Wanted, but only a little. It could take years.";
   }
