@@ -46,7 +46,8 @@
       const sound = createSound();
       const scene = { ...QUIET };
       Object.assign(window, { sound, scene, measureAll });
-      for (const type of ["pointerdown", "pointerup", "keydown"]) addEventListener(type, () => sound.unlock());
+      for (const type of ["pointerdown", "pointerup", "keydown"])
+        addEventListener(type, () => sound.unlock());
       document.addEventListener("visibilitychange", () => sound.hidden(document.hidden));
       setInterval(() => sound.ambience(scene), 250);
 

@@ -30,8 +30,8 @@ export type AmbienceScene = {
 const EARSHOT = 14;
 const TRAIN_EARSHOT = 45;
 const DISASTER_EARSHOT = 30;
-/** How much of the land around must be something for it to be at its loudest: 0.5 is half. */
-const FULL = { city: 0.5, traffic: 0.12, works: 0.3, water: 0.4, disaster: 0.04 };
+/** The average around the view, weighed by nearness, at which each is at its loudest. Measured in cities of 5,000 to 40,000. */
+const FULL = { city: 0.5, traffic: 0.045, works: 0.3, water: 0.4, disaster: 0.04 };
 
 const LOUD: ActorKind[] = ["monster", "tornado", "explosion"];
 const nearness = (distance: number, earshot: number) => Math.max(0, 1 - distance / earshot);
