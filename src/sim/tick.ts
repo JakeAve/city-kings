@@ -1,9 +1,89 @@
+import {
+  DEMAND_STEPS,
+  GROWTH_FADE_STEPS,
+  MONTHS_KEPT,
+  STEPS_IN_MONTH,
+  STEPS_IN_YEAR,
+  TICKS_IN_STEP,
+} from "../balance";
+import { moveActors } from "./actors";
+import { advise } from "./advice";
+import { census } from "./census";
 import type { City } from "./city";
+import { stepOf, tell } from "./city";
+import { updateDemand, updateNeeds } from "./demand";
+import { stepDisasters } from "./disasters";
+import {
+  fadeGrowth,
+  measureCover,
+  measureCrime,
+  measureDensity,
+  measureLandValue,
+  measurePollution,
+} from "./fields";
+import { settleYear } from "./money";
+import { spreadPower } from "./power";
+import { judge, newClass, readingOf, recordCount } from "./report";
+import { fadeTraffic, wearRoads } from "./traffic";
+import { closeCivics, stepZones } from "./zones";
+
+/** Ticks 1 to this of every step are for the zones. */
+const ZONE_TICKS = 8;
 
 /** Moves the city on by one tick. The only way time passes. */
 export function tick(city: City): void {
   city.tick++;
+  const phase = city.tick % TICKS_IN_STEP;
+  const step = stepOf(city);
+  if (phase === 0 && step % STEPS_IN_MONTH === 0) startMonth(city);
+  else if (phase >= 1 && phase <= ZONE_TICKS) stepZones(city, phase - 1, ZONE_TICKS);
+  else if (phase === 9) {
+    recordCount(city, census(city));
+    if (step % DEMAND_STEPS === 0) updateDemand(city);
+  } else if (phase === 10) {
+    fadeTraffic(city);
+    wearRoads(city);
+    if (step % GROWTH_FADE_STEPS === 0) fadeGrowth(city);
+  } else if (phase === 11) spreadPower(city);
+  else if (phase === 12) measurePollution(city);
+  else if (phase === 13) measureLandValue(city);
+  else if (phase === 14) {
+    measureCover(city, "police");
+    measureCover(city, "fire");
+    measureDensity(city);
+    measureCrime(city);
+  } else if (phase === 15) stepDisasters(city);
+  moveActors(city);
+}
+
+function startMonth(city: City) {
+  const counted = census(city);
+  recordCount(city, counted);
+  city.taxSum += city.taxRate;
+  if (stepOf(city) % STEPS_IN_YEAR === 0) {
+    settleYear(city, counted);
+    judge(city, counted);
+    city.years.push(readingOf(city));
+  }
+  updateNeeds(city);
+  closeCivics(city, counted);
+  const reached = newClass(city);
+  if (reached) tell(city, `${city.name} is now a ${reached.toLowerCase()}!`, "good");
+  city.months.push(readingOf(city));
+  if (city.months.length > MONTHS_KEPT) city.months.shift();
+  advise(city, counted);
 }
 
 /** Works out everything that isn't saved. Call once for a new or opened city. */
-export function wake(_city: City): void {}
+export function wake(city: City): void {
+  recordCount(city, census(city));
+  spreadPower(city);
+  measurePollution(city);
+  measureCover(city, "police");
+  measureCover(city, "fire");
+  measureDensity(city);
+  measureLandValue(city);
+  measureCrime(city);
+  updateNeeds(city);
+  if (city.tick === 0) updateDemand(city);
+}
