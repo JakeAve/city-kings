@@ -42,7 +42,7 @@ export const FLOOD_DRIES = 1 / 16;
 /** A flood starts within this many tiles of a building, if any shore is that close. */
 export const FLOOD_REACH = 4;
 
-export const RADIATION_CLEARS = 1 / 4096;
+export const RADIATION_CLEARS = 1 / 1536;
 export const MELTDOWN_SPOTS = 200;
 /** How far from the plant radiation can land, across and down. */
 export const MELTDOWN_SPREAD = [20, 15] as const;

@@ -46,7 +46,7 @@ export const SHOPS_CENTER_SLOPE = 4;
 /** Homes don't grow where pollution is above this. */
 export const HOMES_MAX_POLLUTION = 128;
 /** Homes and Shops don't grow where crime is above this. */
-export const MAX_CRIME = 150;
+export const MAX_CRIME = 130;
 /** Homes need this much density around them to go past houses. */
 export const FLATS_DENSITY = 20;
 /** Land value that Shops need to grow out of each level. */
@@ -122,13 +122,13 @@ export const NATURE_CELL = 4;
 export const NATURE_PER_TILE = 15;
 export const NATURE_MAX = 127;
 /** Land value starts at (BASE - distance to the city's middle, in cells) * SLOPE. */
-export const VALUE_BASE = 28;
+export const VALUE_BASE = 30;
 export const VALUE_SLOPE = 6;
 export const MAX_DISTANCE = 32;
 export const VALUE_MAX = 250;
 /** Crime above VALUE_CRIME takes this much off the land value for each point. */
-export const VALUE_CRIME = 100;
-export const VALUE_CRIME_LOSS = 0.4;
+export const VALUE_CRIME = 60;
+export const VALUE_CRIME_LOSS = 0.6;
 export const CRIME_BASE = 128;
 export const CRIME_TOP = 300;
 export const CRIME_MAX = 250;
