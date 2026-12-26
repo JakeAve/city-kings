@@ -3,16 +3,15 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta http-equiv="refresh" content="0; url=v2/" />
     <title>City Kings</title>
     <link rel="icon" href="v2/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="v2/apple-touch-icon.png" />
-    <!-- The address people share. Link previews don't follow the redirect, so it needs its own tags. -->
+    <!-- The address people share. Link previews need full addresses. -->
     <meta
       name="description"
       content="Build a city and keep it alive through crime, traffic, fires, floods and monsters. It runs in your browser."
     />
-    <link rel="canonical" href="https://jakeave.github.io/city-kings/v2/" />
+    <link rel="canonical" href="https://jakeave.github.io/city-kings/" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="City Kings" />
     <meta property="og:title" content="City Kings" />
@@ -20,7 +19,7 @@
       property="og:description"
       content="Build a city and keep it alive through crime, traffic, fires, floods and monsters. It runs in your browser."
     />
-    <meta property="og:url" content="https://jakeave.github.io/city-kings/v2/" />
+    <meta property="og:url" content="https://jakeave.github.io/city-kings/" />
     <meta property="og:image" content="https://jakeave.github.io/city-kings/v2/og.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
@@ -29,9 +28,84 @@
       content="The City Kings logo and name over a city at night, with lit towers beside a river."
     />
     <meta name="twitter:card" content="summary_large_image" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --font-sans: system-ui, sans-serif;
+        --leading-normal: 1.5;
+        --text-lg: 1.25rem;
+        --space-3: 0.75rem;
+        --space-4: 1rem;
+        --space-6: 2rem;
+        --width-page: 32rem;
+        --radius-lg: 0.875rem;
+        --border-width: 1px;
+        --color-bg: light-dark(#eef2f8, #070b14);
+        --color-surface: light-dark(#ffffff, #101827);
+        --color-text: light-dark(#0c1322, #eef3fc);
+        --color-text-muted: light-dark(#4d5a73, #9aa8c2);
+        --color-border: light-dark(#d3dbe9, #222e45);
+        --color-accent: light-dark(#1452e0, #4d8dff);
+        --color-warn: light-dark(#8a5a00, #ffc24d);
+      }
+      body {
+        max-width: var(--width-page);
+        margin: 0 auto;
+        padding: var(--space-6) var(--space-4);
+        background: var(--color-bg);
+        color: var(--color-text);
+        font-family: var(--font-sans);
+        line-height: var(--leading-normal);
+      }
+      h1 {
+        text-transform: uppercase;
+      }
+      a {
+        display: block;
+        margin-top: var(--space-3);
+        padding: var(--space-4);
+        border: var(--border-width) solid var(--color-border);
+        border-radius: var(--radius-lg);
+        background: var(--color-surface);
+        color: inherit;
+        text-decoration: none;
+      }
+      a:hover,
+      a:focus-visible {
+        border-color: var(--color-accent);
+      }
+      strong {
+        font-size: var(--text-lg);
+      }
+      span {
+        display: block;
+        color: var(--color-text-muted);
+      }
+      .beta {
+        color: var(--color-warn);
+      }
+    </style>
   </head>
   <body>
-    <p><a href="v2/">Play City Kings</a></p>
-    <p><a href="v1/">Play version 1</a></p>
+    <main>
+      <h1>City Kings</h1>
+      <p>Choose a version. Each one keeps its own cities.</p>
+      <a href="v1/">
+        <strong>Version 1</strong>
+        <span
+          >The first one, with a flat map. Saves cities to a folder, in Chrome or Edge on a
+          computer.</span
+        >
+      </a>
+      <a href="v2/">
+        <strong>Version 2</strong>
+        <span>The full game, with a map you can turn, day and night, and scenarios.</span>
+      </a>
+      <a href="v3/">
+        <strong>Version 3</strong>
+        <span class="beta">Beta, unstable</span>
+        <span>The next one, still being built.</span>
+      </a>
+    </main>
   </body>
 </html>
