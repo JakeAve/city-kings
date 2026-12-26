@@ -1,0 +1,206 @@
+import {
+  type Action,
+  act,
+  type At,
+  type BuildingType,
+  type City,
+  DENSITIES,
+  type Density,
+  HEIGHT,
+  newCity,
+  ROAD_KINDS,
+  type RoadKind,
+  type RuleChanges,
+  RULES,
+  SIZE,
+  tileAt,
+  type TrackKind,
+  Use,
+  WIDTH,
+  xOf,
+  yOf,
+} from "../src/sim/index";
+
+export type Lot = "homes" | "shops" | "works" | "farm" | "park";
+/** What is on a lot of a block, and its density. Null leaves it empty. */
+export type LotKind = readonly [Lot, Density?] | null;
+const USES = {
+  homes: Use.Homes,
+  shops: Use.Shops,
+  works: Use.Works,
+  farm: Use.Farm,
+  park: Use.Park,
+} as const;
+const LOTS = Object.keys(USES) as Lot[];
+/** Streets are this far apart in a grid. */
+export const BLOCK = 7;
+
+const isIn = (x: number, y: number) => x >= 0 && y >= 0 && x < WIDTH && y < HEIGHT;
+/** From one number to another by equal steps. */
+export const spread = (from: number, to: number, gap: number) =>
+  Array.from({ length: Math.floor((to - from) / gap) + 1 }, (_, n) => from + n * gap);
+
+/**
+ * Draws a city plan. Later things never cover earlier ones, except that a better road covers a worse one or lots, and a
+ * building covers lots. `actions` then says how a player would build it.
+ */
+export class Pen {
+  readonly use = new Uint8Array(SIZE);
+  readonly kind = new Uint8Array(SIZE);
+  readonly wet = new Uint8Array(SIZE);
+  private readonly built: Action[] = [];
+  private readonly transit: Action[] = [];
+  private readonly stations = new Set<number>();
+
+  /** Water between two corners. Draw it first. */
+  water(x0: number, y0: number, x1: number, y1: number) {
+    for (let y = y0; y <= y1; y++)
+      for (let x = x0; x <= x1; x++) if (isIn(x, y)) this.wet[tileAt(x, y)] = 1;
+  }
+
+  /** A straight road. It leaves out water, unless it is a bridge. */
+  road(x0: number, y0: number, x1: number, y1: number, kind: RoadKind = "road", bridge = false) {
+    const rank = ROAD_KINDS.indexOf(kind) + 1;
+    for (const i of along(x0, y0, x1, y1)) {
+      if (this.wet[i] && !bridge) continue;
+      if (this.use[i] === Use.Building) throw new Error(`A road runs into a building at ${say(i)}`);
+      if (this.use[i] === Use.Road && this.kind[i]! >= rank) continue;
+      this.use[i] = Use.Road;
+      this.kind[i] = rank;
+    }
+  }
+
+  /** Marks the land between two corners that is still empty. */
+  zone(x0: number, y0: number, x1: number, y1: number, lot: Lot, density?: Density) {
+    for (let y = y0; y <= y1; y++)
+      for (let x = x0; x <= x1; x++) {
+        const i = tileAt(x, y);
+        if (!isIn(x, y) || this.wet[i] || this.use[i]) continue;
+        this.use[i] = USES[lot];
+        this.kind[i] = density ? DENSITIES.indexOf(density) + 1 : 0;
+      }
+  }
+
+  /** Streets every 7 tiles, with blocks of 6 by 6 lots between them. */
+  grid(
+    x0: number,
+    y0: number,
+    cols: number,
+    rows: number,
+    lot: (col: number, row: number, x: number, y: number) => LotKind,
+    street: (n: number, down: boolean) => RoadKind = () => "road",
+  ) {
+    const [x1, y1] = [x0 + cols * BLOCK, y0 + rows * BLOCK];
+    for (let c = 0; c <= cols; c++)
+      this.road(x0 + c * BLOCK, y0, x0 + c * BLOCK, y1, street(c, true));
+    for (let r = 0; r <= rows; r++)
+      this.road(x0, y0 + r * BLOCK, x1, y0 + r * BLOCK, street(r, false));
+    for (let y = y0; y < y1; y++)
+      for (let x = x0; x < x1; x++) {
+        const [c, r] = [Math.floor((x - x0) / BLOCK), Math.floor((y - y0) / BLOCK)];
+        const [a, b] = [x - x0 - c * BLOCK - 1, y - y0 - r * BLOCK - 1];
+        const what = a >= 0 && b >= 0 ? lot(c, r, a, b) : null;
+        if (what) this.zone(x, y, x, y, what[0], what[1]);
+      }
+  }
+
+  /** A building at the free spot nearest to x, y. */
+  put(type: BuildingType, x: number, y: number) {
+    const { size } = RULES.buildings[type];
+    let best: At | null = null;
+    // Farther than this and the plan is wrong.
+    let nearest = 20 ** 2 + 1;
+    for (let top = 0; top + size <= HEIGHT; top++)
+      for (let left = 0; left + size <= WIDTH; left++) {
+        const far = (left - x) ** 2 + (top - y) ** 2;
+        if (far < nearest && this.fits(type, size, left, top)) {
+          nearest = far;
+          best = [left, top];
+        }
+      }
+    if (!best) throw new Error(`There is no room for ${type} near ${x}, ${y}`);
+    for (let n = 0; n < size * size; n++) {
+      const i = tileAt(best[0] + (n % size), best[1] + Math.floor(n / size));
+      this.use[i] = Use.Building;
+      this.kind[i] = 0;
+    }
+    this.built.push({ do: "build", type, at: best });
+  }
+  private fits(type: BuildingType, size: number, left: number, top: number) {
+    const isDam = type === "hydro";
+    for (let y = top; y < top + size; y++)
+      for (let x = left; x < left + size; x++) {
+        const i = tileAt(x, y);
+        if (this.use[i] === Use.Road || this.use[i] === Use.Building || !!this.wet[i] !== isDam)
+          return false;
+      }
+    if (type !== "pump" && type !== "pier") return true;
+    const { reach } = RULES.shore;
+    for (let y = top - reach; y < top + size + reach; y++)
+      for (let x = left - reach; x < left + size + reach; x++)
+        if (isIn(x, y) && this.wet[tileAt(x, y)]) return true;
+    return false;
+  }
+
+  /** Tracks, with stations at these places along the line. */
+  track(
+    x0: number,
+    y0: number,
+    x1: number,
+    y1: number,
+    kind: TrackKind,
+    stations: readonly number[] = [],
+  ) {
+    this.transit.push({ do: "track", kind, from: [x0, y0], to: [x1, y1] });
+    for (const n of stations) this.stations.add(x0 === x1 ? tileAt(x0, n) : tileAt(n, y0));
+  }
+  bus(x0: number, y0: number, x1: number, y1: number) {
+    this.transit.push({ do: "bus", from: [x0, y0], to: [x1, y1] });
+  }
+  /** From dock to dock, both in the water. */
+  ferry(x0: number, y0: number, x1: number, y1: number) {
+    this.transit.push({ do: "ferry", from: [x0, y0], to: [x1, y1] });
+  }
+
+  /** How a player would build this plan on land with the same water. */
+  actions(): Action[] {
+    const land: Action[] = [];
+    for (let i = 0; i < SIZE;) {
+      const [use, kind, from] = [this.use[i]!, this.kind[i]!, i];
+      while (++i % WIDTH && this.use[i] === use && this.kind[i] === kind);
+      const line = { from: atOf(from), to: atOf(i - 1) };
+      if (use === Use.Road) land.push({ do: "road", kind: ROAD_KINDS[kind - 1]!, ...line });
+      const lot = LOTS.find((each) => USES[each] === use);
+      if (lot === "farm" || lot === "park") land.push({ do: lot, ...line });
+      else if (lot) land.push({ do: "zone", use: lot, density: DENSITIES[kind - 1]!, ...line });
+    }
+    const stations = [...this.stations].map((i): Action => ({ do: "station", at: atOf(i) }));
+    return [...land, ...this.built, ...this.transit, ...stations];
+  }
+}
+
+const atOf = (i: number): At => [xOf(i), yOf(i)];
+const say = (i: number) => atOf(i).join(", ");
+function along(x0: number, y0: number, x1: number, y1: number): number[] {
+  const [dx, dy] = [Math.sign(x1 - x0), Math.sign(y1 - y0)];
+  const length = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
+  return Array.from({ length: length + 1 }, (_, n) => tileAt(x0 + n * dx, y0 + n * dy));
+}
+
+/** A new city, built from a plan with all the money it needs. Throws if the game doesn't allow a part of it. */
+export function build(
+  name: string,
+  draw: (pen: Pen) => void,
+  seed: number,
+  rules?: RuleChanges,
+): City {
+  const pen = new Pen();
+  draw(pen);
+  const water = [...pen.wet.keys()].filter((i) => pen.wet[i]);
+  const city = newCity({ name, seed, map: water, funds: 1e9, rules });
+  for (const action of pen.actions()) {
+    const { ok, why } = act(city, action);
+    if (!ok) throw new Error(`${name}: ${JSON.stringify(action)}: ${why}`);
+  }
+  return city;
+}
