@@ -30,7 +30,7 @@ Nothing runs while you type in a field (any `input`, `textarea`, `select` or edi
 - `mod+z` is Cmd+Z on a Mac and Ctrl+Z elsewhere. Order is `mod+shift+z`. Shift without `mod` is ignored, so
   write `"?"`, not `"shift+/"`. Alt can't be used, because it types other characters.
 - Leave the browser's keys alone: `mod` with T, N, W, Q, R, L, P, F, `+`, `-` or `0`.
-- The first key in the list is the one shown to the player.
+- The first key in the list is the one shown to the player. Only the zoom keys repeat while held.
 
 ## Focus
 

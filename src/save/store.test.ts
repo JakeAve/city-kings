@@ -47,7 +47,9 @@ test("cities with the same name are kept side by side, and each opens as it was"
   first.city.funds = 5;
   await first.save();
   await first.close();
-  expect((await openCity(dir, "Riverton.city")).city.funds).toBe(5);
+  const again = await openCity(dir, "Riverton.city");
+  expect(again.city.funds).toBe(5);
+  await again.close();
   await deleteCity(dir, "riverton 2.city");
   expect((await listCities(dir)).map((city) => city.head?.funds)).toEqual([5]);
 });

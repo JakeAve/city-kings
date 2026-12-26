@@ -67,11 +67,13 @@
     if (event.key === "Enter" && button) return;
     // Escape closes an open menu, and nothing more.
     if (event.key === "Escape" && document.querySelector(":popover-open")) return;
-    if (event.repeat && event.key === "Enter") return event.preventDefault();
     const busy = on.closest("input, select, textarea") || document.querySelector("dialog:modal");
     // A Mac never says a key came up while Cmd is down.
     if (event.metaKey || event.ctrlKey || event.altKey) map.letGo();
     else if (!busy && map.hold(event.code)) return event.preventDefault();
+    // Holding a key down would pick a tool up and put it down again, over and over.
+    if (event.repeat && !busy && !["+", "=", "-"].includes(event.key))
+      return event.preventDefault();
     runKey(event, actions);
   }
 
