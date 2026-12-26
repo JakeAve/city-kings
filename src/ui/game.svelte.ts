@@ -45,6 +45,7 @@ export class Game {
   /** The last year the player was asked about. */
   #asked: number | null = null;
   #nextToast = 1;
+  #answered = 0;
 
   constructor(city: City, autosave: Pick<Autosave, "changed" | "aged">) {
     this.city = city;
@@ -90,9 +91,10 @@ export class Game {
       setTimeout(() => this.dismiss(toast.id), TOAST_LASTS);
     return toast;
   }
-  /** Answers something the player just did. It isn't news, so it isn't kept. */
+  /** Answers something the player just did. It isn't news, so it isn't kept, and only the last one shows. */
   #answer(text: string) {
-    this.#show({ step: stepOf(this.city), text, severity: "info" });
+    this.dismiss(this.#answered);
+    this.#answered = this.#show({ step: stepOf(this.city), text, severity: "info" }).id;
   }
   dismiss(id: number) {
     this.toasts = this.toasts.filter((each) => each.id !== id);

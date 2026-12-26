@@ -268,6 +268,12 @@
     margin-top: var(--space-2);
   }
 
+  @media (max-width: 48rem) {
+    .graphs {
+      grid-template-columns: 1fr;
+    }
+  }
+
   figure {
     --ink: var(--color-accent);
     margin: 0;
