@@ -91,6 +91,7 @@ export interface City {
   funds: number;
   /** What the last month brought, less what it cost. Null in the first month. */
   lastMonth: number | null;
+  /** Chosen when the city begins. Changing them later does nothing until the city is opened again. */
   rules: RuleChanges;
   /** Percent. */
   taxes: Taxes;

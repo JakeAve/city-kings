@@ -16,7 +16,8 @@ import {
 import { isStreet, pairs } from "./roads";
 import type { Layout } from "./world";
 
-const MINUTE = 3;
+/** The network counts thirds of a minute. */
+export const MINUTE = 3;
 
 /** People who live on a lot, or jobs on it. */
 export function sizeOf(city: City, rules: Rules, i: number): number {
@@ -146,7 +147,7 @@ export function lookForWork(city: City, rules: Rules, layout: Layout): Room {
     if (!count) return;
     const minutes = kind === "work" ? workMinutes : shopMinutes;
     const door = node(Layer.Foot, streets.door[home]!);
-    const { routes, left } = seek(net, places, door, count, hasCar, minutes * MINUTE);
+    const { routes, left } = seek(net, places, door, count, hasCar, Math.round(minutes * MINUTE));
     travel(net, routes, 1);
     places.take(routes);
     trips.set(key, { count, left, routes });
@@ -178,7 +179,7 @@ export function lookForWork(city: City, rules: Rules, layout: Layout): Room {
 export function hiring(city: City, rules: Rules, { net, streets }: Layout, { work: jobs }: Room) {
   // Jobs only get fewer within a week, so where too few were found nobody has to look again.
   const found = new Map<number, number>();
-  const limit = rules.trips.workMinutes * MINUTE;
+  const limit = Math.round(rules.trips.workMinutes * MINUTE);
   // Streets only get busier and jobs fewer while homes grow, so what is out of reach now stays so this week.
   const hasJobs = withinReach(net, jobs, limit);
   return (home: number, newPeople: number): boolean => {

@@ -28,10 +28,10 @@ export interface Network {
   /** The links of node `n` are at `first[n]` up to `first[n + 1]`. */
   first: Int32Array;
   to: Int32Array;
-  extra: Uint8Array;
+  extra: Uint16Array;
   needsCar: Uint8Array;
   /** Time to cross each node when empty, and now. */
-  time: Uint8Array;
+  time: Uint16Array;
   now: Uint16Array;
   room: Float64Array;
   /** People a day. */
@@ -42,7 +42,7 @@ export interface Network {
 /** Collects what each system adds to the network. */
 export class Links {
   readonly links: Link[] = [];
-  readonly time = new Uint8Array(SIZE * LAYERS);
+  readonly time = new Uint16Array(SIZE * LAYERS);
   readonly room = new Float64Array(SIZE * LAYERS).fill(Infinity);
   join(a: number, b: number, time = 0, needsCar = false) {
     this.links.push({ a, b, time, needsCar });
@@ -62,7 +62,7 @@ export function buildNetwork({ links, time, room }: Links, jam: Network["jam"]):
   for (let n = 0; n < SIZE * LAYERS; n++) first[n + 1]! += first[n]!;
   const next = first.slice();
   const to = new Int32Array(links.length * 2);
-  const extra = new Uint8Array(to.length);
+  const extra = new Uint16Array(to.length);
   const needsCar = new Uint8Array(to.length);
   const add = (a: number, b: number, link: Link) => {
     const at = next[a]!++;

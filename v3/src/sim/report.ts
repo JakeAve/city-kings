@@ -5,7 +5,7 @@ import type { Station } from "./cover";
 import { checksFor, isLot, type Need, type Supply, totalsOf } from "./growth";
 import { putUpOf } from "./income";
 import { type Budget, budgetOf } from "./money";
-import { sizeOf } from "./trips";
+import { MINUTE, sizeOf } from "./trips";
 import { layoutOf, lifeOf, rulesOf } from "./world";
 
 /** The whole city in numbers. Shares are from 0 to 1. */
@@ -112,7 +112,7 @@ export function report(city: City): Report {
     putsUp[income] /= Math.max(1, incomes[income]);
 
   const trips = [...city.work.values()].flatMap((trip) =>
-    trip.routes.map(({ time, count }): [number, number] => [time / 3, count]),
+    trip.routes.map(({ time, count }): [number, number] => [time / MINUTE, count]),
   );
   const [half, long] = timesBelow(trips, [0.5, 0.9]);
   const roads = { full: 0, fullest: 0 };
