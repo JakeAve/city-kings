@@ -4,7 +4,7 @@ import { faces, holds } from "../art/shapes";
 import type { Piece } from "./props";
 
 /** Places along the side of one tile that have a height of their own. */
-export const CELLS = 4;
+export const CELLS = 8;
 
 const made = new WeakMap<Piece, Float32Array>();
 /** Row by row, `CELLS` for each tile. Leaves out lamps and cars, and wires, because they hide nothing. */

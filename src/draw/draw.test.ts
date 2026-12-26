@@ -154,7 +154,7 @@ test("looking at things finds what is seen there: a roof, a lawn, or the road be
   town.sync(city);
 
   // The roof of the tower is drawn over tiles behind it.
-  const high = town.heightAt(56.625, 51.625);
+  const high = town.heightAt(56.6875, 51.6875);
   expect(high).toBeGreaterThan(1);
   // Some of a hospital's plot is lawn.
   const spots = Array.from({ length: 144 }, (_, n) => [
@@ -175,7 +175,7 @@ test("looking at things finds what is seen there: a roof, a lawn, or the road be
       const [px, py] = project(look, x, y, z);
       return pickAt(town, view, size, (px + left) / size.density, (py + top) / size.density);
     };
-    expect(pick(56.625, 51.625, high - 0.01)).toBe(tower);
+    expect(pick(56.6875, 51.6875, high - 0.01)).toBe(tower);
     for (const i of roads) {
       const [x, y] = [(i % WIDTH) + 0.5, Math.floor(i / WIDTH) + 0.5];
       if (isHidden({ town, look } as Stage, x, y, 0)) continue;

@@ -2,7 +2,7 @@
 
 import { actorModel } from "../art";
 import type { Model, Place } from "../art/model";
-import { LIGHT, project } from "../art/paint";
+import { LIGHT, paintHalos, project } from "../art/paint";
 import { WIDTH } from "../balance";
 import {
   type Actor,
@@ -364,8 +364,19 @@ export function drawHalos({ pen, stage, box, x, y }: Frame, zoom: number) {
     const s = sprites.get(town.pieces[i]!, "halos");
     if (!s.width) continue;
     const [col, row] = [i % WIDTH, Math.floor(i / WIDTH)];
-    if (town.pieces[i]!.lights.every(([a, b, z]) => isHidden(stage, col + a, row + b, z))) continue;
-    pen.globalAlpha = town.pieces[i]!.model.side > 2 ? 1 : small;
+    const { lights, model } = town.pieces[i]!;
+    const isSeen = ([a, b, z]: Place) => !isHidden(stage, col + a, row + b, z);
+    const seen = lights.filter(isSeen).length;
+    if (!seen) continue;
+    const strength = model.side > 2 ? 1 : small;
+    if (seen < lights.length) {
+      pen.save();
+      pen.translate(x + spot[0], y + spot[1]);
+      paintHalos(pen, model, look, isSeen, strength);
+      pen.restore();
+      continue;
+    }
+    pen.globalAlpha = strength;
     stamp(pen, s, x + spot[0], y + spot[1], look.scale);
   }
   pen.globalAlpha = 1;
