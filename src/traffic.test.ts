@@ -191,8 +191,8 @@ test("a lot does what it says about traffic, and says what would help", () => {
   };
   watch(built(fireproof(powered(ends("#"))), 3), 150);
   watch(built(fireproof(powered(ends("#", 50))), 1), 60);
-  expect(said).toContain("Shrinking: trips take N minutes. The roads are full.");
-  expect(said).toContain("Held back by traffic: trips take N minutes. The roads are full.");
+  expect(said).toContain("Shrinking: full roads make its trips take N minutes.");
+  expect(said).toContain("Held back by full roads: its trips take N minutes.");
 
   const parted = built(cityOf("H.........S", "##.......##"), 1);
   watch(parted, 5);

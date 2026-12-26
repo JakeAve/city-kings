@@ -5,6 +5,7 @@
     bigIn,
     isBig,
     isPlant,
+    isRoad,
     isStation,
     isZone,
     type Area,
@@ -15,15 +16,17 @@
   import {
     CRIME_GRADES,
     HOLDS,
-    MAIN_ROAD,
     LAND_GRADES,
     LAND_VALUE,
+    MAIN_ROAD,
     PARK_REACH,
     PARK_UPKEEP,
     PLANTS,
     POLICE_CUT,
     POLLUTION_GRADES,
     POLLUTION_REACH,
+    ROAD_CARRIES,
+    ROAD_GRADES,
     ROAD_REACH,
     ROAD_UPKEEP,
     STATION_REACH,
@@ -36,6 +39,7 @@
   import { roadsNear } from "./power";
   import { outlook } from "./simulate";
   import Tools from "./Tools.svelte";
+  import { trafficOf } from "./traffic";
   import {
     CLOSEST,
     farthest,
@@ -83,11 +87,13 @@
   });
   /** How many more dollars the player needs for what the tool would build, or 0. */
   const short = $derived(result?.cost ? Math.max(0, result.cost - game.money.funds) : 0);
-  /** Says how good a lot's land is. Only made while something shows it. */
-  const land = $derived.by(() => {
+  /** How full the roads are. Like `land`, only made while something shows it. */
+  const traffic = $derived.by(() => {
     void game.edits;
-    return landOf(city);
+    return trafficOf(city);
   });
+  /** Says how good a lot's land is. */
+  const land = $derived(landOf(city, traffic));
   const LAYERS = {
     value: { name: "Land value", grades: LAND_GRADES, dots: 1 },
     pollution: { name: "Pollution", grades: POLLUTION_GRADES, dots: 0 },
@@ -99,8 +105,17 @@
     },
     crime: { name: "Crime", grades: CRIME_GRADES, dots: 0 },
     fire: { name: "Fire cover", grades: [{ name: "Not covered" }, { name: "Covered" }], dots: 0 },
+    traffic: { name: "Traffic", grades: ROAD_GRADES, dots: 0 },
   } as const;
   let shown = $state.raw<Layer["color"] | null>(null);
+  const roadGrades = $derived(Array.from(traffic.full, (full) => gradeOf(full, ROAD_GRADES)));
+  /** The Homes whose trips go over the selected road. */
+  const users = $derived.by(() => {
+    if (!selected) return;
+    const at = selected.row * city.width + selected.col;
+    const { usersOf } = traffic;
+    return isRoad(city.tiles[at]!) ? usersOf(at) : undefined;
+  });
   const layer = $derived.by((): Layer | null => {
     if (!shown) return null;
     const color = shown;
@@ -108,6 +123,7 @@
       return { color, dots: 0, grades: game.power.lots, carries: game.power.carries };
     if (color === "fire")
       return { color, dots: 0, grades: city.tiles.map((_, at) => (land(at).covered ? 1 : 0)) };
+    if (color === "traffic") return { color, dots: 0, roads: true, grades: roadGrades, lit: users };
     const { grades, dots } = LAYERS[color];
     return { color, dots, grades: city.tiles.map((_, at) => gradeOf(land(at)[color], grades)) };
   });
@@ -153,12 +169,33 @@
           : `No road within ${ROAD_REACH} lots, so it does nothing.`,
       };
     }
-    const { value, parks, pollution, crime } = land(at);
+    if (isRoad(on)) {
+      const wide = on === "main" ? MAIN_ROAD : 1;
+      const most = (ROAD_CARRIES * wide).toLocaleString();
+      const [toShops, toWorks] = [
+        Math.round(traffic.toShops[at]!),
+        Math.round(traffic.toWorks[at]!),
+      ];
+      const full = traffic.full[at]!;
+      const grade = gradeOf(full, ROAD_GRADES);
+      const used =
+        full < 1 ? `${Math.floor(full * 100)}% of the ${most} it carries` : `it carries ${most}`;
+      return {
+        what: `${NAMES[on]}: ${count(toShops + toWorks, "trip")} a day`,
+        worth: `${ROAD_GRADES[grade]!.name}: ${used}. ${toShops.toLocaleString()} to Shops, ${toWorks.toLocaleString()} to Works.`,
+        outlook:
+          full >= ROAD_GRADES[2].from
+            ? `Add another road${on === "road" ? ", widen this one" : ""} or put jobs nearer to Homes.`
+            : `Costs ${dollars(ROAD_UPKEEP * wide)} a month.`,
+      };
+    }
+    const { value, parks, pollution, crime, traffic: late } = land(at);
     const why = [
       `${LAND_VALUE.plain}`,
       ...(parks ? [`parks +${parks}`] : []),
       ...(pollution ? [`pollution −${pollution}`] : []),
       ...(crime ? [`crime −${crime}`] : []),
+      ...(late ? [`traffic −${late}`] : []),
     ].join(", ");
     const worth = `Land value ${value}: ${why}.${on === "works" ? " Works don't mind." : ""}`;
     if (!isZone(on)) {
@@ -399,6 +436,7 @@
     "layer-power": show("power"),
     "layer-crime": show("crime"),
     "layer-fire": show("fire"),
+    "layer-traffic": show("traffic"),
     undo: takeBack,
   };
 
@@ -492,7 +530,8 @@
       {key("cancel")}
       cancels.
     {:else}
-      Click on the map or press {key("build")}. {key("cancel")} puts it down.
+      {tool && isBig(tool) ? "Click" : "Drag"} on the map or press {key("build")}.
+      {key("cancel")} puts it down.
     {/if}
   </span>
 {/snippet}
@@ -573,6 +612,17 @@
       </button>
       <button
         type="button"
+        aria-label={COMMANDS["layer-traffic"].label}
+        title={tooltip("layer-traffic")}
+        aria-pressed={shown === "traffic"}
+        onclick={show("traffic")}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 16v-4l2-5h12l2 5v4zM4 12h16M7 16v3M17 16v3" />
+        </svg>
+      </button>
+      <button
+        type="button"
         aria-label={COMMANDS["zoom-in"].label}
         title={tooltip("zoom-in")}
         aria-disabled={!!view && view.scale >= CLOSEST}
@@ -639,11 +689,16 @@
               Then {dollars((result?.changed ?? 0) * PARK_UPKEEP)} a month.
               {start.by === "mouse" ? "Let go" : `Press ${key("build")}`} to build.
             </span>
-          {:else if start && tool === "main"}
+          {:else if tool === "main"}
             <span>
-              Then {dollars((result?.changed ?? 0) * MAIN_ROAD * ROAD_UPKEEP)} a month.
-              {start.by === "mouse" ? "Let go" : `Press ${key("build")}`} to build.
+              Carries {(ROAD_CARRIES * MAIN_ROAD).toLocaleString()} trips a day.
+              {#if start}
+                Then {dollars((result?.changed ?? 0) * MAIN_ROAD * ROAD_UPKEEP)} a month.
+              {:else}
+                A road carries {ROAD_CARRIES.toLocaleString()}.
+              {/if}
             </span>
+            {@render howToPlace()}
           {:else if start}
             <span>
               {start.by === "mouse" ? "Let go" : `Press ${key("build")}`} to
@@ -651,8 +706,6 @@
             </span>
           {:else if tool === "park"}
             <span>Lifts the land up to {PARK_REACH} lots away. {key("cancel")} puts it down.</span>
-          {:else if tool === "main"}
-            <span>Carries {MAIN_ROAD} times as much as a road. {key("cancel")} puts it down.</span>
           {:else}
             <span>Drag on the map or press {key("build")}. {key("cancel")} puts it down.</span>
           {/if}

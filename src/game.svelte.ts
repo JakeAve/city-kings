@@ -6,7 +6,18 @@ import { burning } from "./fire";
 import { landOf } from "./land";
 import { powerOf, type Power } from "./power";
 import { coverOf } from "./stations";
-import { crimeIn, demand, lacking, tick, type Crime, type Demand, type Lack } from "./simulate";
+import {
+  crimeIn,
+  demand,
+  jamsIn,
+  lacking,
+  tick,
+  type Crime,
+  type Demand,
+  type Jams,
+  type Lack,
+} from "./simulate";
+import { trafficOf } from "./traffic";
 
 export type Speed = 0 | 1 | 2 | 3;
 
@@ -25,6 +36,8 @@ export class Game {
   lacks = $state.raw<Record<Zone, Lack>>()!;
   /** The buildings with crime that no police reach. As old as `lacks`. */
   crime = $state.raw<Crime>()!;
+  /** What traffic holds back, and the fullest road. As old as `lacks`. */
+  jams = $state.raw<Jams>()!;
 
   /** The lot the fire began on, the buildings burning now, and how many no fire station reaches. Null when nothing burns. */
   fire = $state.raw<{ first: number; lots: number[]; bare: number } | null>(null);
@@ -87,7 +100,10 @@ export class Game {
   /** On a big map this takes too long to do every time something grows. */
   #notice() {
     this.lacks = lacking(this.city, this.demand, this.power);
-    this.crime = crimeIn(this.city, landOf(this.city));
+    const traffic = trafficOf(this.city);
+    const land = landOf(this.city, traffic);
+    this.crime = crimeIn(this.city, land);
+    this.jams = jamsIn(this.city, land, traffic);
   }
 
   #count() {

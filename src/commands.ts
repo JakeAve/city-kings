@@ -31,6 +31,7 @@ export const COMMANDS = {
   "layer-power": { label: "Show power", keys: ["e"] },
   "layer-crime": { label: "Show crime", keys: ["i"] },
   "layer-fire": { label: "Show fire cover", keys: ["x"] },
+  "layer-traffic": { label: "Show traffic", keys: ["j"] },
   budget: { label: "Monthly budget", keys: ["m"] },
   pause: { label: "Pause or carry on", keys: ["Space"] },
   "speed-1": { label: "Speed 1", keys: ["1"] },

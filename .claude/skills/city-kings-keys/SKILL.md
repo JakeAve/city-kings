@@ -41,7 +41,8 @@ undoes text. Nothing runs behind an open modal dialog either.
 - Space presses the button you reached with Tab, and pauses the city anywhere else. After a mouse click on a button,
   `CityMap.svelte` gives focus back to the map, so Space pauses then too.
 - 1 to 3 set the game speed.
-- Few letters are left. Police station is G because P is Shops, and Fire cover is X because F is the Fire station.
+- Hardly any letters are left: U and Y, and Z and Q only with `mod`. Police station is G because P is Shops, Fire cover is X because F is
+  the Fire station, Main road is N because M is the budget, and Traffic is J.
 - Leave the browser's keys alone: `mod` with T, N, W, Q, R, L, P, F, `+`, `-` or `0`.
 - The first key in the list is the one shown to the player. Named keys show as written, like "ArrowUp", so
   teach `keyLabel` a nicer name before putting one on a button.

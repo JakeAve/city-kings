@@ -59,4 +59,5 @@
   --color-map-value: light-dark(#1452e0, #7fb0ff);
   --color-map-pollution: light-dark(#8a3b12, #ff9d66);
   --color-map-crime: light-dark(#a3257a, #ff8fd0);
+  --color-map-traffic: light-dark(#6d3fc4, #c3a0ff);
 }

@@ -293,10 +293,12 @@ export function outlook(
     return `Shrinking: this size needs a land value of ${LAND_GRADES[size - 1]!.from - LAND_SLACK}.`;
   // Police can't do more than they do already, but a park still lifts the land.
   const calmer = policed ? "Add parks nearby." : "Build a police station nearby.";
-  const quicker = jammed ? "The roads are full." : "Put Shops and Works nearer to Homes.";
+  const nearer = `Put ${zone === "homes" ? "Shops and Works" : "Homes"} nearer.`;
   if (size > biggest(zone, value + LAND_SLACK, true))
     return traffic > crime
-      ? `Shrinking: trips take ${minutes} minutes. ${quicker}`
+      ? jammed
+        ? `Shrinking: full roads make its trips take ${minutes} minutes.`
+        : `Shrinking: its trips take ${minutes} minutes. ${nearer}`
       : `Shrinking: too much crime. ${calmer}`;
   if (cutOff && size > CUT_OFF_SIZE) return `Shrinking: no way by road to ${AWAY[zone]}.`;
   if (size > biggest(zone, value + LAND_SLACK, covered))
@@ -313,7 +315,10 @@ export function outlook(
   if (cutOff && size) return `Not growing: no way by road to ${AWAY[zone]}.`;
   const held = heldBy(zone, size, { ...land, covered: true });
   if (held === "crime") return `Held back by crime. ${calmer}`;
-  if (held) return `Held back by traffic: trips take ${minutes} minutes. ${quicker}`;
+  if (held)
+    return jammed
+      ? `Held back by full roads: its trips take ${minutes} minutes.`
+      : `Held back by long trips: ${minutes} minutes. ${nearer}`;
   if (size >= biggest(zone, value, true))
     return `As big as this land allows. Size ${size + 1} needs ${LAND_GRADES[size]!.from}.`;
   if (size >= biggest(zone, value, covered))
