@@ -3,6 +3,7 @@
 // with Works together on the east side and nothing to live in next to them.
 
 import {
+  CAPS,
   HEIGHT,
   LOT_UNITS,
   TOP_LEVEL,
@@ -15,7 +16,7 @@ import {
 import { census } from "./census";
 import type { City, Zone } from "./city";
 import { at, CIVIC_TILES, isBuilding, newCity, place, put, Tile, ZONE_TILES } from "./city";
-import { ZONES } from "./demand";
+import { CAP_LIFTS, ZONES } from "./demand";
 import { forecast } from "./money";
 import { tick, wake } from "./tick";
 
@@ -117,6 +118,8 @@ const [RESERVE, SPARE_POWER, BLOCKS_PER_STATION] = [500, 0.9, 14];
 const [HIGH_TAX, LOW_TAX] = [9, 7];
 /** It zones more of a kind once the lots it has hold this share of what they could. */
 const FULL = 0.4;
+/** It starts to save for a stadium and the like at this share of the cap. */
+const SAVE_FROM = 0.5;
 
 type Use = Bought | Zone | "stations" | "parks";
 
@@ -144,13 +147,16 @@ export function robot(city: City, options: { rail?: boolean } = {}) {
     pave(city, best, options);
     return best;
   }
-  const canPay = (cost: number) =>
-    city.funds >=
-    cost +
-      RESERVE +
-      Object.values(forecast(city).full).reduce((sum, n) => sum + n, 0) +
-      INNER ** 2 * PRICES.park +
-      BLOCK * 4 * PRICES.road;
+  /** Money it won't zone with: a year's upkeep, and the big building it will need soon. */
+  function savings() {
+    const upkeep = Object.values(forecast(city).full).reduce((sum, n) => sum + n, 0);
+    const soon = ZONES.filter(
+      (z) => city.count[z] > CAPS[z] * SAVE_FROM && ![...used.values()].includes(CAP_LIFTS[z]),
+    );
+    return upkeep + Math.max(0, ...soon.map((z) => PRICES[CAP_LIFTS[z]]));
+  }
+  const canPay = (cost: number, kept = 0) =>
+    city.funds >= cost + kept + RESERVE + INNER ** 2 * PRICES.park + BLOCK * 4 * PRICES.road;
   /** False if there is no money or no room. */
   function buy(kinds: Bought[]) {
     if (!canPay(kinds.reduce((sum, kind) => sum + PRICES[kind], 0))) return false;
@@ -175,7 +181,7 @@ export function robot(city: City, options: { rail?: boolean } = {}) {
         const kind = ZONES.filter((z) => city.demand[z] > 0 && isFull(z)).sort(
           (a, b) => city.demand[b] - city.demand[a],
         )[0];
-        if (!kind || !canPay(INNER ** 2 * PRICES[kind])) return;
+        if (!kind || !canPay(INNER ** 2 * PRICES[kind], savings())) return;
         const block = take(kind);
         if (block) zone(city, block, kind);
         else {

@@ -39,10 +39,9 @@ export const HOMES_MAX_POLLUTION = 128;
 /** Homes need this much density around them to go past houses. */
 export const FLATS_DENSITY = 38;
 /** Land value that Shops need to grow out of each level. */
-export const SHOPS_VALUE = [0, 32, 75, 120] as const;
-/** When a full lot could grow, how often it joins its neighbors, and how often it tries 3x3 before 2x2. */
-export const MERGE_CHANCE = 1 / 2;
-export const MERGE_BIG_CHANCE = 1 / 3;
+export const SHOPS_VALUE = [0, 32, 64, 96] as const;
+/** When a full lot is looked at and wanted, it joins a 3x3 of full lots if there is one, or else a 2x2 this often. */
+export const MERGE_SMALL_CHANCE = 1 / 8;
 /** One hospital and one church for this many units of Homes. */
 export const HOMES_PER_CIVIC = 256;
 /** How often an empty lot that could grow looks for room for one, and how often a spare one closes (each month). */
@@ -80,8 +79,8 @@ export const DEAD_END_MOVES = 3;
 export const TRIP_UNITS = { homes: 36, shops: 6, works: 6 } as const;
 /** A lot stops growing after this many trips in a row that got nowhere. */
 export const LOST_TRIPS = 3;
-/** Traffic that a trip leaves on every second tile of its way. */
-export const TRIP_TRAFFIC = 50;
+/** Traffic that a trip leaves on every second tile of its way. The original's is 50, for streets with fewer lots on them. */
+export const TRIP_TRAFFIC = 40;
 export const TRAFFIC_MAX = 240;
 export const TRAFFIC_FADE = 24;
 export const TRAFFIC_FAST_FADE = 34;
@@ -97,10 +96,10 @@ export const PLANT_POWER = { coal: 700, nuclear: 2_000 } as const;
 // Measured over the map
 export const DENSITY_PER_UNIT = 8;
 export const DENSITY_SCALE = 1.2;
-/** Pollution from one tile. */
+/** Pollution from one tile. Roads are gentler than the original's 75 and 50, for the same reason as `TRIP_TRAFFIC`. */
 export const POLLUTION = {
-  heavyRoad: 75,
-  lightRoad: 50,
+  heavyRoad: 60,
+  lightRoad: 35,
   fire: 90,
   radiation: 255,
   works: 50,
