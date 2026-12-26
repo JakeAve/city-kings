@@ -3,8 +3,12 @@ import { project } from "../art/paint";
 import { HEIGHT, WIDTH } from "../balance";
 import { at, newCity, place, put, SIZE, Tile } from "../sim/city";
 import { lookOf, originOf, placeAt, tileAt, unproject } from "./camera";
+import { Traffic } from "./cars";
 import { EAST_WEST, NORTH_SOUTH, railJoins, roadJoins, wireJoins } from "./net";
 import { orderPlots, quarterOf } from "./order";
+import { LAMPS } from "./props";
+import { Sprites } from "./sprites";
+import { isHidden, pickAt, type Stage } from "./stage";
 import { Town } from "./town";
 
 const size = { width: 1440, height: 900, density: 2 };
@@ -132,4 +136,95 @@ test("a building goes dark when its power does", () => {
   town.sync(city);
   expect(town.glowing).toEqual([]);
   expect(town.pieces[i]!.model.pools).toEqual([]);
+});
+
+test("looking at things finds what is seen there: a roof, a lawn, or the road behind a lawn", () => {
+  const city = newCity("Test", 1);
+  const [hospital, tower] = [at(50, 50), at(56, 51)];
+  place(city, hospital, Tile.Hospital, 3);
+  place(city, tower, Tile.Homes, 1, 40, 4);
+  const roads: number[] = [];
+  for (let y = 46; y < 58; y++)
+    for (let x = 46; x < 60; x++) {
+      if (city.tiles[at(x, y)]) continue;
+      put(city, at(x, y), Tile.Road);
+      roads.push(at(x, y));
+    }
+  const town = new Town();
+  town.sync(city);
+
+  // The roof of the tower is drawn over tiles behind it.
+  const high = town.heightAt(56.625, 51.625);
+  expect(high).toBeGreaterThan(1);
+  // Some of a hospital's plot is lawn.
+  const spots = Array.from({ length: 144 }, (_, n) => [
+    50 + (n % 12) / 4 + 0.1,
+    50.1 + Math.floor(n / 12) / 4,
+  ]);
+  const heights = spots.map(([x, y]) => town.heightAt(x!, y!));
+  expect(Math.min(...heights)).toBeLessThan(0.1);
+  expect(Math.max(...heights)).toBeCloseTo(town.heights[hospital]!, 1);
+
+  let clear = 0;
+  let wrong = 0;
+  for (let yaw = 0.2; yaw < 6.4; yaw += 0.5) {
+    const view = { x: 53, y: 52, zoom: 60, yaw, pitch: 0.62 };
+    const look = lookOf(view, size.density, "day");
+    const [left, top] = originOf(look, view, size);
+    const pick = (x: number, y: number, z: number) => {
+      const [px, py] = project(look, x, y, z);
+      return pickAt(town, view, size, (px + left) / size.density, (py + top) / size.density);
+    };
+    expect(pick(56.625, 51.625, high - 0.01)).toBe(tower);
+    for (const i of roads) {
+      const [x, y] = [(i % WIDTH) + 0.5, Math.floor(i / WIDTH) + 0.5];
+      if (isHidden({ town, look } as Stage, x, y, 0)) continue;
+      clear++;
+      if (pick(x, y, 0) !== i) wrong++;
+    }
+  }
+  expect(clear).toBeGreaterThan(1500);
+  expect(wrong / clear).toBeLessThan(0.02);
+
+  // The city can change after the last picture of it.
+  for (let y = 50; y < 53; y++) for (let x = 50; x < 53; x++) city.plot[at(x, y)] = at(x, y);
+  const view = { x: 51.5, y: 51.5, zoom: 60, yaw: 0.785, pitch: 0.62 };
+  for (let x = 600; x < 840; x += 8) expect(pickAt(town, view, size, x / 2, 225)).not.toBeNull();
+});
+
+test("cars go with their road, also while the city is paused", () => {
+  const city = newCity("Test", 1);
+  for (let x = 5; x < 9; x++) put(city, at(x, 5), Tile.Road);
+  const traffic = new Traffic();
+  traffic.cars = [6, 7].map((x) => ({ tile: at(x, 5), from: 3, to: 1, part: 0.5, paint: 0 }));
+  put(city, at(6, 5), Tile.Empty);
+  traffic.trim(city);
+  expect(traffic.cars.map((car) => car.tile)).toEqual([at(7, 5)]);
+});
+
+test("a big park has only some of its lanterns on, and always the first", () => {
+  const city = newCity("Test", 1);
+  for (let y = 5; y < 15; y++) for (let x = 5; x < 15; x++) place(city, at(x, y), Tile.Park, 1);
+  city.powered.fill(1);
+  const town = new Town();
+  town.sync(city);
+  expect(town.glowing[0]).toBe(at(5, 5));
+  expect(town.glowing.length).toBeLessThan(35);
+  // What is left behind is a park of its own.
+  const dark = at(7, 5);
+  expect(town.glowing).not.toContain(dark);
+  put(city, at(6, 5), Tile.Empty);
+  town.sync(city);
+  expect(town.glowing).toContain(dark);
+});
+
+test("a lamp too small to see from further away turns up when the view comes near", () => {
+  const sprites = new Sprites(1e6);
+  const look = { yaw: 0.7, pitch: 0.6, scale: 99, time: "day" } as const;
+  sprites.aim({ ...look, band: "mid" });
+  expect(sprites.find(LAMPS[0]!, "body").width).toBe(0);
+  sprites.aim({ ...look, scale: 101, band: "near" });
+  const sprite = sprites.find(LAMPS[0]!, "body");
+  expect(sprite.width).toBeGreaterThan(0);
+  expect(sprites.isFresh(sprite)).toBe(false);
 });

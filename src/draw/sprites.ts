@@ -1,6 +1,6 @@
 // Paints each design once for one way of looking, and keeps the pictures to stamp.
 
-import { bounds, type Look, type Part, paint, project } from "../art/paint";
+import { type Band, bounds, type Look, type Part, paint, project } from "../art/paint";
 import type { Rect } from "./camera";
 import type { Pen } from "./light";
 import type { Piece } from "./props";
@@ -29,6 +29,7 @@ export type Sprite = {
   yaw: number;
   pitch: number;
   scale: number;
+  band: Band;
 };
 
 /** How far a picture may be off while the view turns, before it has to be painted again at once. */
@@ -72,13 +73,15 @@ export class Sprites {
    */
   aim(look: Look) {
     const had = this.look;
-    if (!had || had.time !== look.time || had.band !== look.band || this.full) this.begin(look);
+    if (!had || had.time !== look.time || this.full) this.begin(look);
     this.look = look;
   }
   isFresh(sprite: Sprite) {
-    const { yaw, pitch, scale } = this.look!;
+    const { yaw, pitch, scale, band } = this.look!;
     if (sprite.width && !sprite.sheet) return false;
-    return sprite.yaw === yaw && sprite.pitch === pitch && sprite.scale === scale;
+    return (
+      sprite.yaw === yaw && sprite.pitch === pitch && sprite.scale === scale && sprite.band === band
+    );
   }
   private isOff(sprite: Sprite) {
     const { yaw, pitch, scale } = this.look!;
@@ -104,7 +107,8 @@ export class Sprites {
   find(piece: Piece, part: Part, heading = 0): Sprite {
     const key = (piece.id * HEADINGS + heading) * PARTS.length + PARTS.indexOf(part);
     let sprite = this.all.get(key);
-    if (!sprite) {
+    // What had nothing to paint from further away may have something now.
+    if (!sprite || (!sprite.width && sprite.band !== this.look!.band)) {
       const place = { sheet: null, x: 0, y: 0, roomX: 0, roomY: 0 };
       sprite = { ...place, ...this.measure(piece, part, heading) };
       this.all.set(key, sprite);
@@ -123,13 +127,13 @@ export class Sprites {
           b.top = Math.min(b.top, py);
           b.bottom = Math.max(b.bottom, py);
         }
-    const { yaw, pitch, scale } = look;
+    const { yaw, pitch, scale, band } = look;
     const empty = b.left >= b.right || b.top >= b.bottom;
     const [left, top] = [Math.floor(b.left) - 1, Math.floor(b.top) - 1];
     const [width, height] = empty
       ? [0, 0]
       : [Math.ceil(b.right) + 1 - left, Math.ceil(b.bottom) + 1 - top];
-    return { left, top, width, height, yaw, pitch, scale };
+    return { left, top, width, height, yaw, pitch, scale, band };
   }
   private facing(heading: number): Look {
     return heading ? { ...this.look!, heading: (heading * 2 * Math.PI) / HEADINGS } : this.look!;

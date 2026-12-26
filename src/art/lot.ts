@@ -107,8 +107,13 @@ function kit(model: Model, seed: number) {
     y: number,
     color = pick(["#8c3b32", "#c9c6bd", "#3d5876", "#2f3033", "#8a8d90"]),
   ) => add(x, y, 0.13, 0.25, 0, 0.07, color, { kind: "car" });
-  const tree = (x: number, y: number) =>
-    add(x, y, 0.15, 0.15, 0.07, 0.18 + rnd() * 0.1, pick(LEAVES), { round: true, kind: "tree" });
+  const tree = (x: number, y: number) => {
+    const [r, low, high] = [0.075, 0.07, 0.18 + rnd() * 0.1];
+    const [wide, color] = [low + (high - low) * 0.55, pick(LEAVES)];
+    const crown = { round: true, kind: "tree" } as const;
+    add(x, y, r * 2, r * 2, low, wide, color, { ...crown, r0: r * 0.72, r1: r });
+    add(x, y, r * 2, r * 2, wide, high, color, { ...crown, r0: r, r1: r * 0.5 });
+  };
   const trees = (...spots: Point[]) => spots.forEach(([x, y]) => tree(x, y));
   const cornice = (x: number, y: number, w: number, d: number, z: number, color = LIMESTONE) =>
     add(x - 0.03, y - 0.03, w + 0.06, d + 0.06, z, z + 0.04, color);
