@@ -38,6 +38,11 @@ test("it is decided in January, once every goal is met or time is up", () => {
   expect(january(years, 0)).toBe("lost");
 });
 
+test("the people who were always there don't count as growth", () => {
+  const city = startScenario("boltham");
+  expect(city.years.at(-1)?.people).toBe(city.people);
+});
+
 test("the trouble strikes on time", () => {
   const city = startScenario("everlight");
   city.tick = SCENARIO_RULES.everlight.strikes[0] * TICKS_IN_STEP;

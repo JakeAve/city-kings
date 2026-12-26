@@ -72,7 +72,7 @@ export const SCENARIO_RULES = {
     taxRate: 7,
     years: 5,
     from: 3,
-    goals: [{ measure: "score", atLeast: 450 }],
+    goals: [{ measure: "score", atLeast: 350 }],
     strikes: [2, 7 * MONTH, 15 * MONTH],
   },
   boltham: {
@@ -95,7 +95,7 @@ export const SCENARIO_RULES = {
     taxRate: 5,
     years: 5,
     from: 2,
-    goals: [{ measure: "score", atLeast: 400 }],
+    goals: [{ measure: "score", atLeast: 300 }],
     strikes: [2],
   },
   pennywhistle: {

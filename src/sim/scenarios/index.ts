@@ -154,9 +154,10 @@ export function startScenario(id: ScenarioId): City {
   tools.clearDark();
 
   wake(city);
-  // A past, so that nobody celebrates what has been there for years, and people know about the jobs.
+  // A past, so that what has been there for years isn't news or growth, and people know about the jobs.
   const past = readingOf(city);
   city.months = [past, { ...past }];
+  city.years = [{ ...past }];
   city.demand = { homes: 0, shops: 0, works: 0 };
   // Again, now that land value and crime know about each other and demand has a past.
   wake(city);
