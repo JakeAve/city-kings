@@ -1,0 +1,16 @@
+/** Lots of homes, Shops and Works by density. Levels: `holds[level]` people or jobs. */
+export const land = {
+  light: { price: 5, top: 2 },
+  medium: { price: 11, top: 3 },
+  heavy: { price: 25, top: 5 },
+  farm: { price: 3, upkeep: 0 },
+  park: { price: 10, upkeep: 0.5 },
+  /** Price of clearing a tile. */
+  clear: 0,
+  holds: {
+    homes: [0, 18, 36, 62, 89, 133],
+    shops: [0, 18, 36, 62, 89, 133],
+    works: [0, 18, 36, 53, 71, 107],
+    farm: [0, 1],
+  },
+};

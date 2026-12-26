@@ -1,0 +1,32 @@
+export const growth = {
+  /** Land value a home or Shops need for each level, and the score Works need out of `worksScore`. */
+  needs: {
+    homes: [0, 20, 50, 75, 95, 110],
+    shops: [0, 10, 30, 60, 80, 95],
+    works: [0, 15, 45, 65, 75, 85],
+  },
+  worksScore: 80,
+  /** The chance each week that a lot with everything it needs grows, and that one in trouble shrinks. */
+  grow: 0.3,
+  shrink: 0.12,
+  /** A building stays until it is this far under what its level needs. */
+  slack: 8,
+  /** It grows when the tax is this far below what people put up with, and shrinks when this far above. */
+  taxMargin: 0.5,
+  /** A home grows only if fewer than `joblessGrow` find no job, and shrinks when more than `joblessLeave` do. */
+  joblessGrow: 0.25,
+  joblessLeave: 0.45,
+  /** Shops and Works grow when this full of workers and shoppers, and shrink when emptier than the second pair. */
+  workersGrow: 0.85,
+  shoppersGrow: 0.6,
+  workersLeave: 0.5,
+  shoppersLeave: 0.25,
+  /** From this level on a lot needs fire cover, and from the other a paved road. */
+  fireFrom: 4,
+  fireCover: 0.3,
+  pavedFrom: 2,
+  /** Homes grow up to this many people a job, Shops and Works up to this many jobs a person and a few more. */
+  peoplePerJob: 1.05,
+  jobsPerPerson: 1.15,
+  jobsAhead: 600,
+};

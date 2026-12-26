@@ -1,0 +1,53 @@
+import { RULES } from "../balance";
+import type { Action } from "./act";
+import { type At, type BuildingType, DENSITIES, ROAD_KINDS } from "./city";
+
+/** Something a player can do on the map, one for each button. */
+export interface Tool {
+  name: string;
+  /** What it is drawn over: one tile (`from`), a straight line, a rectangle, or from one tile to another. */
+  drag: "tile" | "line" | "area" | "ends";
+  action: (from: At, to: At) => Action;
+}
+
+const ZONES = ["homes", "shops", "works"] as const;
+const BUILDINGS = Object.keys(RULES.buildings) as BuildingType[];
+
+export const TOOLS: Tool[] = [
+  ...ROAD_KINDS.map((kind): Tool => ({
+    name: `road: ${kind}`,
+    drag: "line",
+    action: (from, to) => ({ do: "road", kind, from, to }),
+  })),
+  ...ZONES.flatMap((use) =>
+    DENSITIES.map((density): Tool => ({
+      name: `${use}: ${density}`,
+      drag: "area",
+      action: (from, to) => ({ do: "zone", use, density, from, to }),
+    })),
+  ),
+  ...(["farm", "park"] as const).map((name): Tool => ({
+    name,
+    drag: "area",
+    action: (from, to) => ({ do: name, from, to }),
+  })),
+  ...BUILDINGS.map((type): Tool => ({
+    name: `build: ${type}`,
+    drag: "tile",
+    action: (at) => ({ do: "build", type, at }),
+  })),
+  ...(["rail", "subway"] as const).map((kind): Tool => ({
+    name: `track: ${kind}`,
+    drag: "line",
+    action: (from, to) => ({ do: "track", kind, from, to }),
+  })),
+  { name: "station", drag: "tile", action: (at) => ({ do: "station", at }) },
+  { name: "bus route", drag: "line", action: (from, to) => ({ do: "bus", from, to }) },
+  { name: "bus stop", drag: "tile", action: (at) => ({ do: "busStop", at }) },
+  { name: "ferry", drag: "ends", action: (from, to) => ({ do: "ferry", from, to }) },
+  ...(["surface", "track", "bus", "ferry"] as const).map((what): Tool => ({
+    name: `clear: ${what}`,
+    drag: "area",
+    action: (from, to) => ({ do: "clear", what, from, to }),
+  })),
+];
