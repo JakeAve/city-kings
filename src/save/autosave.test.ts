@@ -12,11 +12,11 @@ function slow() {
 }
 const settle = () => vi.advanceTimersByTimeAsync(0);
 
-test("many changes make one save, a second after the first", async () => {
+test("many changes make one save, half a second after the first", async () => {
   const { saves, autosave } = slow();
   autosave.changed();
   expect(autosave.state).toBe("saving");
-  await vi.advanceTimersByTimeAsync(900);
+  await vi.advanceTimersByTimeAsync(400);
   autosave.changed();
   expect(saves.length).toBe(0);
   await vi.advanceTimersByTimeAsync(100);
@@ -64,18 +64,67 @@ test("saving with nothing changed writes nothing", async () => {
   expect([saves.length, autosave.state]).toEqual([0, "saved"]);
 });
 
-test("time passing saves every 5 seconds, and still says saved", async () => {
+test("time passing saves twice a second, and doesn't count as unsaved", async () => {
   const { saves, autosave } = slow();
-  for (let second = 0; second < 15; second++) {
+  for (let frame = 0; frame < 100; frame++) {
     autosave.aged();
     expect(autosave.state).toBe("saved");
-    await vi.advanceTimersByTimeAsync(1000);
+    await vi.advanceTimersByTimeAsync(50);
     // Time goes on while each save is being written.
     autosave.aged();
     saves.at(-1)?.done();
     await settle();
   }
-  expect(saves.length).toBe(3);
+  expect(saves.length).toBeGreaterThan(7);
+  expect(saves.length).toBeLessThanOrEqual(10);
+});
+
+test("saves too slow to keep up with passing time say so", async () => {
+  const { saves, autosave } = slow();
+  autosave.aged();
+  await vi.advanceTimersByTimeAsync(500);
+  const first = vi.fn();
+  void autosave.now().then(first);
+  autosave.aged();
+  expect([saves.length, autosave.state]).toEqual([1, "saved"]);
+  await vi.advanceTimersByTimeAsync(500);
+  expect(autosave.state).toBe("saving");
+  saves[0]!.done();
+  await settle();
+  // Whoever waits for a save isn't kept by the next one.
+  expect(first).toHaveBeenCalledOnce();
+  expect([saves.length, autosave.state]).toEqual([2, "saving"]);
+  saves[1]!.done();
+  await settle();
+  expect([saves.length, autosave.state]).toEqual([2, "saved"]);
+});
+
+test("a save asked for during another takes the time that passed since, as when the tab is hidden", async () => {
+  const { saves, autosave } = slow();
+  autosave.aged();
+  void autosave.now();
+  autosave.aged();
+  const all = autosave.now();
+  saves[0]!.done();
+  await settle();
+  expect(saves.length).toBe(2);
+  saves[1]!.done();
+  await all;
+});
+
+test("forgetting a city waits for the save being written, and starts no other", async () => {
+  const { saves, autosave } = slow();
+  autosave.changed();
+  void autosave.now();
+  autosave.changed();
+  const forgotten = vi.fn();
+  void autosave.forget().then(forgotten);
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(forgotten).not.toHaveBeenCalled();
+  saves[0]!.done();
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(forgotten).toHaveBeenCalledOnce();
+  expect(saves.length).toBe(1);
 });
 
 test("a save already due takes the time that passed with it, and so does one asked for", async () => {

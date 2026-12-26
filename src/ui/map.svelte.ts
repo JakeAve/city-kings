@@ -75,6 +75,8 @@ export class MapState {
 
   /** Whether Space is down, and whether a drag has used it. On its own it pauses. */
   space = $state.raw<false | "held" | "used">(false);
+  /** Whether the last build was begun by the mouse or a finger. */
+  #byDrag = false;
 
   #glide: { from: View; to: View; began: number } | null = null;
   readonly #held = new Set<string>();
@@ -136,7 +138,7 @@ export class MapState {
   hold(code: string): boolean {
     if (!WAYS[code]) return false;
     this.#held.add(code);
-    this.byKeys = true;
+    if (!this.#dragging) this.byKeys = true;
     return true;
   }
   letGo(code?: string) {
@@ -168,7 +170,13 @@ export class MapState {
     this.start = null;
     if (tool) this.selected = null;
   }
+  /** While a drag builds, keys can move the map under it but don't change what it points at. */
+  get #dragging() {
+    return this.#byDrag && this.start !== null;
+  }
+  /** Begins a build that ends when the mouse or finger lets go. */
   begin() {
+    this.#byDrag = true;
     this.start = this.hover;
   }
   finish() {
@@ -179,10 +187,14 @@ export class MapState {
   }
   /** The keyboard's way to click: selects, or begins a build and then finishes it. */
   use() {
+    if (this.#dragging) return;
     this.byKeys = true;
     if (!this.tool) this.selected = this.hover;
-    else if (this.start === null) this.begin();
-    else this.finish();
+    else if (this.start !== null) this.finish();
+    else {
+      this.#byDrag = false;
+      this.start = this.hover;
+    }
   }
   cancel() {
     if (this.start !== null) this.start = null;

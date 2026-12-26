@@ -162,7 +162,7 @@ export class Game {
     if (!this.speed) return;
     const city = this.city;
     let due = this.between + (Math.min(LONGEST_GAP, ms) / 1000) * SPEEDS[this.speed];
-    const [step, { month, year }] = [stepOf(city), dateOf(city)];
+    const [from, step, { year }] = [city.tick, stepOf(city), dateOf(city)];
     const end = performance.now() + BUDGET;
     for (; due >= 1; due--) {
       if (performance.now() > end) {
@@ -180,6 +180,6 @@ export class Game {
     }
     this.between = due;
     if (stepOf(city) !== step || city.news.length) this.#look();
-    if (dateOf(city).month !== month || dateOf(city).year !== year) this.#autosave.aged();
+    if (city.tick !== from) this.#autosave.aged();
   }
 }

@@ -1,8 +1,13 @@
 import { expect, test, vi } from "vite-plus/test";
 import { at, Ground, newCity, place, put, Tile } from "../sim/city";
+import { createBeds } from "./beds";
 import { createSound } from "./index";
+import { createDesk } from "./desk";
 import { bar, PHRASE } from "./music";
 import { sceneAt } from "./scene";
+
+vi.mock("./beds", { spy: true });
+vi.mock("./desk", { spy: true });
 
 test("the scene is what stands near the middle of the view", () => {
   const city = newCity("Test", 1);
@@ -75,6 +80,38 @@ test("settings are remembered, and nonsense in storage is not used", () => {
   expect(createSound().settings).toEqual(usual);
   stored.set([...stored.keys()][0]!, "{");
   expect(createSound().settings).toEqual(usual);
+  vi.unstubAllGlobals();
+});
+
+test("leaving a city while muted quiets it, so that it isn't heard after", () => {
+  const beds = vi.fn();
+  vi.mocked(createBeds).mockReturnValueOnce(beds);
+  const knob = () => ({ gain: { value: 0, setTargetAtTime() {} } });
+  vi.mocked(createDesk).mockReturnValueOnce({
+    master: knob(),
+    effects: knob(),
+    music: knob(),
+  } as never);
+  vi.stubGlobal(
+    "AudioContext",
+    class {
+      currentTime = 0;
+      resume = async () => {};
+      suspend = async () => {};
+      close = async () => {};
+    },
+  );
+  const sound = createSound();
+  sound.music(false);
+  sound.unlock();
+  const scene = sceneAt(newCity("Test", 1), { x: 60, y: 50 }, "day");
+  sound.ambience(scene);
+  sound.set({ muted: true });
+  sound.ambience(scene);
+  expect(beds).toHaveBeenCalledOnce();
+  sound.ambience(null);
+  expect(beds).toHaveBeenLastCalledWith(null);
+  sound.close();
   vi.unstubAllGlobals();
 });
 

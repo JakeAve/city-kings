@@ -3,6 +3,7 @@ import { at, Ground, newCity, place, put, roll, tell, Tile, type City } from "..
 import { build, planBuild, type Tool } from "../sim/build";
 import { DISASTERS, strike } from "../sim/disasters";
 import { makeLand } from "../sim/terrain";
+import { SCENARIOS, startScenario } from "../sim/scenarios";
 import { tick, wake } from "../sim/tick";
 import { pack, readHead, Refused, unpack } from "./format";
 
@@ -34,7 +35,7 @@ function messy(): City {
     assessed: 99,
   };
   const place_ = { x: 1.5, y: 2, z: 0, fromX: 1, fromY: 2 };
-  city.actors = [{ id: 1, kind: "monster", ...place_, heading: 1, age: 3, memo: [1, 2] }];
+  city.actors = [{ id: 1, kind: "monster", ...place_, heading: 1, age: 3, memo: [1, 2, 3, 4, 0] }];
   city.outcome = "won";
   city.scenario = "floods";
   city.taxSum = 21;
@@ -90,6 +91,20 @@ test("a city that would break the game is refused", async () => {
     (city) => (city.months = [{} as never]),
     (city) => (city.funding.police = "all" as never),
     (city) => (city.fields.crime.w = 3),
+    // These open, then freeze the game or stop every later save.
+    (city) => (city.actors = Array.from({ length: 100_000 }, () => city.actors[0]!)),
+    (city) => (city.actors[0]!.x = 1e300),
+    (city) => (city.actors[0]!.fromY = 1e6),
+    (city) => Object.assign(city.actors[0]!, { kind: "train", memo: [5, 9, 9, 0] }),
+    (city) => Object.assign(city.actors[0]!, { kind: "ship", memo: [5, 0, 0, 0] }),
+    (city) => (city.level[at(0, 99)] = 255),
+    (city) => place(city, at(5, 5), Tile.Homes, 90),
+    (city) => place(city, at(5, 5), Tile.Police, 2),
+    (city) => (city.tick = Number.MAX_SAFE_INTEGER),
+    (city) => (city.nextActor = Number.MAX_SAFE_INTEGER),
+    (city) => (city.funds = 1e300),
+    (city) => (city.months = Array.from({ length: 1e5 }, () => city.months[0]!)),
+    (city) => (city.years = Array.from({ length: 1e5 }, () => city.months[0]!)),
   ];
   for (const change of breaks) {
     const city = messy();
@@ -139,6 +154,18 @@ test("a real city can always be saved, whatever disasters leave of it", async ()
     for (let i = 0; i < 240; i++) {
       tick(city);
       if (i % 80 === 0) expect((await unpack(await pack(city))).tiles).toEqual(city.tiles);
+    }
+  }
+});
+
+test("every scenario can be saved, from its first day and through its troubles", async () => {
+  for (const { id } of SCENARIOS) {
+    const city = startScenario(id);
+    await pack(city);
+    for (const disaster of DISASTERS) {
+      strike(city, disaster);
+      for (let i = 0; i < 97; i++) tick(city);
+      await pack(city);
     }
   }
 });

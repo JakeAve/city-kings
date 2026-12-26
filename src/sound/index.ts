@@ -126,7 +126,8 @@ export function createSound() {
       EFFECTS[name].play(live.desk, live.desk.effects, now + 0.005);
     },
     ambience(scene: AmbienceScene | null) {
-      if (!away && !settings.muted) live?.beds(scene);
+      // Silence always gets through, or what was heard before a mute would come back with the sound.
+      if (!scene || (!away && !settings.muted)) live?.beds(scene);
     },
     close() {
       if (!live) return;
