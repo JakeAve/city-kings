@@ -18,15 +18,17 @@ export async function onAllCores<Job, Result>(
   cores: number = availableParallelism(),
 ): Promise<Result[]> {
   const results: Result[] = [];
+  const workers: { terminate: () => Promise<number> }[] = [];
   let next = 0;
   const work = () =>
     new Promise<void>((resolve, reject) => {
       const worker = new Worker(file);
+      workers.push(worker);
       let n = -1;
       const give = () => {
         n = next++;
         if (n < jobs.length) worker.postMessage(jobs[n]);
-        else void worker.terminate().then(() => resolve());
+        else resolve();
       };
       worker.on("error", reject);
       worker.on("message", (answer: Answer<Result>) => {
@@ -40,7 +42,12 @@ export async function onAllCores<Job, Result>(
       });
       give();
     });
-  await Promise.all(Array.from({ length: Math.min(cores, jobs.length) }, work));
+  try {
+    await Promise.all(Array.from({ length: Math.min(cores, jobs.length) }, work));
+  } finally {
+    // Also after a mistake: a script never ends while one of them waits.
+    await Promise.all(workers.map((worker) => worker.terminate()));
+  }
   return results;
 }
 

@@ -1,0 +1,117 @@
+import {
+  act,
+  type Business,
+  type City,
+  report,
+  type RuleChanges,
+  step,
+  unpack,
+} from "../src/sim/index";
+import { CITIES } from "./cities";
+import { build } from "./pen";
+
+/** Numbers of `RULES` to try, by their path: `{ "crime.base": 30 }`. */
+export type Tries = Record<string, number | number[]>;
+export interface Job {
+  /** A kind of city from `CITIES`. With `text`, only a name for the table. */
+  id: string;
+  seed: number;
+  tries: Tries;
+  /** A saved city to start from. */
+  text?: string;
+}
+/** How one city turned out. */
+export interface Row {
+  id: string;
+  name: string;
+  seed: number;
+  /** Its people hardly changed any more at the end. */
+  settled: boolean;
+  weeks: number;
+  /** Every number of `report`, by its path, as the average of the last weeks. */
+  numbers: Record<string, number>;
+}
+
+/** The tax of every test city, unless `money.tax` is tried: the table in the plans was made with it. */
+const TAX = 9;
+/** A city is measured in blocks of weeks. It has settled when its people change this little, `CALM` blocks in a row. */
+const BLOCK = 10;
+const LOOKS = 5;
+const CALM = 2;
+const SHARE = 0.005;
+const FEW = 50;
+const MOST = 200;
+
+export function withTries(rules: RuleChanges, tries: Tries): RuleChanges {
+  const all = structuredClone(rules) as Record<string, unknown>;
+  for (const [path, value] of Object.entries(tries)) {
+    const names = path.split(".");
+    const last = names.pop()!;
+    let at = all;
+    for (const name of names) at = (at[name] ??= {}) as Record<string, unknown>;
+    at[last] = value;
+  }
+  return all;
+}
+
+function open({ text, seed, tries }: Job): City {
+  const saved = unpack(text!);
+  // A new object, because the engine remembers the rules of the old one. Other dice give another future.
+  const city: City = { ...saved, dice: seed, rules: withTries(saved.rules, tries) };
+  // These rules are only what a new city begins with.
+  const { "money.tax": tax, "money.fare": fare, "business.price": share } = tries;
+  if (typeof tax === "number")
+    act(city, {
+      do: "taxes",
+      rates: { low: tax, middle: tax, high: tax, shops: tax, works: tax },
+    });
+  if (typeof fare === "number") act(city, { do: "fare", dollars: fare });
+  if (typeof share === "number")
+    for (const business of Object.keys(city.prices) as Business[])
+      act(city, { do: "price", business, share });
+  return city;
+}
+
+function flatten(from: object, path = "", into: Record<string, number> = {}) {
+  for (const [key, value] of Object.entries(from))
+    if (typeof value === "number") into[path + key] = value;
+    else if (value && typeof value === "object" && !Array.isArray(value))
+      flatten(value, `${path}${key}.`, into);
+  return into;
+}
+
+/** Grows a city until it settles. */
+export function grow(job: Job): Row {
+  const plan = CITIES.find((each) => each.id === job.id);
+  if (!plan && !job.text) throw new Error(`There is no kind of city called ${job.id}`);
+  const city = job.text
+    ? open(job)
+    : build(plan!.name, plan!.draw, job.seed, withTries({ money: { tax: TAX } }, job.tries));
+  let numbers: Record<string, number> = {};
+  let [before, calm, weeks] = [0, 0, 0];
+  while (calm < CALM && weeks < MOST) {
+    numbers = {};
+    for (let week = 1; week <= BLOCK; week++) {
+      step(city);
+      if (week % (BLOCK / LOOKS)) continue;
+      for (const [path, n] of Object.entries(flatten(report(city))))
+        numbers[path] = (numbers[path] ?? 0) + n / LOOKS;
+    }
+    weeks += BLOCK;
+    const change = Math.abs(numbers.people! - before);
+    calm = weeks > BLOCK && change <= Math.max(FEW, before * SHARE) ? calm + 1 : 0;
+    before = numbers.people!;
+  }
+  return {
+    id: job.id,
+    name: plan?.name ?? city.name,
+    seed: job.seed,
+    settled: calm >= CALM,
+    weeks,
+    numbers,
+  };
+}
+
+/** It can live like this: it has settled, people live there, and it earns money. */
+export const works = ({ settled, numbers }: Row) =>
+  settled && numbers.people! > 0 && numbers["budget.net"]! > 0;
