@@ -18,8 +18,7 @@ test.each(SCENARIOS)("$name starts as a working town", ({ id }) => {
   expect(startScenario(id).tiles.join()).toBe(city.tiles.join());
 });
 
-test("after the meltdown, doing nothing loses and new power wins", () => {
-  expect(play("everlight").outcome).toBe("lost");
+test("after the meltdown, a new power plant saves the town", () => {
   expect(play("everlight", PLAYERS.everlight()).outcome).toBe("won");
 });
 

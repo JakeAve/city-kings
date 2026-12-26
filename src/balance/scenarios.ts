@@ -29,7 +29,7 @@ export const SCENARIO_RULES = {
     taxRate: 7,
     years: 30,
     from: 1,
-    goals: [{ measure: "people", atLeast: 20_000 }],
+    goals: [{ measure: "people", atLeast: 30_000 }],
     strikes: [],
   },
   shaleRidge: {
@@ -71,8 +71,8 @@ export const SCENARIO_RULES = {
     funds: 20_000,
     taxRate: 7,
     years: 5,
-    from: 2,
-    goals: [{ measure: "score", atLeast: 550 }],
+    from: 3,
+    goals: [{ measure: "score", atLeast: 500 }],
     strikes: [2, 7 * MONTH, 15 * MONTH],
   },
   boltham: {
@@ -83,7 +83,7 @@ export const SCENARIO_RULES = {
     years: 10,
     from: 3,
     goals: [
-      { measure: "crime", atMost: 70 },
+      { measure: "crime", atMost: 75 },
       { measure: "people", atLeast: 25_000 },
     ],
     strikes: [],
@@ -106,12 +106,27 @@ export const SCENARIO_RULES = {
     years: 12,
     from: 1,
     goals: [
-      { measure: "funds", atLeast: 4_000 },
+      { measure: "funds", atLeast: 5_000 },
       { measure: "people", atLeast: 15_000 },
     ],
     strikes: [],
   },
 } as const satisfies Record<string, Rules>;
 
-/** The part of the ways full lots start out joined into bigger buildings. */
-export const TOWN_JOINS = 0.3;
+/** How the towns are drawn. Levels fall from the middle to the edge, where 1 is as far as a town goes. */
+export const TOWN = {
+  /** A lot's level is its street's size times MIDDLE, less THINNING on the way out, less a roll of up to UNEVEN. */
+  middle: 1.1,
+  thinning: 0.4,
+  uneven: 1.6,
+  level: 0.4,
+  /** Lots go missing from here outward, faster with a steeper fray. */
+  edge: 0.75,
+  fray: 2,
+  /** The share of lots nobody has built on, unless a street says otherwise. */
+  empty: 0.06,
+  woodsKept: 0.2,
+  /** How often full lots that make a square start out as one bigger building, and how often it tries 3x3 before 2x2. */
+  joined: 0.3,
+  bigJoin: 1 / 3,
+} as const;

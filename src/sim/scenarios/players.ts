@@ -159,7 +159,9 @@ export const PLAYERS: Record<ScenarioId, () => Player> = {
     ]);
     return (city, month) => {
       shop(city, month);
-      if (!short(city)) grow(city, month);
+      // Homes stop growing without a stadium, so the price of one is never spent on anything else.
+      const kept = city.tiles.includes(Tile.Stadium) ? 0 : PRICES.stadium;
+      if (!short(city) && city.funds > kept + 1_500) grow(city, month);
     };
   },
   // Power from a new place first, then fire stations, then the rest.
@@ -234,9 +236,9 @@ export const PLAYERS: Record<ScenarioId, () => Player> = {
       drag(city, "wire", at(88, 90), at(92, 90));
     };
   },
-  // Taxes people can live with, and no more than the roads need.
+  // Half the road money, and no pay for stations that a town this size can do without.
   pennywhistle: () => (city) => {
-    city.taxRate = 6;
-    city.funding = { roads: 80, police: 0, fire: 0 };
+    city.taxRate = 7;
+    city.funding = { roads: 50, police: 0, fire: 0 };
   },
 };

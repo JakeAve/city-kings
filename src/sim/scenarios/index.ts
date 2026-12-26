@@ -1,6 +1,12 @@
 // Eight invented towns, each with a trouble to get out of and a time to do it in.
 
-import { type Goal, type Measure, SCENARIO_RULES, STEPS_IN_YEAR, TOWN_JOINS } from "../../balance";
+import {
+  type Goal,
+  type Measure,
+  MONTHS_IN_YEAR,
+  SCENARIO_RULES,
+  STEPS_IN_YEAR,
+} from "../../balance";
 import { type City, newCity, stepOf, tell } from "../city";
 import { type Disaster, strike } from "../disasters";
 import { readingOf } from "../report";
@@ -89,7 +95,7 @@ const SCRIPTS: Script[] = [
     name: "Pennywhistle",
     trouble: "debt",
     story:
-      "They built avenues, a stadium and four proud stations for a boom that never came. Now the grass grows through the road, and there is hardly enough in the bank to cut it.",
+      "They built avenues, a stadium and six proud stations for a boom that never came. Now the grass grows through the road, and there is hardly enough in the bank to cut it.",
     seed: 38,
     layout: towns.pennywhistle,
   },
@@ -115,7 +121,8 @@ const limitOf = (goal: Goal) => ("atLeast" in goal ? goal.atLeast : goal.atMost)
 function goalText(id: ScenarioId) {
   const { goals, year, years } = SCENARIO_RULES[id];
   const wants = goals.map((goal) => WANTS[goal.measure](limitOf(goal))).join(" and ");
-  return `${wants[0]!.toUpperCase()}${wants.slice(1)} by January ${year + years}.`;
+  const text = wants.replace(" and have ", " and keep ");
+  return `${text[0]!.toUpperCase()}${text.slice(1)} by January ${year + years}.`;
 }
 
 /** For the menu, roughly from easy to hard. */
@@ -142,7 +149,7 @@ export function startScenario(id: ScenarioId): City {
   const tools = draft(city);
   layout(tools);
   tools.joinPower();
-  tools.joinLots(TOWN_JOINS);
+  tools.joinLots();
   city.funds = rules.funds;
   tools.clearDark();
 
@@ -161,7 +168,7 @@ export type Progress = { goal: Goal; now: number; met: boolean };
 export function progressOf(city: City): Progress[] {
   const rules = rulesOf(city);
   if (!rules) return [];
-  const year = city.months.slice(-12);
+  const year = city.months.slice(-MONTHS_IN_YEAR);
   const average = (key: "crime" | "traffic") =>
     year.reduce((sum, month) => sum + month[key], 0) / year.length;
   const measures: Record<Measure, () => number> = {

@@ -1,6 +1,6 @@
 // Tools for laying out a town in code. Places are in tiles, and a drawing that breaks the building rules throws.
 
-import { HEIGHT, ROAD_REACH, WIDTH } from "../../balance";
+import { HEIGHT, ROAD_REACH, TOP_LEVEL, TOWN, WIDTH } from "../../balance";
 import { build, planBuild, type Tool, toolSide } from "../build";
 import {
   at,
@@ -33,11 +33,6 @@ type Line = "road" | "rail" | "wire";
 type Special = "hospital" | "church";
 
 const LOOKS = 256;
-const TOP = 4;
-const WOODS_KEPT = 0.2;
-/** How much lower the town is at its edge, and how far out it starts to leave lots out. */
-const THINNING = 0.4;
-const EDGE = 0.75;
 
 export type Draft = ReturnType<typeof draft>;
 
@@ -89,7 +84,7 @@ export function draft(city: City) {
         const tile = city.tiles[i];
         if (
           city.ground[i] ||
-          (tile !== Tile.Empty && !(cleared && tile === Tile.Trees && roll(city) > WOODS_KEPT))
+          (tile !== Tile.Empty && !(cleared && tile === Tile.Trees && roll(city) > TOWN.woodsKept))
         )
           continue;
         tiles.push(i);
@@ -102,14 +97,16 @@ export function draft(city: City) {
     kind: Zone,
     area: Area,
     size: number,
-    { reach = ROAD_REACH as number, empty = 0.06 } = {},
+    { reach = ROAD_REACH as number, empty = TOWN.empty as number } = {},
   ) {
     for (const i of free(area, true)) {
       if (!nearRoad(i, reach)) continue;
       const out = Math.hypot(xOf(i) - heart.x, yOf(i) - heart.y) / heart.radius;
-      if (roll(city) < (out - EDGE) * 2) continue;
-      const level = Math.round(size * (1.1 - THINNING * out) - roll(city) * 1.6 + 0.4);
-      const built = roll(city) < empty ? 0 : Math.max(1, Math.min(TOP, level));
+      if (roll(city) < (out - TOWN.edge) * TOWN.fray) continue;
+      const level = Math.round(
+        size * (TOWN.middle - TOWN.thinning * out) - roll(city) * TOWN.uneven + TOWN.level,
+      );
+      const built = roll(city) < empty ? 0 : Math.max(1, Math.min(TOP_LEVEL, level));
       place(city, i, ZONE_TILES[kind], 1, dice(city, LOOKS), built);
     }
   }
@@ -169,23 +166,26 @@ export function draft(city: City) {
   }
 
   /** Full lots that make a square become one bigger building, here and there. */
-  function joinLots(odds: number) {
+  function joinLots() {
     for (let i = 0; i < SIZE; i++) {
-      const side = roll(city) < 1 / 3 ? 3 : 2;
+      const side = roll(city) < TOWN.bigJoin ? 3 : 2;
       const [x, y] = [xOf(i), yOf(i)];
-      if (roll(city) > odds || !inside(x + side - 1, y + side - 1)) continue;
+      if (roll(city) > TOWN.joined || !inside(x + side - 1, y + side - 1)) continue;
       const tile = city.tiles[i]!;
-      if (city.level[i] !== TOP) continue;
+      if (city.level[i] !== TOP_LEVEL) continue;
       const square = Array.from(
         { length: side * side },
         (_, n) => i + (n % side) + Math.floor(n / side) * WIDTH,
       );
       if (
         square.every(
-          (n) => city.tiles[n] === tile && city.level[n] === TOP && plotTiles(city, n).length === 1,
+          (n) =>
+            city.tiles[n] === tile &&
+            city.level[n] === TOP_LEVEL &&
+            plotTiles(city, n).length === 1,
         )
       )
-        place(city, i, tile as Tile, side, dice(city, LOOKS), TOP);
+        place(city, i, tile as Tile, side, dice(city, LOOKS), TOP_LEVEL);
     }
   }
 
