@@ -50,7 +50,7 @@ function nameOf(tile: number): Name | null {
 export function drawMini(canvas: HTMLCanvasElement, city: City) {
   canvas.width = WIDTH;
   canvas.height = HEIGHT;
-  const pen = canvas.getContext("2d")!;
+  const pen = canvas.getContext("2d", { willReadFrequently: true })!;
   const image = pen.createImageData(WIDTH, HEIGHT);
   const pixels = new Uint32Array(image.data.buffer);
   const colors = {} as Record<Name, number>;

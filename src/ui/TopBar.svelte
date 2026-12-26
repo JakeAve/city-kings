@@ -1,0 +1,223 @@
+<script lang="ts">
+  import type { Autosave } from "../save/autosave.svelte";
+  import { dateOf } from "../sim/city";
+  import { DISASTERS } from "../sim/disasters";
+  import { COMMANDS, tooltip } from "./commands";
+  import Demand from "./Demand.svelte";
+  import type { Game, Speed } from "./game.svelte";
+  import Icon from "./Icon.svelte";
+  import Logo from "./Logo.svelte";
+  import { count, DISASTER_NAMES, dollars, MONTHS } from "./text";
+
+  let {
+    game,
+    saving,
+    showNotSaved,
+    keepCopy,
+    leave,
+    showBudget,
+    showOptions,
+    showKeys,
+  }: {
+    game: Game;
+    saving: Autosave["state"];
+    showNotSaved: () => void;
+    keepCopy: () => void;
+    leave: () => void;
+    showBudget: () => void;
+    showOptions: () => void;
+    showKeys: () => void;
+  } = $props();
+
+  const SPEEDS: Speed[] = [1, 2, 3, 4];
+  const date = $derived(dateOf(game.live));
+
+  let menu = $state<HTMLElement>();
+  let disasters = $state<HTMLElement>();
+  const from = (panel: HTMLElement | undefined, run: () => void) => () => {
+    panel?.hidePopover();
+    run();
+  };
+</script>
+
+<header class="panel over">
+  <Logo />
+  <div class="city">
+    <h1 title={game.city.name}>{game.city.name}</h1>
+    {#if saving === "failed"}
+      <button type="button" class="failed" onclick={showNotSaved}>Not saved</button>
+    {:else}
+      <span class="muted">{saving === "saved" ? "Saved" : "Saving…"}</span>
+    {/if}
+  </div>
+
+  <div class="stat date">
+    <strong>{MONTHS[date.month]} {date.year}</strong>
+    <span class="muted">{game.speed ? "" : "Paused"}</span>
+  </div>
+  <button type="button" class="stat funds" title={tooltip("budget")} onclick={showBudget}>
+    <strong>{dollars(game.live.funds)}</strong>
+    <span class="muted">Budget</span>
+  </button>
+  <div class="stat">
+    <strong>{count(game.live.people)}</strong>
+    <span class="muted">People</span>
+  </div>
+  {#if game.live.report}
+    <div class="stat score">
+      <strong>{count(game.live.report.score)}</strong>
+      <span class="muted">Score</span>
+    </div>
+  {/if}
+
+  <Demand demand={{ ...game.live.demand }} />
+
+  <div class="segments speed" role="group" aria-label="Speed">
+    <button
+      type="button"
+      class="button small icon"
+      aria-pressed={game.speed === 0}
+      aria-label={COMMANDS.pause.label}
+      title={tooltip("pause")}
+      onclick={() => game.pause()}
+    >
+      <Icon name="pause" />
+    </button>
+    {#each SPEEDS as speed (speed)}
+      <button
+        type="button"
+        class="button small icon"
+        aria-pressed={game.speed === speed}
+        aria-label={COMMANDS[`speed-${speed as 1}`].label}
+        title={tooltip(`speed-${speed as 1}`)}
+        onclick={() => game.setSpeed(speed)}
+      >
+        {speed}
+      </button>
+    {/each}
+  </div>
+
+  <button
+    type="button"
+    class="button small icon"
+    aria-label="Start a disaster"
+    title="Start a disaster"
+    popovertarget="disasters"
+  >
+    <Icon name="storm" />
+  </button>
+  <div class="panel over menu" id="disasters" popover bind:this={disasters}>
+    {#each DISASTERS as disaster (disaster)}
+      <button
+        type="button"
+        class="button small ghost"
+        onclick={from(disasters, () => game.strike(disaster))}
+      >
+        {DISASTER_NAMES[disaster]}
+      </button>
+    {/each}
+  </div>
+
+  <button
+    type="button"
+    class="button small icon"
+    aria-label="Menu"
+    title="Menu"
+    popovertarget="menu"
+  >
+    <Icon name="menu" />
+  </button>
+  <div class="panel over menu" id="menu" popover bind:this={menu}>
+    <button type="button" class="button small ghost" onclick={from(menu, showOptions)}>
+      Options
+    </button>
+    <button type="button" class="button small ghost" onclick={from(menu, showKeys)}>Keys</button>
+    <button type="button" class="button small ghost" onclick={from(menu, keepCopy)}>
+      Download a copy
+    </button>
+    <button type="button" class="button small ghost" onclick={from(menu, leave)}>
+      Save and close
+    </button>
+  </div>
+</header>
+
+<style>
+  header {
+    display: flex;
+    grid-column: 1 / -1;
+    align-items: center;
+    gap: var(--space-4);
+    padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
+    font-variant-numeric: tabular-nums;
+    line-height: var(--leading-tight);
+  }
+
+  .city {
+    display: grid;
+    flex: 1;
+    min-width: 5rem;
+  }
+
+  h1 {
+    margin: 0;
+    overflow: hidden;
+    font-size: var(--text-base);
+    text-overflow: ellipsis;
+    text-transform: none;
+    white-space: nowrap;
+  }
+
+  .muted {
+    font-size: var(--text-xs);
+  }
+
+  .failed {
+    justify-self: start;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-danger);
+    font: var(--weight-bold) var(--text-xs) var(--font-sans);
+    text-decoration: underline;
+    cursor: pointer;
+  }
+
+  .stat {
+    display: grid;
+    flex: none;
+    text-align: left;
+  }
+
+  .stat .muted {
+    min-height: 1lh;
+  }
+
+  /* Wide enough that the bar holds still while the numbers change. */
+  .date {
+    min-width: 5.25rem;
+  }
+
+  .funds {
+    min-width: 6.5rem;
+    padding: var(--space-1) var(--space-2);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: none;
+    color: var(--color-text);
+    font: inherit;
+    line-height: inherit;
+    cursor: pointer;
+  }
+
+  .funds:hover {
+    background: var(--color-surface-raised);
+  }
+
+  .speed {
+    flex: none;
+  }
+
+  .button {
+    flex: none;
+  }
+</style>

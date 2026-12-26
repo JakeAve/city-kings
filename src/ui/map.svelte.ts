@@ -70,6 +70,9 @@ export class MapState {
     return to === null ? null : planBuild(this.#game.live, this.tool, start ?? to, to);
   });
 
+  /** Whether Space is down, and whether a drag has used it. On its own it pauses. */
+  space = $state.raw<false | "held" | "used">(false);
+
   #glide: { from: View; to: View; began: number } | null = null;
   readonly #held = new Set<string>();
 

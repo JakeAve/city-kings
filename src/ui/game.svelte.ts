@@ -4,6 +4,7 @@ import { build, type Plan } from "../sim/build";
 import { dateOf, stepOf, tell, type City, type News, type Service } from "../sim/city";
 import { strike, type Disaster } from "../sim/disasters";
 import { tick } from "../sim/tick";
+import { setTheme, themeNow, type Theme } from "./settings";
 
 export type Speed = 0 | 1 | 2 | 3 | 4;
 export type Toast = News & { id: number };
@@ -26,6 +27,7 @@ export class Game {
   toasts = $state.raw<Toast[]>([]);
   /** How many times the budget has been due since the city was opened. */
   budgetDue = $state.raw(0);
+  #theme = $state.raw(themeNow());
   /** How far it is from this tick to the next, 0 to 1. */
   between = 0;
 
@@ -42,12 +44,20 @@ export class Game {
 
   /** The city, for anything that must follow it. Read what you need from it at once, and never keep it in a `$derived`. */
   get live(): City {
-    void this.#beat;
+    this.#beat;
     return this.#city;
   }
   /** The city, for drawing and for rules. Reading it follows nothing. */
   get city(): City {
     return this.#city;
+  }
+
+  get theme(): Theme {
+    return this.#theme;
+  }
+  set theme(theme: Theme) {
+    this.#theme = theme;
+    setTheme(theme);
   }
 
   /** Call this after every change the player makes to the city. */

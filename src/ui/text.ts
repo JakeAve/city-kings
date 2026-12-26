@@ -14,7 +14,20 @@ export const dollars = (amount: number) =>
 export const change = (amount: number) => (amount > 0 ? "+" : "") + dollars(amount);
 export const count = (many: number) => Math.round(many).toLocaleString("en-US");
 
-export const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+export const MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
 
 export const toolName = (tool: Tool) => COMMANDS[`tool-${tool}`].label;
 
@@ -103,4 +116,5 @@ export const DIFFICULTIES: { value: Difficulty; name: string; funds: number }[] 
 export const wanted = (demand: number) =>
   demand > 0.05 ? "more wanted" : demand < -0.05 ? "too many" : "enough";
 
-export const peopleIn = (city: City) => `${count(city.people)} ${city.people === 1 ? "person" : "people"}`;
+export const peopleIn = (city: City) =>
+  `${count(city.people)} ${city.people === 1 ? "person" : "people"}`;

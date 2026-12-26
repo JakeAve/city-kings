@@ -34,6 +34,16 @@ export class Autosave {
     this.#agedTimer ??= setTimeout(() => this.now(), WAIT_AGED);
   }
 
+  /** Drops what isn't saved, for when its city is closed. */
+  forget() {
+    clearTimeout(this.#timer);
+    clearTimeout(this.#agedTimer);
+    this.#timer = this.#agedTimer = undefined;
+    this.#changed = this.#aged = false;
+    this.state = "saved";
+    this.error = null;
+  }
+
   /** Saves without waiting. Done when everything is saved, or a save has failed. */
   now(): Promise<void> {
     clearTimeout(this.#timer);

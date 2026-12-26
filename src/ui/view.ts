@@ -66,9 +66,7 @@ export function zoomAt(lens: Lens, view: View, screen: Size, by: number, at: Poi
 /** The tile nearest to a place on the screen, even one off the map. */
 export function nearestTile(lens: Lens, view: View, at: Point): number {
   const { x, y } = lens.placeAt(view, at.x, at.y);
-  return (
-    clamp(Math.floor(y), 0, HEIGHT - 1) * WIDTH + clamp(Math.floor(x), 0, WIDTH - 1)
-  );
+  return clamp(Math.floor(y), 0, HEIGHT - 1) * WIDTH + clamp(Math.floor(x), 0, WIDTH - 1);
 }
 
 /** Part of the way from one view to another, slow at the end. `part` is 0 to 1. */

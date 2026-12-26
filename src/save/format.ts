@@ -207,8 +207,7 @@ export async function pack(city: City): Promise<Blob> {
     },
     (_, value: unknown) => {
       if (isPacked(value)) return undefined;
-      if (typeof value === "number" && !Number.isFinite(value))
-        throw wrong();
+      if (typeof value === "number" && !Number.isFinite(value)) throw wrong();
       return value;
     },
   );

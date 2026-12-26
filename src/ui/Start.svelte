@@ -1,0 +1,357 @@
+<script lang="ts">
+  import { ENDING } from "../save/format";
+  import {
+    addCity,
+    browserFolder,
+    canPickFolder,
+    deleteCity,
+    download,
+    explain,
+    importCity,
+    keepStorage,
+    listCities,
+    mayWrite,
+    openCity,
+    pickFolder,
+    readCity,
+    rememberedFolder,
+    rememberFolder,
+    type Folder,
+    type Listed,
+    type OpenCity,
+  } from "../save/store";
+  import type { City } from "../sim/city";
+  import Logo from "./Logo.svelte";
+  import NewCity from "./NewCity.svelte";
+  import { count, dollars } from "./text";
+
+  let {
+    folder = $bindable(),
+    onopen,
+  }: { folder: Folder | null; onopen: (city: OpenCity) => void } = $props();
+
+  /** The player's own folder, when the browser wants a click before opening it again. */
+  let locked = $state.raw<Folder | null>(null);
+  /** Whether `folder` is one the player picked. */
+  let own = $state(false);
+  let cities = $state.raw<Listed[] | null>(null);
+  let error = $state<string | null>(null);
+  let busy = $state(false);
+
+  let deleting = $state.raw<Listed | null>(null);
+  let confirm = $state<HTMLDialogElement>();
+  let upload = $state<HTMLInputElement>();
+
+  const when = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+
+  /** Does one thing at a time, and says what went wrong. */
+  async function attempt(work: () => Promise<void>) {
+    busy = true;
+    error = null;
+    try {
+      await work();
+    } catch (problem) {
+      error = explain(problem);
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function use(next: Folder, picked: boolean) {
+    cities = await listCities(next);
+    folder = next;
+    own = picked;
+    locked = null;
+  }
+  const useBrowser = async () => use(await browserFolder(), false);
+
+  async function begin() {
+    const last = await rememberedFolder();
+    if (!last) return useBrowser();
+    if (!(await mayWrite(last, false))) return void (locked = last);
+    try {
+      await use(last, true);
+    } catch (problem) {
+      // The folder is gone, so carry on without it.
+      await useBrowser();
+      throw problem;
+    }
+  }
+  void attempt(begin);
+
+  const choose = () =>
+    attempt(async () => {
+      const next = await pickFolder();
+      await use(next, true);
+      await rememberFolder(next);
+    });
+  const unlock = () =>
+    attempt(async () => {
+      if (await mayWrite(locked!, true)) await use(locked!, true);
+    });
+  const leaveFolder = () =>
+    attempt(async () => {
+      await useBrowser();
+      await rememberFolder(null);
+    });
+
+  const start = (city: City) =>
+    attempt(async () => {
+      const open = await addCity(folder!, city);
+      if (!own) void keepStorage();
+      onopen(open);
+    });
+  const carryOn = (file: string) => attempt(async () => onopen(await openCity(folder!, file)));
+  const remove = () =>
+    attempt(async () => {
+      await deleteCity(folder!, deleting!.file);
+      await use(folder!, own);
+    });
+  const bringIn = () =>
+    attempt(async () => {
+      const file = upload?.files?.[0];
+      if (!file) return;
+      await importCity(folder!, file).finally(() => (upload!.value = ""));
+      await use(folder!, own);
+    });
+
+  const nameOf = (city: Listed) => city.head?.name ?? city.file.slice(0, -ENDING.length);
+</script>
+
+<main>
+  <header>
+    <Logo --size="3rem" />
+    <h1>City Kings</h1>
+    <a href="../v1/">Version 1</a>
+  </header>
+
+  <p class="error" role="alert">{error}</p>
+
+  <div class="columns">
+    <NewCity ready={!!folder && !busy} onstart={start} />
+
+    <div class="side">
+      <section class="panel" aria-labelledby="cities">
+        <h2 id="cities">Your cities</h2>
+        {#if locked}
+          <p>Your cities are in the folder <strong>{locked.name}</strong>.</p>
+          <button type="button" class="button primary" disabled={busy} onclick={unlock}>
+            Open the folder
+          </button>
+        {:else if cities?.length}
+          <ul>
+            {#each cities as city (city.file)}
+              <li>
+                {#if city.head}
+                  <button
+                    type="button"
+                    class="city"
+                    disabled={busy}
+                    onclick={() => carryOn(city.file)}
+                  >
+                    <strong>{city.head.name}</strong>
+                    <span class="muted">
+                      {city.head.year} · {count(city.head.people)} people ·
+                      {dollars(city.head.funds)}
+                    </span>
+                    <span class="muted">Saved {when.format(city.saved)}</span>
+                  </button>
+                {:else}
+                  <div class="city">
+                    <strong>{nameOf(city)}</strong>
+                    <span class="error">{city.problem}</span>
+                  </div>
+                {/if}
+                <button
+                  type="button"
+                  class="button small ghost"
+                  aria-label="Download {nameOf(city)}"
+                  onclick={() =>
+                    attempt(async () => download(city.file, await readCity(folder!, city.file)))
+                  }
+                >
+                  Download
+                </button>
+                <button
+                  type="button"
+                  class="button small ghost"
+                  aria-label="Delete {nameOf(city)}"
+                  onclick={() => {
+                    deleting = city;
+                    confirm?.showModal();
+                  }}
+                >
+                  Delete
+                </button>
+              </li>
+            {/each}
+          </ul>
+        {:else if cities}
+          <p class="empty muted">No cities here yet. Start one, and it is saved as you play.</p>
+        {/if}
+
+        {#if !locked && folder}
+          <p class="muted where">
+            {#if own}
+              Saved in the folder <strong>{folder.name}</strong>.
+            {:else}
+              Saved in this browser. Clearing its data deletes them.
+            {/if}
+          </p>
+        {/if}
+        <div class="actions">
+          {#if folder}
+            <button type="button" class="button small" onclick={() => upload?.click()}>
+              Open a city file
+            </button>
+            <input
+              type="file"
+              accept={ENDING}
+              hidden
+              bind:this={upload}
+              onchange={bringIn}
+              aria-label="City file"
+            />
+          {/if}
+          {#if own || locked}
+            <button type="button" class="button small" disabled={busy} onclick={leaveFolder}>
+              Save in this browser
+            </button>
+          {/if}
+          {#if canPickFolder()}
+            <button type="button" class="button small" disabled={busy} onclick={choose}>
+              {own || locked ? "Another folder" : "Save in a folder"}
+            </button>
+          {/if}
+        </div>
+      </section>
+
+      <!-- Scenarios go here, as another <section class="panel">. -->
+    </div>
+  </div>
+</main>
+
+<dialog
+  class="panel"
+  bind:this={confirm}
+  aria-labelledby="delete"
+  onclose={(event) => {
+    if (event.currentTarget.returnValue === "delete") void remove();
+    event.currentTarget.returnValue = "";
+  }}
+>
+  <h2 id="delete">Delete {deleting && nameOf(deleting)}?</h2>
+  <p>You can't get it back unless you downloaded a copy.</p>
+  <form method="dialog" class="actions">
+    <!-- svelte-ignore a11y_autofocus -->
+    <button class="button" value="" autofocus>Keep it</button>
+    <button class="button danger sure" value="delete">Delete</button>
+  </form>
+</dialog>
+
+<style>
+  main {
+    box-sizing: border-box;
+    max-width: 68rem;
+    margin: 0 auto;
+    padding: var(--space-5);
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin-bottom: var(--space-5);
+  }
+
+  h1 {
+    margin: 0;
+    font-size: var(--text-3xl);
+  }
+
+  header a {
+    margin-left: auto;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
+  .columns {
+    display: grid;
+    gap: var(--space-5);
+  }
+
+  @media (min-width: 56rem) {
+    .columns {
+      grid-template-columns: 1fr 1fr;
+      align-items: start;
+    }
+  }
+
+  .side {
+    display: grid;
+    gap: var(--space-5);
+    min-width: 0;
+  }
+
+  section {
+    padding: var(--space-5);
+  }
+
+  h2 {
+    margin: 0 0 var(--space-4);
+    font-size: var(--text-lg);
+  }
+
+  ul {
+    max-height: 24rem;
+    margin: 0 calc(-1 * var(--space-2));
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+  }
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    padding: var(--space-1) var(--space-2);
+  }
+
+  .city {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+    padding: var(--space-2) var(--space-3);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-raised);
+    color: var(--color-text);
+    font: inherit;
+    text-align: left;
+  }
+
+  button.city {
+    cursor: pointer;
+  }
+
+  button.city:hover {
+    border-color: var(--color-accent);
+  }
+
+  .city strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .empty {
+    padding: var(--space-5);
+    border: var(--border-width) dashed var(--color-border);
+    border-radius: var(--radius-md);
+    text-align: center;
+  }
+
+  .where {
+    margin-bottom: var(--space-3);
+  }
+</style>

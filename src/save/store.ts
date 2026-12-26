@@ -52,7 +52,7 @@ export async function mayWrite(folder: Folder, ask: boolean): Promise<boolean> {
 
 /** Remembers the picked folder for next time, or forgets it. If that fails the player only has to pick it again. */
 export const rememberFolder = (folder: Folder | null): Promise<unknown> =>
-  handles("readwrite", (store) =>
+  handles<unknown>("readwrite", (store) =>
     folder ? store.put(folder, "cities") : store.delete("cities"),
   ).catch(() => {});
 export const rememberedFolder = (): Promise<Folder | null> =>
@@ -155,12 +155,7 @@ function hold(folder: Folder, file: string): Promise<() => Promise<void>> {
   });
 }
 
-const opened = (
-  folder: Folder,
-  file: string,
-  city: City,
-  close: OpenCity["close"],
-): OpenCity => ({
+const opened = (folder: Folder, file: string, city: City, close: OpenCity["close"]): OpenCity => ({
   city,
   file,
   save: async () => write(folder, file, await pack(city)),
@@ -253,6 +248,6 @@ export function explain(error: unknown): string | null {
     case "QuotaExceededError":
       return "There's no space left to save in.";
     default:
-      return `That didn't work. The browser says: ${(error as Error | null)?.message ?? error}`;
+      return `That didn't work. The browser says: ${(error as Error | null)?.message}`;
   }
 }
