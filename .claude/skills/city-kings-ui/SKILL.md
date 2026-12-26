@@ -51,12 +51,13 @@ screen readers only, and `dialog`. Everything else is styled in the component th
 
 `Play.svelte` puts everything together. The map fills the window, and panels float over it with `--space-2` around them. Only
 panels take the pointer. It must work at 1280x720, with a 40 letter name and seven figures of money.
+Under 64rem wide the bar wraps, the tools show only their pictures, and news moves to the bottom. That must work at 390x844.
 
 | Where          | What                                                                                                                                                                        |
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Top            | `TopBar.svelte`: name and save state, date, funds (opens the budget), people, class, score, demand bars, speed, disasters, menu                                             |
 | Left           | `Tools.svelte`: every tool with its price and key, in groups. A price the city can't pay is in `--color-danger`. Beside it `Guide.svelte` or, in a scenario, `Goals.svelte` |
-| Top right      | `Toasts.svelte`: the newest three pieces of news. Info and good news leave by themselves, the rest wait to be closed                                                        |
+| Top right      | `Toasts.svelte`: the newest three pieces of news. They leave by themselves, danger last, and it is never pushed out by less                                                 |
 | Bottom right   | From the bottom: small map, map controls (layers, time of day, turn, zoom), the layer's legend, the selected place                                                          |
 | By the pointer | What the tool would cost, and what stops it                                                                                                                                 |
 

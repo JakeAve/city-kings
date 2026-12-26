@@ -1,6 +1,6 @@
 <script lang="ts">
   import { priceOf } from "../sim/build";
-  import { COMMANDS, keyLabel } from "./commands";
+  import { COMMANDS, keyLabel, tooltip } from "./commands";
   import type { Game } from "./game.svelte";
   import Icon from "./Icon.svelte";
   import type { MapState } from "./map.svelte";
@@ -19,6 +19,7 @@
           class={["button", map.tool === tool ? "primary" : "ghost"]}
           aria-pressed={map.tool === tool}
           aria-keyshortcuts={COMMANDS[`tool-${tool}`].keys[0]}
+          title={tooltip(`tool-${tool}`)}
           onclick={() => map.pick(tool)}
         >
           <span class={["icon", tool]}><Icon name={tool} /></span>
@@ -101,6 +102,23 @@
   @media (max-height: 45rem) {
     button {
       min-height: 2.125rem;
+    }
+  }
+
+  /* Only the pictures. The words stay for screen readers. */
+  @media (max-width: 64rem) {
+    nav {
+      width: auto;
+    }
+
+    .name,
+    .price,
+    kbd {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
     }
   }
 </style>
