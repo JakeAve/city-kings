@@ -1,6 +1,6 @@
 // The small things the map itself is made of: trees, rubble, lamps, poles and cars. Same format as the buildings.
 
-import type { Model, Place, Solid } from "../art/model";
+import type { Flat, Model, Place, Solid } from "../art/model";
 import { hash } from "./light";
 import { joined, WAYS } from "./net";
 
@@ -26,6 +26,30 @@ export function pieceOf(model: Model, wires?: Place[][]): Piece {
     made.set(model, piece);
   }
   return piece;
+}
+const DARK_GLASS = "#232a3a";
+const unlit = new WeakMap<Model, Model>();
+/** The same model with every light out. */
+export function darkOf(model: Model): Model {
+  let dark = unlit.get(model);
+  if (!dark) {
+    const solids = model.solids.map((solid): Solid => {
+      const { glow: _, ring: _r, awn: _a, ...rest } = solid;
+      return {
+        ...rest,
+        busy: 0,
+        ...(rest.bays && { bayLight: DARK_GLASS }),
+        ...(rest.shop && { shop: DARK_GLASS }),
+      };
+    });
+    const flats = model.flats.map((flat): Flat => {
+      const { glow: _, ...rest } = flat;
+      return rest;
+    });
+    dark = { ...model, solids, flats, pools: [] };
+    unlit.set(model, dark);
+  }
+  return dark;
 }
 const scene = (parts: Partial<Model>): Model => ({
   side: 1,

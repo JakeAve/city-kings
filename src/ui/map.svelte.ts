@@ -64,10 +64,13 @@ export class MapState {
     if (!aim || !renderer) return null;
     return this.tool ? renderer.tileAt(view, aim.x, aim.y) : renderer.pickAt(view, aim.x, aim.y);
   });
-  /** What the tool would do if the player let go now. */
+  /** The tile the last build ended on, until the player points at another. */
+  #done = $state.raw<number | null>(null);
+  /** What the tool would do if the player let go now. Nothing right after a build, or it would say that something is in the way. */
   readonly plan = $derived.by(() => {
     if (!this.tool || !this.renderer) return null;
     const { start, aim, hover } = this;
+    if (start === null && hover === this.#done) return null;
     // A drag that leaves the map goes on along its edge.
     const to = hover ?? (start !== null && aim ? nearestTile(this.renderer, this.view, aim) : null);
     return to === null ? null : planBuild(this.#game.live, this.tool, start ?? to, to);
@@ -154,6 +157,7 @@ export class MapState {
       this.view = between(from, to, part);
       if (part === 1) this.#glide = null;
     }
+    if (this.hover !== this.#done) this.#done = null;
     let [right, down] = [0, 0];
     for (const code of this.#held) {
       right += WAYS[code]![0];
@@ -167,6 +171,7 @@ export class MapState {
 
   pick(tool: Tool | null) {
     this.tool = this.tool === tool ? null : tool;
+    this.#done = null;
     this.start = null;
     if (tool) this.selected = null;
   }
@@ -183,7 +188,7 @@ export class MapState {
     const { plan, start } = this;
     this.start = null;
     // With a problem it builds nothing, and says why.
-    if (start !== null && plan) this.#game.build(plan);
+    if (start !== null && plan && this.#game.build(plan)) this.#done = this.hover;
   }
   /** The keyboard's way to click: selects, or begins a build and then finishes it. */
   use() {

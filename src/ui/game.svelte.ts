@@ -152,6 +152,8 @@ export class Game {
     if (speed) this.#last = speed;
     else if (this.speed) this.#autosave.changed();
     this.speed = speed;
+    // The screen follows a running city a step at a time, and would stop a little behind it.
+    this.#look();
   }
   pause() {
     this.setSpeed(this.speed ? 0 : this.#last);

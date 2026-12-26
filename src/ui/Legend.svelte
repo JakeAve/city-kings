@@ -1,10 +1,11 @@
 <script lang="ts">
   import type { Layer } from "../draw";
+  import type { Game } from "./game.svelte";
   import Icon from "./Icon.svelte";
   import { gradientOf } from "./scale";
-  import { LAYERS } from "./text";
+  import { count, LAYERS } from "./text";
 
-  let { layer, hide }: { layer: Layer; hide: () => void } = $props();
+  let { game, layer, hide }: { game: Game; layer: Layer; hide: () => void } = $props();
   const about = $derived(LAYERS[layer]);
 </script>
 
@@ -26,6 +27,10 @@
       {about.low}
       <span class="swatch"></span>
       {about.high}
+    </p>
+    <p>
+      The city uses {count(game.live.power.used)} of the {count(game.live.power.made)} units its
+      plants make.
     </p>
   {:else}
     <div class="scale"><span style:background={gradientOf(layer)}></span></div>

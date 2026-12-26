@@ -119,3 +119,17 @@ test("a big plot that fills up gets higher on all of its tiles", () => {
   expect(town.heights[first]).toBeGreaterThan(1);
   expect(town.heights[last]).toBe(town.heights[first]);
 });
+
+test("a building goes dark when its power does", () => {
+  const city = newCity("Test", 1);
+  const i = at(5, 5);
+  put(city, i, Tile.Police);
+  city.powered[i] = 1;
+  const town = new Town();
+  town.sync(city);
+  expect(town.glowing).toEqual([i]);
+  city.powered[i] = 0;
+  town.sync(city);
+  expect(town.glowing).toEqual([]);
+  expect(town.pieces[i]!.model.pools).toEqual([]);
+});
