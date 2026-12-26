@@ -33,7 +33,7 @@ export async function onAllCores<Job, Result>(
       worker.on("error", reject);
       worker.on("message", (answer: Answer<Result>) => {
         if ("error" in answer) {
-          reject(new Error(`Job ${JSON.stringify(jobs[n])}: ${answer.error}`));
+          reject(new Error(`Job ${JSON.stringify(jobs[n]).slice(0, 200)}: ${answer.error}`));
           return;
         }
         results[n] = answer.result;
