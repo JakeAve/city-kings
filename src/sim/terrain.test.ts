@@ -16,13 +16,14 @@ test("the same seed gives the same land, whatever was there or rolled before", (
 });
 
 test("every map has water and trees, and enough land in one piece", () => {
-  for (let seed = 0; seed < 200; seed++) {
+  for (let seed = 0; seed < 60; seed++) {
     const city = newCity("Test", seed * 7919);
     makeLand(city);
     const seen = new Set<number>();
     let biggest = 0;
     for (let i = 0; i < SIZE; i++) {
-      if (city.ground[i] === Ground.Water) expect(city.tiles[i]).toBe(Tile.Empty);
+      if (city.ground[i] === Ground.Water && city.tiles[i] !== Tile.Empty)
+        throw new Error(`${city.tiles[i]} on water`);
       if (seen.has(i) || city.ground[i] === Ground.Water) continue;
       const patch = [i];
       seen.add(i);

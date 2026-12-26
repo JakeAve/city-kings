@@ -23,8 +23,7 @@ export const CAP_LIFTS = { homes: "stadium", shops: "airport", works: "seaport" 
 export const wanted = (city: City, zone: Zone) => city.demand[zone] * DEMAND_RANGE[zone];
 
 /** What the tax rate adds to all demand, or takes away. */
-export const taxEffect = (city: City) =>
-  TAX_EFFECT[Math.min(TAX_EFFECT.length - 1, city.taxRate + city.difficulty)]!;
+export const taxEffect = (city: City) => TAX_EFFECT[Math.min(TAX_EFFECT.length - 1, city.taxRate)]!;
 
 /** Nudges demand toward the balance of people, jobs and trade. */
 export function updateDemand(city: City) {

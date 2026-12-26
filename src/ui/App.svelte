@@ -2,7 +2,6 @@
   import { Autosave } from "../save/autosave.svelte";
   import { ENDING, pack } from "../save/format";
   import { download, explain, fileName, mayWrite, type Folder, type OpenCity } from "../save/store";
-  import { wake } from "../sim/tick";
   import { Game } from "./game.svelte";
   import Play from "./Play.svelte";
   import { setTheme, themeNow } from "./settings";
@@ -52,7 +51,6 @@
   }
 
   function play(city: OpenCity) {
-    wake(city.city);
     open = city;
     game = new Game(city.city, (autosave = new Autosave(city.save)));
   }

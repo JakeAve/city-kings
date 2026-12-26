@@ -1,6 +1,8 @@
 // Odds with "a step" are rolled once a step (a quarter of a month). Tables by difficulty go easy, medium, hard.
 
-export const DISASTER_ODDS = [1 / 481, 1 / 241, 1 / 61] as const;
+export const DISASTER_ODDS = [1 / 481, 1 / 301, 1 / 151] as const;
+/** They leave a city alone until it has had time to grow to this many people. */
+export const DISASTER_PEOPLE = 10_000;
 /** How often each comes up, against the others. A meltdown has its own odds, for each nuclear plant. */
 export const DISASTER_SHARES = {
   fire: 2,
@@ -15,14 +17,19 @@ export const MELTDOWN_ODDS = [1 / 30_001, 1 / 20_001, 1 / 10_001] as const;
 /** The monster only comes by itself to a city with more average pollution than this. */
 export const MONSTER_POLLUTION = 60;
 
+/** Every step one tile of the map is picked. A building there catches fire this often if no fire station covers it. */
+export const NEGLECT_FIRES = 1 / 12;
+/** Fire cover that counts as none. */
+export const NEGLECT_COVER = 10;
+
 /** The odds that a burning tile does anything this step. Then each neighbor may catch, and it may burn out. */
 export const FIRE_ACTS = 1 / 4;
-export const FIRE_CATCHES = 1 / 8;
+export const FIRE_CATCHES = 1 / 11;
 /** Woods are damp, so a fire at the edge of a city doesn't take the whole forest. */
 export const TREES_CATCH = 1 / 16;
 /** The odds of burning out, for fire cover up to each amount. */
 export const FIRE_ENDS = [
-  { cover: 0, odds: 1 / 11 },
+  { cover: 0, odds: 1 / 8 },
   { cover: 20, odds: 1 / 4 },
   { cover: 100, odds: 1 / 3 },
   { cover: 255, odds: 1 / 2 },
@@ -35,7 +42,7 @@ export const FLOOD_DRIES = 1 / 16;
 /** A flood starts within this many tiles of a building, if any shore is that close. */
 export const FLOOD_REACH = 4;
 
-export const RADIATION_CLEARS = 1 / 4096;
+export const RADIATION_CLEARS = 1 / 1536;
 export const MELTDOWN_SPOTS = 200;
 /** How far from the plant radiation can land, across and down. */
 export const MELTDOWN_SPREAD = [20, 15] as const;

@@ -29,7 +29,7 @@ export const SCENARIO_RULES = {
     taxRate: 7,
     years: 30,
     from: 1,
-    goals: [{ measure: "people", atLeast: 27_000 }],
+    goals: [{ measure: "people", atLeast: 35_000 }],
     strikes: [],
   },
   shaleRidge: {
@@ -39,7 +39,7 @@ export const SCENARIO_RULES = {
     taxRate: 7,
     years: 5,
     from: 3,
-    goals: [{ measure: "people", atLeast: 20_000 }],
+    goals: [{ measure: "people", atLeast: 25_000 }],
     strikes: [2, MONTH, 3 * MONTH],
   },
   threeWeirs: {
@@ -49,7 +49,10 @@ export const SCENARIO_RULES = {
     taxRate: 7,
     years: 8,
     from: 3,
-    goals: [{ measure: "people", atLeast: 38_000 }],
+    goals: [
+      { measure: "score", atLeast: 450 },
+      { measure: "people", atLeast: 35_000 },
+    ],
     strikes: [MONTH, 6 * MONTH, 11 * MONTH, 17 * MONTH, 23 * MONTH],
   },
   cartwheel: {
@@ -60,7 +63,7 @@ export const SCENARIO_RULES = {
     years: 10,
     from: 3,
     goals: [
-      { measure: "traffic", atMost: 45 },
+      { measure: "traffic", atMost: 65 },
       { measure: "people", atLeast: 40_000 },
     ],
     strikes: [],
@@ -83,7 +86,7 @@ export const SCENARIO_RULES = {
     years: 10,
     from: 3,
     goals: [
-      { measure: "crime", atMost: 75 },
+      { measure: "crime", atMost: 95 },
       { measure: "people", atLeast: 25_000 },
     ],
     strikes: [],
@@ -95,7 +98,7 @@ export const SCENARIO_RULES = {
     taxRate: 5,
     years: 5,
     from: 2,
-    goals: [{ measure: "score", atLeast: 300 }],
+    goals: [{ measure: "score", atLeast: 350 }],
     strikes: [2],
   },
   pennywhistle: {
@@ -106,7 +109,7 @@ export const SCENARIO_RULES = {
     years: 12,
     from: 1,
     goals: [
-      { measure: "funds", atLeast: 5_000 },
+      { measure: "funds", atLeast: 10_000 },
       { measure: "people", atLeast: 15_000 },
     ],
     strikes: [],
