@@ -2,10 +2,19 @@
 // It lays a grid of roads with blocks of 6x6 between them, and fills them outward from the middle with what is wanted,
 // with Works together on the east side and nothing to live in next to them.
 
-import { HEIGHT, PRICES, SIDES, TICKS_IN_STEP, STEPS_IN_MONTH, WIDTH } from "../balance";
-import { census, zoneOf } from "./census";
+import {
+  HEIGHT,
+  LOT_UNITS,
+  TOP_LEVEL,
+  PRICES,
+  SIDES,
+  TICKS_IN_STEP,
+  STEPS_IN_MONTH,
+  WIDTH,
+} from "../balance";
+import { census } from "./census";
 import type { City, Zone } from "./city";
-import { at, CIVIC_TILES, isBuilding, isZone, newCity, place, put, Tile, ZONE_TILES } from "./city";
+import { at, CIVIC_TILES, isBuilding, newCity, place, put, Tile, ZONE_TILES } from "./city";
 import { ZONES } from "./demand";
 import { forecast } from "./money";
 import { tick, wake } from "./tick";
@@ -106,9 +115,8 @@ export function smallTown(options: { wires?: boolean; roads?: boolean; seed?: nu
 const [RESERVE, SPARE_POWER, BLOCKS_PER_STATION] = [500, 0.9, 14];
 /** The tax while the city is wanted, and while it isn't. */
 const [HIGH_TAX, LOW_TAX] = [9, 7];
-/** It zones more of a kind once fewer than this many of its lots, plus this share of them, are empty. */
-const EMPTY_LOTS = 40;
-const EMPTY_SHARE = 0.25;
+/** It zones more of a kind once the lots it has hold this share of what they could. */
+const FULL = 0.4;
 
 type Use = Bought | Zone | "stations" | "parks";
 
@@ -162,13 +170,11 @@ export function robot(city: City, options: { rail?: boolean } = {}) {
         if (!buy(["police", "fire"])) return;
         stations++;
       } else {
-        const empty = { homes: 0, shops: 0, works: 0 };
-        for (let i = 0; i < city.tiles.length; i++)
-          if (isZone(city.tiles[i]!) && city.plot[i] === i && !city.level[i])
-            empty[zoneOf(city.tiles[i]!)]++;
-        const kind = ZONES.filter(
-          (z) => city.demand[z] > 0 && empty[z] < EMPTY_LOTS + census(city).lots[z] * EMPTY_SHARE,
-        ).sort((a, b) => city.demand[b] - city.demand[a])[0];
+        const { units, lots } = census(city);
+        const isFull = (z: Zone) => units[z] >= lots[z] * LOT_UNITS[z][TOP_LEVEL] * FULL;
+        const kind = ZONES.filter((z) => city.demand[z] > 0 && isFull(z)).sort(
+          (a, b) => city.demand[b] - city.demand[a],
+        )[0];
         if (!kind || !canPay(INNER ** 2 * PRICES[kind])) return;
         const block = take(kind);
         if (block) zone(city, block, kind);
