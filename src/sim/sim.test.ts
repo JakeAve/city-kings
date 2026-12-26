@@ -53,9 +53,11 @@ test("nothing grows without power, or without roads", () => {
 test("the highest tax drives people away", () => {
   const city = after(2);
   const before = city.people;
+  const fair = structuredClone(city);
   city.taxRate = MAX_TAX;
-  run(city, 5 * YEARS);
-  expect(city.people).toBeLessThan(before * 0.75);
+  for (const each of [city, fair]) run(each, 3 * YEARS);
+  expect(city.people).toBeLessThan(before);
+  expect(city.people).toBeLessThan(fair.people * 0.6);
 });
 
 test("a well-run city on real land grows big, repairs what a disaster breaks, and has big buildings", () => {
