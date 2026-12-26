@@ -8,6 +8,7 @@
   --leading-tight: 1.2;
   --leading-normal: 1.5;
 
+  --text-xs: 0.75rem;
   --text-sm: 0.875rem;
   --text-base: 1rem;
   --text-lg: 1.25rem;
@@ -22,10 +23,17 @@
   --space-5: 1.5rem;
   --space-6: 2rem;
 
+  /* How tall buttons are, in dialogs and over the map. */
+  --size-button: 2.75rem;
+  --size-control: 2.25rem;
+
   --radius-sm: 0.375rem;
   --radius-md: 0.625rem;
   --radius-lg: 0.875rem;
   --border-width: 1px;
+  --focus-ring: 3px solid var(--color-accent);
+  --shadow: 0 2px 12px light-dark(#0c132226, #00000080);
+  --duration-fast: 0.12s;
 
   --color-bg: light-dark(#eef2f8, #070b14);
   --color-surface: light-dark(#ffffff, #101827);
@@ -40,24 +48,16 @@
   --color-ok: light-dark(#0b7a57, #35d6a0);
   --color-warn: light-dark(#8a5a00, #ffc24d);
 
-  --color-map-land: light-dark(#e3e9f2, #0c1220);
-  --color-map-grid: light-dark(#d5ddea, #1a2640);
-  --color-map-water: light-dark(#a7d3f2, #0b3157);
-  --color-map-trees: light-dark(#b9d8cc, #10302b);
-  --color-map-road: light-dark(#6b7890, #3a475f);
-  --color-map-main: light-dark(#465168, #55668a);
-  --color-map-lane: light-dark(#ffffff, #8d9ab4);
+  /* The small map, and the same things on buttons. */
+  --color-map-land: light-dark(#cfd6bd, #3b4632);
+  --color-map-water: light-dark(#7db6dc, #1d5078);
+  --color-map-trees: light-dark(#93b07c, #24402a);
+  --color-map-road: light-dark(#5c6678, #a3adbf);
+  --color-map-rail: light-dark(#7a5a46, #c49a7c);
+  --color-map-wire: light-dark(#8a7000, #ffe36b);
   --color-map-homes: light-dark(#0f8f72, #2fd3a8);
   --color-map-shops: light-dark(#6a45e0, #a78bff);
   --color-map-works: light-dark(#a86200, #ffb547);
-  --color-map-park: light-dark(#4b7f12, #a5d65a);
-  --color-map-power: light-dark(#7a6400, #ffe36b);
-  --color-map-police: light-dark(#1f5fd6, #7db4ff);
-  --color-map-fire: light-dark(#c23a12, #ff8a5c);
-  /* On a road, which is dark in both themes. */
-  --color-map-current: #ffe36b;
-  --color-map-value: light-dark(#1452e0, #7fb0ff);
-  --color-map-pollution: light-dark(#8a3b12, #ff9d66);
-  --color-map-crime: light-dark(#a3257a, #ff8fd0);
-  --color-map-traffic: light-dark(#6d3fc4, #c3a0ff);
+  --color-map-civic: light-dark(#1f5fd6, #7db4ff);
+  --color-map-fire: light-dark(#d1330a, #ff6a3a);
 }

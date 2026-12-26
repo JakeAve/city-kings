@@ -1,0 +1,134 @@
+import { SPEEDS } from "../balance";
+import type { Autosave } from "../save/autosave.svelte";
+import { build, type Plan } from "../sim/build";
+import { dateOf, stepOf, tell, type City, type News, type Service } from "../sim/city";
+import { strike, type Disaster } from "../sim/disasters";
+import { tick } from "../sim/tick";
+
+export type Speed = 0 | 1 | 2 | 3 | 4;
+export type Toast = News & { id: number };
+
+/** The longest real time that one frame makes up for, in milliseconds. */
+const LONGEST_GAP = 250;
+/** How long a frame may spend on time passing, in milliseconds. A computer that can't keep up runs a slower city. */
+const BUDGET = 10;
+const MOST_TOASTS = 3;
+/** How long news that asks nothing of the player stays, in milliseconds. */
+const TOAST_LASTS = 12_000;
+
+/** The city being played: how fast time runs, and what tells the screen and autosave about every change. */
+export class Game {
+  readonly #city: City;
+  /** Goes up when the screen should look at the city again, because Svelte can't see inside it. */
+  #beat = $state.raw(0);
+  /** 0 is paused. */
+  speed = $state.raw<Speed>(0);
+  toasts = $state.raw<Toast[]>([]);
+  /** How many times the budget has been due since the city was opened. */
+  budgetDue = $state.raw(0);
+  /** How far it is from this tick to the next, 0 to 1. */
+  between = 0;
+
+  readonly #autosave: Pick<Autosave, "changed" | "aged">;
+  /** The speed to carry on at after a pause. */
+  #last: Speed = 2;
+  #nextToast = 1;
+
+  constructor(city: City, autosave: Pick<Autosave, "changed" | "aged">) {
+    this.#city = city;
+    this.#autosave = autosave;
+    this.#takeNews();
+  }
+
+  /** The city, for anything that must follow it. Read what you need from it at once, and never keep it in a `$derived`. */
+  get live(): City {
+    void this.#beat;
+    return this.#city;
+  }
+  /** The city, for drawing and for rules. Reading it follows nothing. */
+  get city(): City {
+    return this.#city;
+  }
+
+  /** Call this after every change the player makes to the city. */
+  changed() {
+    this.#look();
+    this.#autosave.changed();
+  }
+
+  #look() {
+    this.#takeNews();
+    this.#beat++;
+  }
+
+  #takeNews() {
+    if (!this.#city.news.length) return;
+    let toasts = this.toasts;
+    for (const news of this.#city.news.splice(0)) {
+      const toast = { ...news, id: this.#nextToast++ };
+      toasts = [...toasts.filter((each) => each.text !== toast.text), toast];
+      if (toast.severity === "info" || toast.severity === "good")
+        setTimeout(() => this.dismiss(toast.id), TOAST_LASTS);
+    }
+    this.toasts = toasts.slice(-MOST_TOASTS);
+  }
+  dismiss(id: number) {
+    this.toasts = this.toasts.filter((each) => each.id !== id);
+  }
+
+  build(plan: Plan): boolean {
+    const done = build(this.#city, plan);
+    this.changed();
+    return done;
+  }
+  setTax(rate: number) {
+    this.#city.taxRate = rate;
+    this.changed();
+  }
+  setFunding(service: Service, percent: number) {
+    this.#city.funding[service] = percent;
+    this.changed();
+  }
+  setOption(option: "autoBudget" | "autoBulldoze" | "disasters", on: boolean) {
+    this.#city[option] = on;
+    this.changed();
+  }
+  strike(disaster: Disaster) {
+    if (!strike(this.#city, disaster)) tell(this.#city, "There's nowhere here for that to happen.");
+    this.changed();
+  }
+
+  setSpeed(speed: Speed) {
+    if (speed) this.#last = speed;
+    else if (this.speed) this.#autosave.changed();
+    this.speed = speed;
+  }
+  pause() {
+    this.setSpeed(this.speed ? 0 : this.#last);
+  }
+
+  /** Lets time go by. `ms` is real time since the last call, and a long gap counts as a short one. */
+  pass(ms: number) {
+    if (!this.speed) return;
+    const city = this.#city;
+    let due = this.between + (Math.min(LONGEST_GAP, ms) / 1000) * SPEEDS[this.speed];
+    const [step, { month, year }] = [stepOf(city), dateOf(city)];
+    const end = performance.now() + BUDGET;
+    for (; due >= 1; due--) {
+      if (performance.now() > end) {
+        due = 0;
+        break;
+      }
+      tick(city);
+      if (dateOf(city).year !== year && !city.autoBudget) {
+        // The rest of this frame waits, and then the open budget holds the city until the player is done with it.
+        due = 0;
+        this.budgetDue++;
+        break;
+      }
+    }
+    this.between = due;
+    if (stepOf(city) !== step || city.news.length) this.#look();
+    if (dateOf(city).month !== month || dateOf(city).year !== year) this.#autosave.aged();
+  }
+}
