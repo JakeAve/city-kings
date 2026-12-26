@@ -1,6 +1,15 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import { CRIME_NOTICE, FIRE_NEWS, FIRES_FROM, FIRES_NOTICE } from "./balance";
+  import {
+    CRIME_NOTICE,
+    CUT_OFF_NOTICE,
+    FIRE_NEWS,
+    FIRES_FROM,
+    FIRES_NOTICE,
+    JAMS_BLAME,
+    ROAD_GRADES,
+    TRAFFIC_NOTICE,
+  } from "./balance";
   import type { Layer } from "./draw";
   import type { Game } from "./game.svelte";
 
@@ -10,6 +19,9 @@
     onlot,
   }: { game: Game; onlayer: (layer: Layer["color"]) => void; onlot: (at: number) => void } =
     $props();
+
+  /** From how full a road is worth a warning. */
+  const NEARLY = ROAD_GRADES[2].from;
 
   type Alert = { id: string; tone: "warn" | "danger"; says: string; show?: () => void };
 
@@ -33,7 +45,7 @@
   const buildings = (many: number) => `${many.toLocaleString()} building${many === 1 ? "" : "s"}`;
   /** Everything there is to say, the most urgent first. Only the first is shown. */
   const alerts = $derived.by((): Alert[] => {
-    const { city, crime, fire, burned, demand } = game;
+    const { city, crime, jams, fire, burned, demand } = game;
     const all: Alert[] = [];
     if (fire?.bare) {
       const { lots, bare } = fire;
@@ -53,6 +65,40 @@
         tone: "danger",
         says: `The fire is out. ${burned ? buildings(burned) : "No buildings"} lost.`,
       });
+    const homes = jams.cutOff.filter((at) => city.tiles[at] === "homes");
+    const jobs = jams.cutOff.filter((at) => city.tiles[at] !== "homes");
+    const cutOff = homes.length >= CUT_OFF_NOTICE ? homes : jobs;
+    if (cutOff.length >= CUT_OFF_NOTICE)
+      all.push({
+        id: "cut-off",
+        tone: "warn",
+        says: `${buildings(cutOff.length)} have no way by road to ${cutOff === homes ? "jobs" : "Homes"}.`,
+        show: () => onlot(cutOff[0]!),
+      });
+    const traffic: Alert[] = [];
+    const seeRoad = () => {
+      onlayer("traffic");
+      onlot(jams.fullest);
+    };
+    if (jams.held >= TRAFFIC_NOTICE)
+      traffic.push({
+        id: "traffic",
+        tone: "warn",
+        says:
+          jams.jammed >= JAMS_BLAME * jams.held
+            ? `Traffic holds back ${buildings(jams.held)}. See which roads are full.`
+            : `Long trips hold back ${buildings(jams.held)}. Put Shops and Works nearer to Homes.`,
+        show: seeRoad,
+      });
+    else if (jams.full >= NEARLY)
+      traffic.push({
+        id: "first-traffic",
+        tone: "warn",
+        says: `A road is ${jams.full < 1 ? "nearly full" : "full"}. See where.`,
+        show: seeRoad,
+      });
+    // Whichever of crime and traffic holds back more comes first.
+    if (jams.held > crime.held) all.push(...traffic.splice(0));
     if (crime.held >= CRIME_NOTICE)
       all.push({
         id: "crime",
@@ -67,6 +113,7 @@
         says: "Crime is starting. A police station keeps it down.",
         show: () => onlayer("crime"),
       });
+    all.push(...traffic);
     if (demand.homes.has >= FIRES_NOTICE && !city.tiles.includes("fire"))
       all.push({
         id: "first-fire",

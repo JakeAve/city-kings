@@ -3,8 +3,11 @@ import { Game, type Speed } from "./game.svelte";
 import { DAYS_IN_MONTH, MOST_OWED } from "./balance";
 import { toFiles } from "./kings";
 import { powerOf } from "./power";
-import { demand, lacking } from "./simulate";
-import { streets } from "./test-city";
+import { demand, jamsIn, lacking, tick } from "./simulate";
+import { powered, streets } from "./test-city";
+import { trafficOf } from "./traffic";
+import { build } from "./build";
+import { landOf } from "./land";
 
 const quiet = { changed: () => {}, aged: () => {} };
 
@@ -32,6 +35,29 @@ test("speed, frame rate and pausing make no difference to the city", () => {
   expect(play(3, [16.7])).toBe(usual);
   expect(play(3, [6.9, 41, 13])).toBe(usual);
   expect(play(2, [8.3], 123)).toBe(usual);
+});
+
+test("a city plays the same on the screen as it does day by day, through builds and jams", () => {
+  const start = () => powered(streets(43, "HHSWHW", true));
+  const [game, city] = [new Game(start(), quiet), start()];
+  const block = { left: 0, top: 21, right: 42, bottom: 21 };
+  for (const upTo of [400, 900]) {
+    while (city.day < upTo) tick(city);
+    // A day at a time, so none goes by too many. A fire can pause it.
+    while (game.city.day < upTo) {
+      game.setSpeed(3);
+      game.pass(50);
+    }
+    if (upTo === 900) break;
+    // Every other street goes, and the longest one gets wider.
+    for (const each of [game.city, city]) {
+      build(each, "bulldoze", { left: 14, top: 1, right: 14, bottom: 41 });
+      build(each, "main", block);
+    }
+    game.changed();
+  }
+  expect(jamsIn(city, landOf(city), trafficOf(city)).held).toBeGreaterThan(0);
+  expect(toFiles(game.city)).toEqual(toFiles(city));
 });
 
 test("speeds are 2, 6 and 18 days a second, and a long gap is not caught up", () => {

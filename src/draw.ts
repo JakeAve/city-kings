@@ -5,6 +5,7 @@ import {
   bigIn,
   isBig,
   isIn,
+  isRoad,
   isStation,
   ZONES,
   type Area,
@@ -28,6 +29,7 @@ const COLORS = {
   highlight: "--color-highlight",
   danger: "--color-danger",
   road: "--color-map-road",
+  main: "--color-map-main",
   lane: "--color-map-lane",
   current: "--color-map-current",
   homes: "--color-map-homes",
@@ -40,6 +42,7 @@ const COLORS = {
   value: "--color-map-value",
   pollution: "--color-map-pollution",
   crime: "--color-map-crime",
+  traffic: "--color-map-traffic",
   fire: "--color-map-fire",
   text: "--color-text",
   raised: "--color-surface-raised",
@@ -60,12 +63,16 @@ export function mapColors(canvas: HTMLCanvasElement): Colors {
 
 /** Something about the land to show instead of what is on it: a grade for each lot, from 0. */
 export type Layer = {
-  color: "value" | "pollution" | "power" | "crime" | "fire";
+  color: "value" | "pollution" | "power" | "crime" | "fire" | "traffic";
   grades: ArrayLike<number>;
   /** How many dots grade 0 gets. Each grade after it has one more. */
   dots: 0 | 1;
   /** Above 0 for each road to mark, if the layer is about something roads carry. */
   carries?: ArrayLike<number>;
+  /** Whether it is about the roads themselves. Then only they have a grade. */
+  roads?: boolean;
+  /** Above 0 for each building to light up. */
+  lit?: ArrayLike<number>;
 };
 
 export type Scene = {
@@ -89,6 +96,8 @@ export type Scene = {
 const GRID_FROM = 6;
 /** Below this many, lane marks would crowd out the road. */
 const DETAIL_FROM = 16;
+/** How far in from its edges a main road's two lines are, as a part of a tile. */
+const MAIN_LANES = 0.26;
 /** How strong a zone's color is, and the red over what a bulldoze will clear. */
 const ZONE_TINT = 0.2;
 const GOING_TINT = 0.45;
@@ -122,6 +131,7 @@ const FIRE_FRAME = 6;
 /** How long a dash and a gap in it are, in line widths. */
 const REACH_DASH = [6, 5];
 /** With a layer on, what is on the land steps back: smaller, fainter and moved up, clear of the dots. */
+const BEHIND_TINT = 0.16;
 const BEHIND = { part: 0.6, strength: 0.55, up: 0.1 };
 /** A layer's dots, as parts of a tile: how wide, how far apart and how far from the bottom edge. */
 const DOT = { wide: 0.11, apart: 0.18, up: 0.1 };
@@ -252,6 +262,7 @@ function smallTiles(scene: Scene): OffscreenCanvas {
   const usual: Record<Land, number[][]> = {
     empty: [land],
     road: [rgb(colors.road)],
+    main: [rgb(colors.main)],
     homes: zone(colors.homes),
     shops: zone(colors.shops),
     works: zone(colors.works),
@@ -262,6 +273,7 @@ function smallTiles(scene: Scene): OffscreenCanvas {
     fire: [rgb(colors.fire)],
   };
   const shades = layer && LAYER_TINTS.map((tint) => mix(colors[layer.color], tint, land));
+  const behind = mix(colors.text, BEHIND_TINT, land);
   const going = { ...usual };
   for (const each of Object.keys(usual) as Land[])
     going[each] = usual[each].map((color) => mix(colors.danger, GOING_TINT, color));
@@ -277,9 +289,13 @@ function smallTiles(scene: Scene): OffscreenCanvas {
       const color =
         lit && !clearing
           ? rgb(isBig(on) ? colors[BIG_COLORS[on]] : colors.current)
-          : shades && on !== "road" && !clearing
+          : shades && isRoad(on) === !!layer.roads && !clearing
             ? shades[layer.grades[at / 4]!]!
-            : (clearing ? going : usual)[on][sizeAt(scene, col, row)]!;
+            : layer?.roads && on !== "empty" && !clearing
+              ? layer.lit?.[at / 4]
+                ? rgb(colors.highlight)
+                : behind
+              : (clearing ? going : usual)[on][sizeAt(scene, col, row)]!;
       image.data.set(color, at);
     }
   const small = new OffscreenCanvas(city.width, city.height);
@@ -321,14 +337,16 @@ function drawTiles(
   const fill = (land: Land) => fillWhere((col, row) => landAt(scene, col, row) === land);
   const gradeAt = (col: number, row: number) => layer!.grades[row * city.width + col]!;
 
-  if (layer) {
-    ctx.fillStyle = colors[layer.color];
+  const shade = (color: string, like: (col: number, row: number) => boolean) => {
+    ctx.fillStyle = color;
     LAYER_TINTS.forEach((tint, grade) => {
       ctx.globalAlpha = tint;
-      fillWhere((col, row) => gradeAt(col, row) === grade);
+      fillWhere((col, row) => gradeAt(col, row) === grade && like(col, row));
     });
     ctx.globalAlpha = 1;
-  } else {
+  };
+  if (layer && !layer.roads) shade(colors[layer.color], () => true);
+  else if (!layer) {
     ctx.fillStyle = colors.trees;
     fill("park");
     ctx.globalAlpha = ZONE_TINT;
@@ -345,8 +363,11 @@ function drawTiles(
   for (let row = Math.max(1, firstRow); row <= lastRow; row++)
     ctx.fillRect(left, y(row), right - left, line);
 
-  ctx.fillStyle = colors.road;
-  fill("road");
+  for (const kind of ["road", "main"] as const) {
+    ctx.fillStyle = layer?.roads ? colors.land : colors[kind];
+    fill(kind);
+  }
+  if (layer?.roads) shade(colors[layer.color], (col, row) => isRoad(landAt(scene, col, row)));
   const carries = (col: number, row: number) => !!layer?.carries?.[row * city.width + col];
   const close = view.scale >= DETAIL_FROM;
   if (close || layer?.carries) {
@@ -356,8 +377,8 @@ function drawTiles(
       row >= 0 &&
       col < city.width &&
       row < city.height &&
-      landAt(scene, col, row) === "road";
-    each("road", (col, row) => {
+      isRoad(landAt(scene, col, row));
+    const lane = (col: number, row: number) => {
       // A road that carries power has an unbroken line, so it doesn't take color to tell.
       const lit = carries(col, row);
       if (!lit && !close) return;
@@ -371,6 +392,25 @@ function drawTiles(
       if (joins(col + 1, row)) ctx.fillRect(r - gap - right, midY, right, wide!);
       if (joins(col, row - 1)) ctx.fillRect(midX, t + gap, wide!, down);
       if (joins(col, row + 1)) ctx.fillRect(midX, b - gap - below, wide!, below);
+    };
+    // Dots take the place of a road's lane in a layer about roads.
+    if (!layer?.roads) each("road", lane);
+    each("main", (col, row) => {
+      if (carries(col, row)) lane(col, row);
+      if (!close) return;
+      // Two unbroken lines on each side that joins, so it can be told from a road without its color.
+      ctx.fillStyle = colors.lane;
+      const [l, t, r, b] = [x(col), y(row), x(col + 1), y(row + 1)];
+      const apart = Math.round(MAIN_LANES * tile);
+      const [from, to] = [apart, r - l - apart - wide!];
+      const [left, right] = [joins(col - 1, row), joins(col + 1, row)];
+      const [up, down] = [joins(col, row - 1), joins(col, row + 1)];
+      const [first, last] = [left ? l : l + from, right ? r : l + to + wide!];
+      const [high, low] = [up ? t : t + from, down ? b : t + to + wide!];
+      if (left || right || (!up && !down))
+        for (const line of [from, to]) ctx.fillRect(first, t + line, last - first, wide!);
+      if (up || down)
+        for (const line of [from, to]) ctx.fillRect(l + line, high, wide!, low - high);
     });
   }
 
@@ -383,7 +423,7 @@ function drawTiles(
     [(x(col) + line + x(col + 1)) / 2, (y(row) + line + y(row + 1)) / 2 - up] as const;
   for (const zone of ZONES) {
     ctx.fillStyle = ctx.strokeStyle = layer ? colors.text : colors[zone];
-    const [outlines, buildings] = [new Path2D(), new Path2D()];
+    const [outlines, buildings, lit] = [new Path2D(), new Path2D(), new Path2D()];
     each(zone, (col, row) => {
       const [midX, midY] = middle(col, row);
       const add = (path: Path2D, [width, height]: readonly [number, number]) => {
@@ -395,11 +435,17 @@ function drawTiles(
       };
       const size = sizeAt(scene, col, row);
       if (size < FILLS_FROM) add(outlines, SHAPES[zone][0]!);
-      if (size) add(buildings, SHAPES[zone][size]!);
-      if (size === BIGGEST) add(buildings, [HOLE, HOLE]);
+      const into = layer?.lit?.[row * city.width + col] ? lit : buildings;
+      if (size) add(into, SHAPES[zone][size]!);
+      if (size === BIGGEST) add(into, [HOLE, HOLE]);
     });
     ctx.stroke(outlines);
     ctx.fill(buildings, "evenodd");
+    if (!layer?.lit) continue;
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = colors.highlight;
+    ctx.fill(lit, "evenodd");
+    ctx.globalAlpha = BEHIND.strength;
   }
   ctx.fillStyle = layer ? colors.text : colors.park;
   ctx.beginPath();
@@ -459,7 +505,7 @@ function drawTiles(
     for (let row = firstRow; row <= lastRow; row++)
       for (let col = firstCol; col <= lastCol; col++) {
         const land = landAt(scene, col, row);
-        if (land === "road" || (isBig(land) && isAbout(layer, land))) continue;
+        if (isRoad(land) !== !!layer.roads || (isBig(land) && isAbout(layer, land))) continue;
         const dots = gradeAt(col, row) + layer.dots;
         const from = (x(col) + line + x(col + 1) - (dots - 1) * apart - size) / 2;
         for (let dot = 0; dot < dots; dot++)

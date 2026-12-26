@@ -4,6 +4,7 @@ import { isZone, newCity, noBuildings, STATIONS, type City } from "./city";
 const LANDS = {
   ".": "empty",
   "#": "road",
+  M: "main",
   H: "homes",
   S: "shops",
   W: "works",
@@ -86,6 +87,12 @@ export function guarded(city: City): City {
       });
   return next;
 }
+
+/** The same city with every road a main road, to look at the other rules with hardly any traffic. */
+export const wide = (city: City): City => ({
+  ...city,
+  tiles: city.tiles.map((land) => (land === "road" ? "main" : land)),
+});
 
 /** The same city where nothing ever burns, to look at the other rules alone: a fire on no lot at all, and no other can start. */
 export const fireproof = (city: City): City => ({ ...city, fire: { left: Infinity, lots: [] } });

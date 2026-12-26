@@ -4,6 +4,7 @@ import { DAYS_IN_YEAR, SIDES } from "./balance";
 import {
   bigIn,
   isBig,
+  isRoad,
   isZone,
   type Area,
   type Building,
@@ -15,6 +16,7 @@ import { canPay, pay, priceOf } from "./money";
 
 export const TOOLS = [
   "road",
+  "main",
   "homes",
   "shops",
   "works",
@@ -31,6 +33,7 @@ export type Tool = (typeof TOOLS)[number];
 export const NAMES: Record<Land | Tool, string> = {
   empty: "Empty land",
   road: "Road",
+  main: "Main road",
   homes: "Homes",
   shops: "Shops",
   works: "Works",
@@ -60,7 +63,7 @@ export function areaOf(
     const [left, top] = [from(col, width), from(row, height)];
     return { left, top, right: left + side - 1, bottom: top + side - 1 };
   }
-  if (tool === "road") {
+  if (isRoad(tool)) {
     if (Math.abs(col - start.col) >= Math.abs(row - start.row)) row = start.row;
     else col = start.col;
   }
@@ -80,11 +83,12 @@ export function after(tool: Tool, land: Land, size: number): Land {
   if (tool === "bulldoze") return "empty";
   // Only a bulldoze clears these, so nothing else can take a piece out of one.
   if (isBig(land)) return land;
-  if (tool === "road") return tool;
-  if (tool === "park" || isBig(tool)) return land === "road" ? land : tool;
+  // A road that crosses a main road must not cut it in two.
+  if (isRoad(tool)) return tool === "road" && land === "main" ? land : tool;
+  if (tool === "park" || isBig(tool)) return isRoad(land) ? land : tool;
   // Zones go around roads, parks and buildings, so one drag can fill the blocks of a whole street grid and never
   // knocks anything down.
-  return land === "road" || land === "park" || (isZone(land) && size > 0) ? land : tool;
+  return isRoad(land) || land === "park" || (isZone(land) && size > 0) ? land : tool;
 }
 
 function* indexes({ width }: City, { left, top, right, bottom }: Area) {
@@ -139,7 +143,7 @@ export function tally(city: City, tool: Tool, area: Area): Tally {
       if (size) result.cleared++;
       if (land === "park") result.clearedParks++;
     } else if (land === tool || isBig(land)) continue;
-    else if (land === "road") result.roads++;
+    else if (isRoad(land)) result.roads++;
     else if (land === "park") result.parks++;
     else if (size) result.buildings++;
   }

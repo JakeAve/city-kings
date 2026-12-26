@@ -22,7 +22,7 @@ const GAME = "city-kings";
 /** The major version. Nothing is converted between these. */
 const VERSION = 1;
 /** Add one in any release that adds a field or a file, so an older page never drops what it doesn't know. */
-const FORMAT = 7;
+const FORMAT = 8;
 
 /** The first formats with parks, with power, and with stations and fires in them. */
 const PARKS_FROM = 5;
@@ -80,6 +80,7 @@ const MAP = "map.kings";
 const LETTERS: Record<Land, string> = {
   empty: ".",
   road: "#",
+  main: "M",
   homes: "H",
   shops: "S",
   works: "W",

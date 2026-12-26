@@ -5,6 +5,7 @@ import {
   DAYS_IN_MONTH,
   FULL_TAX,
   GRANT,
+  MAIN_ROAD,
   MONTHS_TO_ADJUST,
   MOST_OWED,
   PARK_UPKEEP,
@@ -35,7 +36,7 @@ const lotsOf = (land: Land, { tiles }: City) =>
 /** Counts one day. A total of whole numbers, so nothing is lost to rounding before the month ends. */
 function count(into: Counts, city: City, has: Has, days = 1) {
   for (const zone of ZONES) into[zone] += has[zone].has * city.money.tax * days;
-  into.roads += lotsOf("road", city) * days;
+  into.roads += (lotsOf("road", city) + lotsOf("main", city) * MAIN_ROAD) * days;
   into.parks += lotsOf("park", city) * days;
   for (const { kind } of bigBuildings(city)!)
     if (isPlant(kind)) into.power += PLANTS[kind].upkeep * days;

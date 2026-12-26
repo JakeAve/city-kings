@@ -3,10 +3,12 @@
 
 import {
   BIGGEST,
+  CUT_OFF_SIZE,
   CRIME_FREE,
   CRIME_REACH,
   CRIME_STEP,
   HOLDS,
+  JAMS_BLAME,
   LAND_GRADES,
   LAND_VALUE,
   PARK_REACH,
@@ -15,10 +17,14 @@ import {
   POLICE_CUT,
   POLLUTION_REACH,
   POLLUTION_STEP,
+  TRAFFIC_MOST,
+  TRIP_FREE,
+  TRIP_STEP,
   UNCOVERED_SIZE,
 } from "./balance";
 import { isPlant, type City, type Zone } from "./city";
 import { coverOf } from "./stations";
+import { NO_WAY, trafficOf, type Traffic } from "./traffic";
 
 /** One lot's land, in whole points. */
 export type LandValue = {
@@ -32,9 +38,17 @@ export type LandValue = {
   policed: boolean;
   /** Whether a fire station does. */
   covered: boolean;
-  /** What that leaves. */
+  /** What long trips take off. Works don't mind them. */
+  traffic: number;
+  /** How long those trips take, in minutes. */
+  minutes: number;
+  /** Whether full roads are most of why they take too long, and not how far it is. */
+  jammed: boolean;
+  /** Whether its roads lead to no jobs, or for Shops and Works to no people. */
+  cutOff: boolean;
+  /** What all that leaves. */
   value: number;
-  /** The same if there were no crime. */
+  /** The same if there were no crime and no traffic. */
   calm: number;
 };
 
@@ -91,7 +105,10 @@ function nearby({ width, height }: City, sources: ArrayLike<number>, reach: numb
  * Takes the city as it is now, and answers for one lot at a time. A day only asks about the few lots that chance picks,
  * which is far quicker than working out all of them.
  */
-export function landOf(city: City): (at: number) => LandValue {
+export function landOf(
+  city: City,
+  { minutes: trips, empty, reach }: Traffic = trafficOf(city),
+): (at: number) => LandValue {
   const { tiles, sizes } = city;
   const [crowd, dirt, green] = [0, 0, 0].map(() => new Uint8Array(tiles.length)) as [
     Uint8Array,
@@ -119,9 +136,23 @@ export function landOf(city: City): (at: number) => LandValue {
     const crime = Math.max(0, Math.round(crowdNear(at) * CRIME_STEP) - cut);
     const { least, plain, most } = LAND_VALUE;
     const within = (points: number) => Math.max(least, Math.min(most, points));
-    const calm = within(plain + parks - pollution);
-    const value = within(plain + parks - pollution - crime);
-    return { parks, pollution, crime, policed, covered: !!cover.fire[at], value, calm };
+    const minutes = Math.round(trips[at]!);
+    const late = Math.max(0, minutes - TRIP_FREE);
+    const traffic =
+      tiles[at] === "works" ? 0 : Math.min(TRAFFIC_MOST, Math.round(late * TRIP_STEP));
+    return {
+      parks,
+      pollution,
+      crime,
+      policed,
+      covered: !!cover.fire[at],
+      traffic,
+      minutes,
+      jammed: minutes - empty[at]! >= JAMS_BLAME * late,
+      cutOff: reach[at] === NO_WAY,
+      value: within(plain + parks - pollution - crime - traffic),
+      calm: within(plain + parks - pollution),
+    };
   };
 }
 
@@ -129,8 +160,13 @@ export function landOf(city: City): (at: number) => LandValue {
 export const gradeOf = (points: number, grades: readonly { from: number }[]) =>
   grades.findLastIndex(({ from }) => points >= from);
 
-/** The biggest a building can get on land of this value, whether or not a fire station covers it. Works don't mind either. */
-export const biggest = (zone: Zone, value: number, covered: boolean) =>
-  zone === "works"
-    ? HOLDS.works.length - 1
-    : Math.min(gradeOf(value, LAND_GRADES) + 1, covered ? BIGGEST : UNCOVERED_SIZE);
+/**
+ * The biggest a building can get on land of this value, whether or not a fire station covers it, and if it isn't cut off.
+ * Works mind only that last one.
+ */
+export const biggest = (zone: Zone, value: number, covered: boolean, cutOff = false) =>
+  cutOff
+    ? CUT_OFF_SIZE
+    : zone === "works"
+      ? HOLDS.works.length - 1
+      : Math.min(gradeOf(value, LAND_GRADES) + 1, covered ? BIGGEST : UNCOVERED_SIZE);

@@ -55,7 +55,7 @@ paused. In a narrow window the logo loses its words.
 
 `Alerts.svelte` says what the player should act on, at the top right of the map: a status dot, one sentence, Show (goes to
 the place or turns on the layer) and a close button. Only the most urgent one shows, because two don't fit in the map's
-margin. What is closed stays closed until the city is opened again, but each fire is a message of its own. The first fire
+margin. Crime and traffic take turns by which holds back more. What is closed stays closed until the city is opened again, but each fire is a message of its own. The first fire
 that no station reaches pauses the city. In a narrow window it goes under a layer's legend.
 
 ## Map
@@ -65,7 +65,7 @@ shape in outline. A building fills it in: size 1 is a small shape inside the out
 Works wide bars, parks three trees. A building that covers several lots is drawn once over all of them, on a raised slab
 with an outline: a coal plant is an L-shaped hall and a round chimney, a solar farm rows of panels, a police station a shield and a fire
 station a flame (`MARKS` in `draw.ts`, also on their buttons). It follows the
-pointer whole, is selected whole and is cleared whole. A road has a dashed lane toward each road it touches. The selected tile gets a 2px `--color-highlight` outline. The tile under
+pointer whole, is selected whole and is cleared whole. A road has a dashed lane toward each road it touches, and a main road two unbroken lines. The selected tile gets a 2px `--color-highlight` outline. The tile under
 the pointer gets a 16% `--color-highlight` tint. Below 6px a tile there is only color, stronger for
 bigger buildings: no grid and no shapes, and `draw.ts` paints one pixel a tile and scales it up. A lot on fire is filled
 with `--color-map-fire`, with a flame where there is room, and a frame around the whole fire shows at every zoom and in
@@ -75,13 +75,14 @@ While a tool drags, the map looks as if it were already built, inside a 2px `--c
 city can't pay for gets a `--color-danger` outline, and the panel says how much is missing. What a bulldoze will clear
 keeps its look under a red tint and a cross, inside a `--color-danger` outline.
 
-A layer (`Layer` in `draw.ts`) shows something about the land instead: Land value, Pollution, Power, Crime or Fire cover. One color gets stronger with
+A layer (`Layer` in `draw.ts`) shows something about the land instead: Land value, Pollution, Power, Crime, Fire cover or Traffic. One color gets stronger with
 the grade, and dots at the bottom of each tile count it, so it never rests on color. What is built steps back to faint
 shapes, and a legend sits top left. A layer's buttons are toggles above the zoom buttons. In the Power layer the plants keep
 their full look, and a road that carries power has an unbroken `--color-map-current` line. The Park tool draws a
 dashed `--color-highlight` line around what it reaches, and the Coal plant tool one in `--color-map-pollution`. The station tools draw one around exactly what this station
 would cover and around what each of its kind already does. The Crime and Fire cover layers draw those too, and the
-stations keep their full look there.
+stations keep their full look there. The Traffic layer is about the roads, so only they get a shade and dots. With a road
+selected, the Homes whose trips go over it are filled with `--color-highlight`.
 
 The map has a 100px margin. Whatever sits over a corner has to fit in it, or it hides tiles.
 

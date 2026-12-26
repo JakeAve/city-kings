@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { DAYS_IN_YEAR, PRICES, SIDES } from "./balance";
+import { DAYS_IN_YEAR, PRICES, SIDES, START_FUNDS } from "./balance";
 import { areaOf, build, canUndo, tally, TOOLS, undo, type Tool } from "./build";
 import { cityOf as city } from "./test-city";
 import { bigBuildings, isBig, type City } from "./city";
@@ -271,4 +271,26 @@ test("however builds follow each other, every big building stays whole, and undo
   for (const before of done.reverse()) undo(on, before);
   const { "map.kings": map, "buildings.kings": sizes } = toFiles(on);
   expect([map, sizes, on.money.funds]).toEqual([start["map.kings"], start["buildings.kings"], 1e9]);
+});
+
+test("a main road goes over roads and all they go over, and only a bulldoze takes it away", () => {
+  const on = city(".H##W");
+  on.sizes = [0, 2, 0, 0, 0];
+  const { before, ...wide } = drag(on, "main", [0, 0], [3, 0]);
+  expect(wide).toMatchObject({ changed: 4, cleared: 1, cost: 4 * PRICES.main });
+  expect(rows(on)).toEqual(["MMMMW"]);
+  // A road across it leaves it whole.
+  expect(drag(on, "road", [0, 0], [4, 0])).toMatchObject({ changed: 1, roads: 4 });
+  expect(drag(on, "homes", [0, 0], [4, 0])).toMatchObject({ changed: 0, roads: 5 });
+  expect(drag(on, "park", [0, 0], [4, 0])).toMatchObject({ changed: 0, roads: 5 });
+  expect(rows(on)).toEqual(["MMMM#"]);
+  expect(rows(fromFiles(toFiles(on), "Test"))).toEqual(["MMMM#"]);
+  expect(drag(on, "bulldoze", [1, 0], [1, 0])).toMatchObject({ changed: 1, cost: 0 });
+  expect(rows(on)).toEqual(["M.MM#"]);
+
+  const back = city(".H##W");
+  back.sizes = [0, 2, 0, 0, 0];
+  undo(back, drag(back, "main", [0, 0], [3, 0]).before!);
+  expect([rows(back), back.sizes[1], back.money.funds]).toEqual([[".H##W"], 2, START_FUNDS]);
+  expect(before!.cost).toBe(4 * PRICES.main);
 });

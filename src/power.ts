@@ -2,7 +2,7 @@
 // disagree with it.
 
 import { PLANTS, POWER_USE, PRICES, ROAD_REACH } from "./balance";
-import { bigBuildings, isPlant, isZone, type Area, type City } from "./city";
+import { bigBuildings, isPlant, isRoad, isZone, type Area, type City } from "./city";
 
 /** What each lot gets. These are also the grades of the map's power layer, from none to full. */
 export const [NOT_JOINED, GOES_WITHOUT, POWERED] = [0, 1, 2];
@@ -37,7 +37,7 @@ export function* roadsNear({ width, height, tiles }: City, area: Area) {
   const [top, bottom] = [area.top - ROAD_REACH, area.bottom + ROAD_REACH];
   for (let row = Math.max(0, top); row <= Math.min(height - 1, bottom); row++)
     for (let col = Math.max(0, left); col <= Math.min(width - 1, right); col++)
-      if (tiles[row * width + col] === "road") yield row * width + col;
+      if (isRoad(tiles[row * width + col]!)) yield row * width + col;
 }
 
 /** What the building on a lot needs to run. */
@@ -61,7 +61,7 @@ export function powerOf(city: City): Power {
   const roads: number[] = [];
   /** `way` is where in `WAYS` the power came from. */
   const join = (at: number, way: number) => {
-    if (carries[at] || tiles[at] !== "road") return;
+    if (carries[at] || !isRoad(tiles[at]!)) return;
     carries[at] = way + 1;
     roads.push(at);
   };

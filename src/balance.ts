@@ -137,6 +137,40 @@ export const CRIME_GRADES = [
 /** How many Homes and Shops out of reach of the police have to have crime before the city is told. */
 export const CRIME_NOTICE = 10;
 
+/** How many trips a day a road carries. At this many it is full, and takes twice as long. */
+export const ROAD_CARRIES = 4000;
+/** How sharply a road slows down as it fills: how full it is, to this power, is how many minutes more than 1 it takes. */
+export const JAM_POWER = 2;
+/** How many minutes a lot of road takes at worst. An empty one takes 1. */
+export const SLOWEST_ROAD = 6;
+/** What part of the people in Homes travel to Shops each day. The rest travel to Works. */
+export const TO_SHOPS = 0.5;
+/** How many people travel to each job in a day. */
+export const TRIPS_PER_JOB = 2;
+/** When there are too few jobs for that, each has room for this many times its share. */
+export const TRIPS_SPARE = 1.1;
+/** In how many parts people set out, each seeing how full the ones before left the roads. More is smoother, and slower. */
+export const TRIP_PARTS = 3;
+/** How many minutes a trip can take before it costs the land anything. */
+export const TRIP_FREE = 30;
+/** What each minute more takes off the land value of Homes and Shops, and the most it ever takes. */
+export const TRIP_STEP = 1;
+export const TRAFFIC_MOST = 40;
+/** Full roads are to blame for long trips, and not how far they go, from this part of what is too long. */
+export const JAMS_BLAME = 0.5;
+/** What a road is called, by the part of what it carries that is in use. */
+export const ROAD_GRADES = [
+  { from: 0, name: "Quiet" },
+  { from: 0.5, name: "Busy" },
+  { from: 0.8, name: "Nearly full" },
+  { from: 1, name: "Jammed" },
+] as const;
+/** The biggest a building gets, and stays, if its roads lead to no jobs, or to no people. */
+export const CUT_OFF_SIZE = 1;
+/** How many buildings traffic has to hold back, and how many have to be cut off, before the city is told. */
+export const TRAFFIC_NOTICE = 40;
+export const CUT_OFF_NOTICE = 5;
+
 /** The biggest a building gets, and stays, where no fire station reaches it. */
 export const UNCOVERED_SIZE = 3;
 /** How many people a city has before fires start. Until then nobody needs a fire station. */
@@ -166,6 +200,7 @@ export const START_FUNDS = 7500;
  */
 export const PRICES = {
   road: 20,
+  main: 60,
   homes: 30,
   shops: 30,
   works: 30,
@@ -178,6 +213,8 @@ export const PRICES = {
 } as const;
 /** For each lot of road, each month. */
 export const ROAD_UPKEEP = 2;
+/** A main road carries as many trips as this many roads, and costs as much to keep. */
+export const MAIN_ROAD = 3;
 /** For each park, each month. This is what makes too many of them a waste. */
 export const PARK_UPKEEP = 40;
 /** What every city gets each month. Without it, an empty city in debt could never build again. */

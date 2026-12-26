@@ -1,5 +1,13 @@
 import { expect, test } from "vite-plus/test";
-import { DAYS_IN_MONTH, MOST_OWED, PARK_UPKEEP, PRICES, START_FUNDS } from "./balance";
+import {
+  DAYS_IN_MONTH,
+  MAIN_ROAD,
+  MOST_OWED,
+  PARK_UPKEEP,
+  PRICES,
+  ROAD_UPKEEP,
+  START_FUNDS,
+} from "./balance";
 import { areaOf, build, tally, undo, type Tool } from "./build";
 import { newMoney, type City, type Zone } from "./city";
 import { fromFiles, toFiles, type Files } from "./kings";
@@ -115,6 +123,15 @@ test("a park costs its upkeep every month until it is cleared", () => {
   drag(city, "bulldoze", [0, 0, 2, 0]);
   months(city, 1);
   expect(city.money.last!.parks).toBe(0);
+});
+
+test("a main road costs its own upkeep, on the same line as roads", () => {
+  const city = land(10, 10);
+  drag(city, "road", [0, 0, 9, 0]);
+  drag(city, "main", [0, 0, 3, 0]);
+  expect(city.money.funds).toBe(START_FUNDS - 10 * PRICES.road - 4 * PRICES.main);
+  months(city, 1);
+  expect(city.money.last!.roads).toBe(-(6 + 4 * MAIN_ROAD) * ROAD_UPKEEP);
 });
 
 test("undoing and rebuilding a town every year earns less than leaving it", () => {

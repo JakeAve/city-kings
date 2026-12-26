@@ -258,7 +258,7 @@ test("a city with a file it can't use is listed with the reason and never writte
     [{ "city.kings": kings({ format: null }) }, "city.kings can't be read."],
     [{ "city.kings": good, "map.kings": "\0\0" }, "map.kings can't be read."],
     [
-      { "city.kings": good, "map.kings": kings({ format: 8 }) },
+      { "city.kings": good, "map.kings": kings({ format: 9 }) },
       "Made with a newer release. Reload the page to update.",
     ],
     [{ "city.kings": kings({ format: 2 }) }, "map.kings is missing."],
@@ -588,6 +588,27 @@ test("a city from the first release with stations and fires opens in the middle 
     funds: 48438,
     month: { power: 27000, stations: 6300 },
     last: { power: -1500, stations: -338 },
+  });
+  await open.close();
+});
+
+test("a city from the first release with main roads opens as it was saved", async () => {
+  const names = ["city.kings", "map.kings", "buildings.kings", "money.kings"];
+  const files = Object.fromEntries(
+    names.map((name) => [name, samples[`./samples/format-8/${name}`]!]),
+  );
+  const { root } = folderWith({ "Cedar Falls": files });
+  const open = await openCity(root, "Cedar Falls");
+  const { city } = open;
+  expect(city).toMatchObject({ name: "Cedar Falls", seed: 139438470, day: 379 });
+  const count = (land: Land) => city.tiles.filter((tile) => tile === land).length;
+  expect([count("road"), count("main")]).toEqual([12, 13]);
+  expect(city.tiles.indexOf("main")).toBe(30 * 64 + 26);
+  // Its main roads cost three times as much as roads to keep.
+  expect(city.money).toMatchObject({
+    funds: 4333,
+    month: { roads: 969 },
+    last: { roads: -102, power: -100 },
   });
   await open.close();
 });

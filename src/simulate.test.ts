@@ -6,7 +6,7 @@ import { fromFiles, toFiles } from "./kings";
 import { biggest, landOf } from "./land";
 import { powerOf } from "./power";
 import { dateOf, demand, nearRoad, outlook, tick } from "./simulate";
-import { cityOf, fireproof, guarded, powered, streets } from "./test-city";
+import { cityOf, fireproof, guarded, powered, streets, wide } from "./test-city";
 
 /** Lets days go by, and counts the days on which something changed. */
 function run(city: City, days: number): number {
@@ -42,7 +42,7 @@ test("a small first city grows in its first month, fills in a few years, then se
 });
 
 test("a balanced city keeps growing for years, without exploding, until it is as big as its land allows", () => {
-  const city = powered(guarded(streets(64, "HHSW", true)));
+  const city = wide(powered(guarded(streets(64, "HHSW", true))));
   const each: number[] = [];
   for (let year = 0; year < 8; year++) {
     years(city, 1);
