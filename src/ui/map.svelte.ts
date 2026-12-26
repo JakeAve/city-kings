@@ -169,7 +169,8 @@ export class MapState {
   finish() {
     const { plan, start } = this;
     this.start = null;
-    if (start !== null && plan && !plan.problem) this.#game.build(plan);
+    // With a problem it builds nothing, and says why.
+    if (start !== null && plan) this.#game.build(plan);
   }
   /** The keyboard's way to click: selects, or begins a build and then finishes it. */
   use() {

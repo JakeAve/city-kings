@@ -3,12 +3,16 @@
   import Budget from "./Budget.svelte";
   import { runKey, type Actions } from "./commands";
   import type { Game, Speed } from "./game.svelte";
+  import Graphs from "./Graphs.svelte";
+  import Guide from "./Guide.svelte";
   import Keys from "./Keys.svelte";
   import MapControls from "./MapControls.svelte";
   import MapView from "./MapView.svelte";
   import { MapState } from "./map.svelte";
   import MiniMap from "./MiniMap.svelte";
+  import News from "./News.svelte";
   import Options from "./Options.svelte";
+  import Report from "./Report.svelte";
   import Selected from "./Selected.svelte";
   import { TOOLS } from "./tools";
   import Toasts from "./Toasts.svelte";
@@ -36,6 +40,9 @@
   let budget = $state<Budget>();
   let options = $state<Options>();
   let keys = $state<Keys>();
+  let report = $state<Report>();
+  let graphs = $state<Graphs>();
+  let news = $state<News>();
 
   const actions: Actions = {
     ...Object.fromEntries(TOOLS.map((tool) => [`tool-${tool}`, () => map.pick(tool)])),
@@ -57,6 +64,9 @@
     layer: () => map.nextLayer(),
     time: () => map.nextTime(),
     budget: () => budget?.show(),
+    report: () => report?.show(),
+    graphs: () => graphs?.show(),
+    news: () => news?.show(),
     keys: () => keys?.show(),
   };
 
@@ -110,27 +120,39 @@
   <div class="over">
     <TopBar
       {game}
+      {map}
       {saving}
       {showNotSaved}
       {keepCopy}
       {leave}
       showBudget={() => budget?.show()}
+      showReport={() => report?.show()}
+      showGraphs={() => graphs?.show()}
+      showNews={() => news?.show()}
       showOptions={() => options?.show()}
       showKeys={() => keys?.show()}
     />
-    <div class="left"><Tools {game} {map} /></div>
+    <div class="left">
+      <Tools {game} {map} />
+      <Guide {game} {map} />
+    </div>
     <div class="right">
       <Toasts {game} {map} />
       <div class="corner">
         {#if map.selected !== null}<Selected {game} {map} tile={map.selected} />{/if}
-        <MapControls {map} />
-        <MiniMap {game} {map} />
+        <div class="stack">
+          <MapControls {map} />
+          <MiniMap {game} {map} />
+        </div>
       </div>
     </div>
   </div>
 </main>
 
 <Budget bind:this={budget} {game} />
+<Report bind:this={report} {game} showGraphs={() => graphs?.show()} />
+<Graphs bind:this={graphs} {game} />
+<News bind:this={news} {game} goTo={(tile) => map.show(tile)} />
 <Options bind:this={options} {game} />
 <Keys bind:this={keys} />
 
@@ -159,6 +181,7 @@
   .left {
     display: flex;
     align-items: start;
+    gap: var(--space-2);
     min-height: 0;
   }
 
@@ -171,10 +194,18 @@
     min-height: 0;
   }
 
-  .corner {
+  .corner,
+  .stack {
     display: flex;
     flex-direction: column;
     align-items: end;
     gap: var(--space-2);
+  }
+
+  /* Side by side, so that a long story about a place leaves the news and the small map in sight. */
+  @media (min-width: 64rem) {
+    .corner {
+      flex-direction: row;
+    }
   }
 </style>

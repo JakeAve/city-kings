@@ -1,5 +1,6 @@
 import { expect, test, vi } from "vite-plus/test";
 import { SPEEDS, STEPS_IN_YEAR, TICKS_IN_STEP } from "../balance";
+import { planBuild } from "../sim/build";
 import { newCity, tell } from "../sim/city";
 import { Game } from "./game.svelte";
 
@@ -60,4 +61,17 @@ test("news becomes toasts, the newest three and never the same one twice", () =>
   vi.advanceTimersByTime(60_000);
   expect(game.toasts.map((toast) => toast.text)).toEqual(["b", "d"]);
   vi.useRealTimers();
+});
+
+test("closed news can be read again, the newest first, but not why something couldn't be built", () => {
+  const { city, game } = play();
+  for (let n = 1; n <= 60; n++) tell(city, `${n}`, "danger");
+  game.changed();
+  for (const toast of game.toasts) game.dismiss(toast.id);
+  expect(game.toasts).toEqual([]);
+  expect(game.news).toHaveLength(50);
+  expect(game.news[0]!.text).toBe("60");
+  expect(game.build(planBuild(city, "bulldoze", 0, 0))).toBe(false);
+  expect(game.toasts.map((toast) => toast.text)).toEqual(["There is nothing to clear here."]);
+  expect(game.news).toHaveLength(50);
 });

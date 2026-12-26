@@ -50,26 +50,6 @@
     padding: var(--space-1) 0;
   }
 
-  .dot {
-    flex: none;
-    width: var(--space-2);
-    height: var(--space-2);
-    border-radius: 50%;
-    background: var(--color-highlight);
-  }
-
-  .good {
-    background: var(--color-ok);
-  }
-
-  .warn {
-    background: var(--color-warn);
-  }
-
-  .danger {
-    background: var(--color-danger);
-  }
-
   .show {
     color: var(--color-accent);
   }
