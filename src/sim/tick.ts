@@ -22,6 +22,7 @@ import {
   measurePollution,
 } from "./fields";
 import { settleYear } from "./money";
+import { stepScenario } from "./scenarios";
 import { spreadPower } from "./power";
 import { judge, newClass, readingOf, recordCount } from "./report";
 import { fadeTraffic, wearRoads } from "./traffic";
@@ -52,7 +53,10 @@ export function tick(city: City): void {
     measureCover(city, "fire");
     measureDensity(city);
     measureCrime(city);
-  } else if (phase === 15) stepDisasters(city);
+  } else if (phase === 15) {
+    stepDisasters(city);
+    stepScenario(city);
+  }
   moveActors(city);
 }
 
