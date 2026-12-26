@@ -91,7 +91,9 @@ function zoneReasons(city: City, i: number): Reason[] {
   const spot = placeScore(city, i);
   if (zone === "homes" && spot > SCORE_SURE) reasons.push(good("A nice place to live."));
   if (zone === "homes" && spot < -SCORE_SURE)
-    reasons.push(bad("Not a nice place to live. Less pollution, or parks and trees, would help."));
+    reasons.push(
+      bad("Not a nice place to live. Less pollution, less crime or a park nearby would help."),
+    );
   if (reasons.every((r) => r.good) && scoreOf(city, i) < SCORE_SURE)
     reasons.push(good("Steady. It may grow or shrink a little."));
   return reasons;
@@ -109,7 +111,8 @@ function civicReasons(city: City, i: number): Reason[] {
       reasons.push(bad("It doesn't get all the money it needs."));
     if (!reasons.length) reasons.push(good("Working at full strength."));
   }
-  if ((tile === Tile.Coal || tile === Tile.Nuclear) && city.power.used >= city.power.made)
+  const { made, used, unpowered } = city.power;
+  if ((tile === Tile.Coal || tile === Tile.Nuclear) && used >= made && unpowered)
     reasons.push(bad("The power plants can't make enough for the whole city."));
   return reasons;
 }

@@ -28,7 +28,7 @@ export const WORTH = {
 } as const;
 
 /**
- * When a city has lost the power in more than this share of its lots and has little money, the state tops up its funds to
+ * When a city has lost the power in more than this share of its lots, or everyone who lived there, and has little money, the state tops up its funds to
  * `AID_FUNDS`, enough for a coal plant and some wires. It does so again only after `AID_GAP` months. Without it, one bad day
  * could end a well-run city.
  */

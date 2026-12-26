@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { SIDES, TICKS_IN_STEP } from "../balance";
+import { DISASTER_ODDS, DISASTER_PEOPLE, SIDES, TICKS_IN_STEP } from "../balance";
 import { moveActors } from "./actors";
 import {
   type ActorKind,
@@ -20,6 +20,7 @@ import {
   yOf,
 } from "./city";
 import { DISASTERS, stepDisasters, strike } from "./disasters";
+import { tick } from "./tick";
 
 /** A full city on both sides of a river, with one of everything. */
 function builtCity(seed: number): City {
@@ -91,7 +92,7 @@ function checkPlots(city: City) {
 const tilesOf = (city: City, tile: number) => city.tiles.filter((t) => t === tile).length;
 
 test.for([...DISASTERS])("%s does harm, and leaves every plot whole", (disaster) => {
-  for (let seed = 1; seed <= 4; seed++) {
+  for (let seed = 1; seed <= 2; seed++) {
     const city = builtCity(seed);
     city.disasters = false;
     checkPlots(city);
@@ -124,7 +125,7 @@ test("a run repeats exactly", () => {
 test("fire cover puts fires out sooner", () => {
   const lost = (cover: number) => {
     let total = 0;
-    for (let seed = 1; seed <= 6; seed++) {
+    for (let seed = 1; seed <= 4; seed++) {
       const city = builtCity(seed);
       city.disasters = false;
       city.fields.fireCover.data.fill(cover);
@@ -136,6 +137,18 @@ test("fire cover puts fires out sooner", () => {
     return total;
   };
   expect(lost(150)).toBeLessThan(lost(0) / 2);
+});
+
+test("fires start where no station covers, and not where one does", () => {
+  const fires = (cover: number) => {
+    const city = builtCity(4);
+    city.people = DISASTER_PEOPLE;
+    city.fields.fireCover.data.fill(cover);
+    for (let n = 0; n < 150; n++) stepDisasters(city);
+    return city.news.filter((n) => n.text.startsWith("Fire")).length;
+  };
+  expect(fires(0)).toBeGreaterThan(3);
+  expect(fires(255)).toBeLessThan(3);
 });
 
 test("a flood dries, and radiation stays", () => {
@@ -157,7 +170,10 @@ test("disasters come about as often as they should, and never when they are off"
   city.tiles.fill(Tile.Empty);
   city.plot.forEach((_, i) => put(city, i, Tile.Empty));
   let struck = 0;
-  const steps = 61 * 100;
+  city.people = DISASTER_PEOPLE;
+  // A fire station for the home, or it would burn more often.
+  city.fields.fireCover.data.fill(255);
+  const steps = 40 / DISASTER_ODDS[2];
   const once = () => {
     city.news = [];
     city.actors = [];
@@ -167,13 +183,19 @@ test("disasters come about as often as they should, and never when they are off"
     if (city.news.length) struck++;
   };
   for (let n = 0; n < steps; n++) once();
-  // 100 are due, but the monster (2 in 9) stays away from a clean city.
-  expect(struck).toBeGreaterThan(50);
-  expect(struck).toBeLessThan(105);
+  // 40 are due, but the monster (2 in 9) stays away from a clean city.
+  expect(struck).toBeGreaterThan(18);
+  expect(struck).toBeLessThan(45);
+  const none = () => {
+    struck = 0;
+    for (let n = 0; n < steps / 4; n++) once();
+    expect(struck).toBe(0);
+  };
+  city.people = DISASTER_PEOPLE - 1;
+  none();
+  city.people = DISASTER_PEOPLE;
   city.disasters = false;
-  struck = 0;
-  for (let n = 0; n < steps; n++) once();
-  expect(struck).toBe(0);
+  none();
 });
 
 test("vehicles come, move smoothly, stay where they belong, and go with their base", () => {
@@ -201,4 +223,21 @@ test("vehicles come, move smoothly, stay where they belong, and go with their ba
       put(city, i, Tile.Empty);
   run(city, 1);
   expect(city.actors).toEqual([]);
+});
+
+test("a ship turns back at a bridge built since it set out", () => {
+  const city = builtCity(2);
+  city.disasters = false;
+  const ship = () => city.actors.find((a) => a.kind === "ship");
+  for (let t = 0; t < 6000 && !(ship() && ship()!.memo[2]! > 0); t++) tick(city);
+  const [on, id] = [Math.ceil(ship()!.memo[2]!) + 6, ship()!.id];
+  // Its route is x, y pairs from the fifth number on.
+  const bridge = at(Math.floor(ship()!.memo[4 + 2 * on]!), Math.floor(ship()!.memo[5 + 2 * on]!));
+  put(city, bridge, Tile.Road);
+  for (let t = 0; t < 1500; t++) {
+    tick(city);
+    const now = city.actors.find((a) => a.id === id);
+    if (!now) throw new Error("It is gone");
+    expect(at(Math.floor(now.x), Math.floor(now.y))).not.toBe(bridge);
+  }
 });

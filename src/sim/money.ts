@@ -2,17 +2,20 @@ import {
   AID_DARK,
   AID_FUNDS,
   AID_GAP,
+  DEMAND_PHASE,
+  DEMAND_STEPS,
   HOMES_PER_TAXABLE,
-  MONTHS_IN_YEAR,
   ROAD_UNITS,
   ROAD_UPKEEP,
   STATION_UPKEEP,
   STEPS_IN_MONTH,
+  STEPS_IN_YEAR,
   TAX_VALUE,
+  TICKS_IN_STEP,
 } from "../balance";
 import { type Census, census } from "./census";
 import type { City, Service } from "./city";
-import { dateOf, stepOf, tell, Tile } from "./city";
+import { stepOf, tell, Tile } from "./city";
 import { averages } from "./fields";
 
 /** Who gets paid first when there isn't enough. */
@@ -47,10 +50,18 @@ export type Forecast = {
   after: number;
 };
 
+/** The rate is noted at every update of demand. */
+const RATES_IN_YEAR = STEPS_IN_YEAR / DEMAND_STEPS;
+/** How many are in `taxSum` so far this year. */
+const ratesTaken = (city: City) =>
+  Math.floor(
+    ((city.tick % (STEPS_IN_YEAR * TICKS_IN_STEP)) - DEMAND_PHASE) / (DEMAND_STEPS * TICKS_IN_STEP),
+  ) + 1;
+
 /** Next January's budget. */
 export function forecast(city: City): Forecast {
-  const left = MONTHS_IN_YEAR - dateOf(city).month;
-  const tax = taxAt(city, (city.taxSum + city.taxRate * left) / MONTHS_IN_YEAR);
+  const left = RATES_IN_YEAR - ratesTaken(city);
+  const tax = taxAt(city, (city.taxSum + city.taxRate * left) / RATES_IN_YEAR);
   return plan(city, tax, census(city));
 }
 
@@ -67,7 +78,7 @@ function plan(city: City, tax: number, counted: Census): Forecast {
 
 /** Every January: takes the tax, then pays the services. Funds never go below 0. */
 export function settleYear(city: City, counted: Census) {
-  const rate = city.taxSum / MONTHS_IN_YEAR;
+  const rate = city.taxSum / RATES_IN_YEAR;
   city.taxSum = 0;
   if (!taxable(city)) {
     // Nobody lives here yet, so nothing is taken and nothing is charged.
@@ -97,12 +108,21 @@ export function settleYear(city: City, counted: Census) {
   }
 }
 
-/** Once a month: help for a poor city that has lost its power. */
+/** Once a month: help for a poor city that has lost its power, or everyone who lived there. */
 export function sendAid(city: City, { allLots, dark }: Census) {
   const last = city.advised.aid;
   const isDue = last === undefined || stepOf(city) - last >= AID_GAP * STEPS_IN_MONTH;
-  if (!isDue || !taxable(city) || city.funds >= AID_FUNDS || dark <= allLots * AID_DARK) return;
+  if (!isDue || city.funds >= AID_FUNDS) return;
+  // With nobody left there is no tax, so without help it would be over. A city that never had anyone gets a year first.
+  const isDead = !taxable(city) && city.years.length > 0;
+  if (!isDead && dark <= allLots * AID_DARK) return;
   city.advised.aid = stepOf(city);
   city.funds = AID_FUNDS;
-  tell(city, "The state has sent money to bring the power back.", "good");
+  tell(
+    city,
+    isDead
+      ? "Nobody lives here anymore. The state has sent money for a new start."
+      : "The state has sent money to bring the power back.",
+    "good",
+  );
 }

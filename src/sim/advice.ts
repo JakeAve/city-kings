@@ -99,7 +99,7 @@ export function adviceFor(city: City, counted: Census): Advice[] {
     [
       "pollution",
       average.pollution > ADVICE.pollution,
-      "Pollution is high. Keep works away from homes, and plant trees and parks.",
+      "Pollution is high. Keep works away from homes, and build parks.",
       "warn",
     ],
     [

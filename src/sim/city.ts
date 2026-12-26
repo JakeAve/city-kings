@@ -192,7 +192,7 @@ export type City = {
   disasters: boolean;
   /** Last year's tax and spending, or null in the first year. */
   lastBudget: Budget | null;
-  /** The tax rate of each month so far this year, added up. The year's tax uses their average. */
+  /** The tax rate at each update of demand so far this year, added up. The year's tax uses their average. */
   taxSum: number;
   /** The step when each piece of advice was last given. */
   advised: Record<string, number>;

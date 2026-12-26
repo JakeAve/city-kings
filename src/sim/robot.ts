@@ -353,17 +353,20 @@ export function robot(city: City, habits: Habits = { ...CAREFUL }) {
   function grow() {
     if (!used.size) start();
     while (used.size < fits.size) {
-      const { power, needs } = city;
+      const { power } = city;
+      // The city checks its needs once a month, and this may just have built one.
+      const needs = (big: "stadium" | "seaport" | "airport") =>
+        habits.saves && city.needs[big] && !city.tiles.includes(CIVIC_TILES[big]);
       const stations = [...used.values()].filter((use) => use === "stations").length;
       const kinds = (["police", "fire"] as const).filter((kind) => habits[kind]);
       if (power.used + INNER ** 2 > power.made * SPARE_POWER) {
         if (!(power.made && buy("nuclear", ["nuclear"])) && !buy("coal", ["coal"])) return;
-      } else if (habits.saves && needs.stadium) {
+      } else if (needs("stadium")) {
         if (!buy("stadium", ["stadium"])) return;
-      } else if (habits.saves && needs.seaport && canPlacePort) {
+      } else if (needs("seaport") && canPlacePort) {
         if (!canPay(PRICES.seaport)) return;
         canPlacePort = buy("seaport", ["seaport"]);
-      } else if (habits.saves && needs.airport) {
+      } else if (needs("airport")) {
         if (!buy("airport", ["airport"])) return;
       } else if (kinds.length && used.size > (stations + 0.5) * BLOCKS_PER_STATION) {
         if (!buy("stations", kinds)) return;

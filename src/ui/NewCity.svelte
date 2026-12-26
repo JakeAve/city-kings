@@ -2,6 +2,7 @@
   import { LONGEST_NAME } from "../save/format";
   import { newCity, type City, type Difficulty } from "../sim/city";
   import { makeLand } from "../sim/terrain";
+  import { wake } from "../sim/tick";
   import { drawMini } from "./mini";
   import { DIFFICULTIES, dollars } from "./text";
 
@@ -17,6 +18,7 @@
   function found(called: string): City {
     const city = newCity(called, seed, difficulty);
     makeLand(city);
+    wake(city);
     return city;
   }
   const preview = $derived(found(""));

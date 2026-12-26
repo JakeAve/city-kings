@@ -1,4 +1,5 @@
 import {
+  DEMAND_PHASE,
   DEMAND_STEPS,
   GROWTH_FADE_STEPS,
   MONTHS_KEPT,
@@ -38,9 +39,13 @@ export function tick(city: City): void {
   const step = stepOf(city);
   if (phase === 0 && step % STEPS_IN_MONTH === 0) startMonth(city);
   else if (phase >= 1 && phase <= ZONE_TICKS) stepZones(city, phase - 1, ZONE_TICKS);
-  else if (phase === 9) {
+  else if (phase === DEMAND_PHASE) {
     recordCount(city, census(city));
-    if (step % DEMAND_STEPS === 0) updateDemand(city);
+    if (step % DEMAND_STEPS === 0) {
+      updateDemand(city);
+      // The year's tax uses the very rates that people have felt, so there is nothing to win by changing it back and forth.
+      city.taxSum += city.taxRate;
+    }
   } else if (phase === 10) {
     fadeTraffic(city);
     wearRoads(city);
@@ -63,7 +68,6 @@ export function tick(city: City): void {
 function startMonth(city: City) {
   const counted = census(city);
   recordCount(city, counted);
-  city.taxSum += city.taxRate;
   if (stepOf(city) % STEPS_IN_YEAR === 0) {
     settleYear(city, counted);
     judge(city, counted);
@@ -79,7 +83,7 @@ function startMonth(city: City) {
   advise(city, counted);
 }
 
-/** Works out everything that isn't saved. Call once for a new or opened city. */
+/** Measures a new city for the first time. Never call it for an opened one: all of this is saved, and measuring again changes its future. */
 export function wake(city: City): void {
   recordCount(city, census(city));
   spreadPower(city);
@@ -90,5 +94,5 @@ export function wake(city: City): void {
   measureLandValue(city);
   measureCrime(city);
   updateNeeds(city);
-  if (city.tick === 0) updateDemand(city);
+  updateDemand(city);
 }

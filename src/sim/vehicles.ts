@@ -161,6 +161,17 @@ export function moveShip(city: City, actor: Actor): boolean {
     face(actor, Math.atan2(y, x), SHIP.turn);
     return true;
   }
+  // A bridge built since it set out ends its trip there.
+  for (
+    let k = Math.max(1, Math.ceil(memo[2]!));
+    k <= Math.min(memo[2]! + SHIP.smooth + 2, lastPoint(memo));
+    k++
+  ) {
+    if (open(city, tileAt(memo[ROUTE + 2 * k]!, memo[ROUTE + 2 * k + 1]!))) continue;
+    if (k < 2) return false;
+    memo.length = ROUTE + 2 * k;
+    break;
+  }
   if (!follow(actor, SHIP.speed, SHIP.smooth, SHIP.turn)) return true;
   const i = tileAt(actor.x, actor.y);
   if (memo[1] === OUT && onEdge(i)) return false;

@@ -167,8 +167,10 @@ function markGrowth(city: City, i: number, sign: number) {
 /** Joins a full lot or a 2x2 and its full neighbors into one bigger building, if they make a square. */
 function merge(city: City, i: number): boolean {
   const tile = city.tiles[i] as Tile;
-  const isFull = (each: number) =>
-    city.tiles[each] === tile && city.level[city.plot[each]!] === TOP_LEVEL;
+  const isFull = (each: number) => {
+    const plot = city.plot[each]!;
+    return city.tiles[each] === tile && city.level[plot] === TOP_LEVEL && !heldBackBy(city, plot);
+  };
   for (let side = MAX_SIDE; side > city.side[i]!; side--) {
     if (side < MAX_SIDE && !chance(city, MERGE_SMALL_CHANCE)) return false;
     const first = squareAround(city, i, side, isFull);

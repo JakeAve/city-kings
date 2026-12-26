@@ -63,6 +63,8 @@ export const CIVIC_SIDE = 3;
 // Demand, in the original's scale. The city keeps it as a share of the range.
 export const DEMAND_RANGE = { homes: 2_000, shops: 1_500, works: 1_500 } as const;
 export const DEMAND_STEPS = 2;
+/** The tick of such a step when it happens. */
+export const DEMAND_PHASE = 9;
 export const DEMAND_SPEED = 600;
 export const BIRTHS = 0.02;
 export const MAX_LABOR = 1.3;

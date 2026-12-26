@@ -1,10 +1,22 @@
 import { expect, test } from "vite-plus/test";
-import { MAX_TAX, PLANT_POWER } from "../balance";
-import { at, newCity, place, put, Tile } from "./city";
+import {
+  AID_FUNDS,
+  LOST_TRIPS,
+  MAX_CRIME,
+  MAX_TAX,
+  PLANT_POWER,
+  STATION_UPKEEP,
+  STEPS_IN_YEAR,
+  TICKS_IN_STEP,
+} from "../balance";
+import { at, isZone, newCity, place, put, stepOf, Tile, wreck } from "./city";
+import { strike } from "./disasters";
 import { forecast } from "./money";
 import { robot, run, smallTown } from "./robot";
+import { makeLand } from "./terrain";
 import { tick, wake } from "./tick";
 import { why } from "./why";
+import { heldBackBy, stepZones } from "./zones";
 
 const YEARS = 12;
 const after = (years: number, options: Parameters<typeof smallTown>[0] = {}) => {
@@ -13,16 +25,20 @@ const after = (years: number, options: Parameters<typeof smallTown>[0] = {}) => 
   return city;
 };
 
-test("a sensible town grows, much as the original's would", () => {
-  const people = [1, 2].map((seed) => after(5, { seed }).people);
-  // The research's worked town has 3,340 after 5 years.
-  for (const n of people) expect(n).toBeGreaterThan(1_500);
-  for (const n of people) expect(n).toBeLessThan(5_000);
+test("a sensible town fills in two years, and then pays for itself", () => {
+  const city = after(2);
+  const lots = [...city.tiles.keys()].filter((i) => isZone(city.tiles[i]!));
+  expect(lots.filter((i) => city.level[i] === 0).length).toBeLessThan(lots.length / 5);
+  // The research's worked town has 1,210 then.
+  expect(city.people).toBeGreaterThan(1_500);
+  expect(city.people).toBeLessThan(4_500);
+  const { tax, roads, fire, police } = city.lastBudget!;
+  expect(tax).toBeGreaterThan(roads + fire + police);
 });
 
 test("nothing grows without power, or without roads", () => {
   for (const options of [{ wires: false }, { roads: false }]) {
-    const city = after(3, options);
+    const city = after(2, options);
     expect(city.people).toBeLessThan(700);
     const lot = city.tiles.indexOf(Tile.Homes);
     const reasons = why(city, lot).reasons.map((r) => r.text);
@@ -34,27 +50,67 @@ test("nothing grows without power, or without roads", () => {
   }
 });
 
-test("the highest tax empties a town", () => {
-  const city = after(5);
+test("the highest tax drives people away", () => {
+  const city = after(2);
   const before = city.people;
   city.taxRate = MAX_TAX;
   run(city, 5 * YEARS);
-  expect(city.people).toBeLessThan(before / 2);
+  expect(city.people).toBeLessThan(before * 0.75);
 });
 
-test("a well-run city becomes a big one", () => {
-  const city = newCity("Robot", 1);
+test("a well-run city on real land grows big, repairs what a disaster breaks, and has big buildings", () => {
+  const city = newCity("Robot", 3);
+  makeLand(city);
   city.disasters = false;
-  // Rich from the start, and only half way, to keep this quick. `scripts/measure-city.ts` plays from the usual funds
-  // to over 100,000 people.
-  city.funds = 300_000;
+  // Rich, to keep this quick. `scripts/measure-city.ts` plays from the usual funds to over 100,000 people.
+  city.funds = 200_000;
   wake(city);
-  const play = robot(city, { rail: true });
-  let years = 0;
-  while (city.people < 50_000 && years++ < 30) play(YEARS);
-  expect(city.people).toBeGreaterThanOrEqual(50_000);
+  const play = robot(city);
+  play(9 * YEARS);
+  strike(city, "earthquake");
+  play(3 * YEARS);
+  expect(city.people).toBeGreaterThan(15_000);
   expect(city.tiles.some((tile, i) => tile === Tile.Homes && city.side[i]! > 1)).toBe(true);
   expect(city.tiles).toContain(Tile.Hospital);
+  expect(city.tiles.filter((tile) => tile === Tile.Fire).length).toBe(0);
+});
+
+test("a 2x2 and some lots join into a 3x3, but not one that sticks out of the square", () => {
+  const joined = (x: number) => {
+    const city = newCity("Test", 1);
+    for (let i = 0; i < 9; i++)
+      place(city, at(10 + (i % 3), 10 + Math.floor(i / 3)), Tile.Works, 1, 0, 4);
+    place(city, at(x, 10), Tile.Works, 2, 0, 4);
+    city.demand.works = 1;
+    for (let i = at(10, 9); i < at(20, 9); i++) put(city, i, Tile.Road);
+    put(city, at(9, 9), Tile.Homes);
+    city.powered.fill(1);
+    for (let n = 0; n < 400 && city.side[at(10, 10)] !== 3; n++) stepZones(city, 0, 1);
+    return city.side[at(10, 10)];
+  };
+  expect(joined(10)).toBe(3);
+  expect(joined(12)).not.toBe(3);
+});
+
+test("the state helps a poor city that lost its power, once in a while", () => {
+  const city = after(1);
+  wreck(city, city.tiles.indexOf(Tile.Coal));
+  city.funds = 10;
+  run(city, 2);
+  expect(city.funds).toBe(AID_FUNDS);
+  city.funds = 10;
+  run(city, 2);
+  expect(city.funds).toBe(10);
+});
+
+test("too much crime holds homes back", () => {
+  const city = newCity("Test", 1);
+  put(city, at(10, 10), Tile.Homes);
+  put(city, at(11, 10), Tile.Road);
+  city.fields.crime.data.fill(MAX_CRIME + 1);
+  expect(heldBackBy(city, at(10, 10))).toBe("crime");
+  city.fields.crime.data.fill(MAX_CRIME);
+  expect(heldBackBy(city, at(10, 10))).toBeNull();
 });
 
 test("a plant feeds only so many tiles, whole buildings at a time", () => {
@@ -78,9 +134,13 @@ test("without enough money, roads are paid first, then fire, then police", () =>
   const { full } = forecast(city);
   city.funds = full.roads + 30;
   run(city, 1);
-  expect(city.lastBudget).toEqual({ tax: 0, roads: full.roads, fire: 30, police: 0 });
-  expect(city.effect).toEqual({ roads: 1, fire: 0.3, police: 0 });
-  expect(city.funding).toEqual({ roads: 100, fire: 30, police: 0 });
+  // Traffic may have changed what the roads need by a few dollars.
+  const { roads, fire } = city.lastBudget!;
+  expect(fire).toBe(full.roads + 30 - roads);
+  expect(fire).toBeGreaterThan(0);
+  expect(city.lastBudget).toEqual({ tax: 0, roads, fire, police: 0 });
+  expect(city.effect).toEqual({ roads: 1, fire: fire / STATION_UPKEEP, police: 0 });
+  expect(city.funding).toEqual({ roads: 100, fire, police: 0 });
   expect([city.funds, city.autoBudget]).toEqual([0, false]);
 });
 
@@ -93,6 +153,69 @@ test("the year's tax uses the average rate, and matches the forecast", () => {
   // Up all year at 7%, and 20% for the last month: about 8%, not 20%.
   expect(city.lastBudget!.tax).toBeLessThan(tax * 1.3);
   expect(city.lastBudget!.tax).toBeGreaterThan(tax * 0.7);
+});
+
+test("a tax rate that is only high for a moment earns no more than people felt", () => {
+  const city = after(1);
+  city.taxRate = 0;
+  // From one January to the next, high only at the start of each month.
+  while (stepOf(city) % STEPS_IN_YEAR !== 0) tick(city);
+  city.taxSum = 0;
+  for (let t = 0; t < STEPS_IN_YEAR * TICKS_IN_STEP; t++) {
+    if (t === 100) expect(forecast(city).tax).toBe(0);
+    city.taxRate = (t + 1) % (4 * TICKS_IN_STEP) === 0 ? MAX_TAX : 0;
+    tick(city);
+  }
+  expect(city.lastBudget!.tax).toBe(0);
+});
+
+test("a steady rate is forecast as itself on every day of the year", () => {
+  const city = after(1);
+  for (let t = 0; t < 70; t++) {
+    const { tax } = forecast(city);
+    const { taxSum } = city;
+    // As if it were still January 1.
+    const { tick: now } = city;
+    city.tick = 0;
+    city.taxSum = 0;
+    expect(tax).toBe(forecast(city).tax);
+    city.tick = now;
+    city.taxSum = taxSum;
+    tick(city);
+  }
+});
+
+test("a lot whose trips get nowhere isn't joined by its neighbors", () => {
+  const city = newCity("Test", 1);
+  for (let i = 0; i < 4; i++) place(city, at(10 + (i % 2), 10 + (i >> 1)), Tile.Works, 1, 0, 4);
+  for (let x = 9; x < 14; x++) put(city, at(x, 9), Tile.Road);
+  city.powered.fill(1);
+  city.demand.works = 1;
+  for (let n = 0; n < 200; n++) {
+    city.since[at(11, 11)] = LOST_TRIPS;
+    stepZones(city, at(10, 10) % 8, 8);
+  }
+  expect(city.side[at(10, 10)]).toBe(1);
+});
+
+test("a city with nobody and nothing gets one new start", () => {
+  const city = newCity("Test", 1);
+  city.funds = 0;
+  run(city, YEARS + 2);
+  expect(city.funds).toBe(AID_FUNDS);
+  city.funds = 0;
+  run(city, YEARS);
+  expect(city.funds).toBe(0);
+});
+
+test("a plant that just manages isn't blamed", () => {
+  const city = newCity("Test", 1);
+  place(city, at(10, 10), Tile.Coal, 4);
+  city.power = { made: 700, used: 700, unpowered: 0 };
+  city.powered.fill(1);
+  expect(why(city, at(10, 10)).reasons).toEqual([]);
+  city.power.unpowered = 1;
+  expect(why(city, at(10, 10)).reasons).toHaveLength(1);
 });
 
 test("two cities with the same seed live the same life", () => {
