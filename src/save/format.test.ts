@@ -1,5 +1,10 @@
 import { expect, test } from "vite-plus/test";
 import { at, Ground, newCity, place, put, roll, tell, Tile, type City } from "../sim/city";
+import { TICKS_IN_STEP } from "../balance";
+import { moveActors } from "../sim/actors";
+import { build, planBuild, type Tool } from "../sim/build";
+import { DISASTERS, stepDisasters, strike } from "../sim/disasters";
+import { makeLand } from "../sim/terrain";
 import { pack, readHead, Refused, unpack } from "./format";
 
 /** A bit of everything, with no two values alike where that can be helped. */
@@ -113,4 +118,27 @@ test("a file from before a field was added gets that field's first value", async
   const city = await unpack(await pack(old as City));
   expect(city.needs).toEqual(newCity("", 0).needs);
   expect(city.since).toEqual(newCity("", 0).since);
+});
+
+test("a real city can always be saved, whatever disasters leave of it", async () => {
+  const city = newCity("Test", 3);
+  makeLand(city);
+  city.funds = 1e6;
+  const tools: Tool[] = ["coal", "homes", "police", "road", "works", "airport", "nuclear", "shops"];
+  let built = 0;
+  for (let y = 4; y < 92; y += 9)
+    for (let x = 4; x < 112; x += 9) {
+      const tool = tools[built % tools.length]!;
+      if (build(city, planBuild(city, tool, at(x, y), at(x + 4, y + 4)))) built++;
+    }
+  expect(built).toBeGreaterThan(40);
+  for (const disaster of [...DISASTERS, ...DISASTERS]) {
+    strike(city, disaster);
+    for (let i = 0; i < 400; i++) {
+      city.tick++;
+      moveActors(city);
+      if (city.tick % TICKS_IN_STEP === 0) stepDisasters(city);
+      if (i % 80 === 0) expect((await unpack(await pack(city))).tiles).toEqual(city.tiles);
+    }
+  }
 });

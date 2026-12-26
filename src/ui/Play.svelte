@@ -72,8 +72,7 @@
     if (event.metaKey || event.ctrlKey || event.altKey) map.letGo();
     else if (!busy && map.hold(event.code)) return event.preventDefault();
     // Holding a key down would pick a tool up and put it down again, over and over.
-    if (event.repeat && !busy && !["+", "=", "-"].includes(event.key))
-      return event.preventDefault();
+    if (event.repeat && !busy && !["+", "=", "-"].includes(event.key)) return;
     runKey(event, actions);
   }
 

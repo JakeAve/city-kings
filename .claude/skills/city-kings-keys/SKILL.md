@@ -1,6 +1,6 @@
 ---
 name: city-kings-keys
-description: Use when adding or changing a keyboard shortcut in City Kings, handling any key press, or showing a shortcut on a button, so every key is declared, documented and tested in one place.
+description: Use when adding or changing a keyboard shortcut in City Kings, handling any key press, or showing a shortcut on a button - so every key goes through the one command table.
 ---
 
 # City Kings keys
