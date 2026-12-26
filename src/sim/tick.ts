@@ -22,9 +22,9 @@ import {
   measurePollution,
 } from "./fields";
 import { settleYear } from "./money";
-import { stepScenario } from "./scenarios";
 import { spreadPower } from "./power";
 import { judge, newClass, readingOf, recordCount } from "./report";
+import { stepScenario } from "./scenarios";
 import { fadeTraffic, wearRoads } from "./traffic";
 import { closeCivics, stepZones } from "./zones";
 

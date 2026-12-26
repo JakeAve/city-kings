@@ -125,7 +125,7 @@ function goalText(id: ScenarioId) {
   return `${text[0]!.toUpperCase()}${text.slice(1)} by January ${year + years}.`;
 }
 
-/** For the menu, roughly from easy to hard. */
+/** For the menu. */
 export const SCENARIOS: readonly Scenario[] = SCRIPTS.map(
   ({ seed: _seed, layout: _layout, ...script }) => {
     const { year, years, difficulty } = SCENARIO_RULES[script.id];
@@ -153,12 +153,13 @@ export function startScenario(id: ScenarioId): City {
   city.funds = rules.funds;
   tools.clearDark();
 
-  // Land value and crime depend on each other, so the second time is closer.
   wake(city);
-  wake(city);
-  // The past, so that nobody celebrates what has been there for years, and jobs count from the start.
+  // A past, so that nobody celebrates what has been there for years, and people know about the jobs.
   const past = readingOf(city);
   city.months = [past, { ...past }];
+  city.demand = { homes: 0, shops: 0, works: 0 };
+  // Again, now that land value and crime know about each other and demand has a past.
+  wake(city);
   return city;
 }
 
