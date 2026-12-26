@@ -160,17 +160,23 @@ export function lookForWork(city: City, rules: Rules, layout: Layout): Room {
     if (!people) continue;
     const onFoot = withoutCar(city, rules, i, people);
     const driving = people - onFoot;
+    const [walkToShop, driveToShop] = [
+      shoppersOf(rules, onFoot),
+      shoppersOf(rules, people) - shoppersOf(rules, onFoot),
+    ];
     const was = city.work.get(tripKey(i, true));
     const mustLook =
       !was ||
       (was.left > 0 && !isUsedUp[streets.door[i]!]) ||
       was.count !== driving ||
+      // A home that grew has jobs for its new drivers, but no Shops yet.
+      city.shop.get(tripKey(i, true))?.count !== driveToShop ||
       was.routes.some(({ path }) => room.work.room[path.at(-1)!]! < 0);
     if (!mustLook && roll(city) >= lookAgain) continue;
     go("work", i, false, onFoot);
-    go("shop", i, false, shoppersOf(rules, onFoot));
+    go("shop", i, false, walkToShop);
     go("work", i, true, driving);
-    go("shop", i, true, shoppersOf(rules, people) - shoppersOf(rules, onFoot));
+    go("shop", i, true, driveToShop);
   }
   return room;
 }
