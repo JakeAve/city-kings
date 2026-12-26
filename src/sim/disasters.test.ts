@@ -225,18 +225,24 @@ test("vehicles come, move smoothly, stay where they belong, and go with their ba
 });
 
 test("a ship turns back at a bridge built since it set out", () => {
-  const city = builtCity(2);
-  city.disasters = false;
-  const ship = () => city.actors.find((a) => a.kind === "ship");
-  for (let t = 0; t < 6000 && !(ship() && ship()!.memo[2]! > 0); t++) run(city, 1);
-  const [on, id] = [Math.ceil(ship()!.memo[2]!) + 6, ship()!.id];
+  const start = builtCity(2);
+  start.disasters = false;
+  const shipIn = (city: City) => city.actors.find((a) => a.kind === "ship");
+  for (let t = 0; t < 6000 && !shipIn(start); t++) run(start, 1);
   // Its route is x, y pairs from the fifth number on.
-  const bridge = at(Math.floor(ship()!.memo[4 + 2 * on]!), Math.floor(ship()!.memo[5 + 2 * on]!));
-  put(city, bridge, Tile.Road);
-  for (let t = 0; t < 1500; t++) {
-    run(city, 1);
-    const now = city.actors.find((a) => a.id === id);
-    if (!now) throw new Error("It is gone");
-    expect(at(Math.floor(now.x), Math.floor(now.y))).not.toBe(bridge);
+  const { id, memo } = shipIn(start)!;
+  for (const ahead of [1, 2, 3, 4, 9]) {
+    const city = structuredClone(start);
+    const bridge = at(Math.floor(memo[4 + 2 * ahead]!), Math.floor(memo[5 + 2 * ahead]!));
+    put(city, bridge, Tile.Road);
+    let longest = 0;
+    run(city, 1500, () => {
+      const ship = city.actors.find((a) => a.id === id);
+      if (!ship) return;
+      longest = city.tick;
+      expect(Number.isFinite(ship.heading)).toBe(true);
+      expect(at(Math.floor(ship.x), Math.floor(ship.y))).not.toBe(bridge);
+    });
+    expect(longest === city.tick).toBe(ahead > 2);
   }
 });

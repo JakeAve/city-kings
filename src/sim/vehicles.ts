@@ -168,7 +168,8 @@ export function moveShip(city: City, actor: Actor): boolean {
     k++
   ) {
     if (open(city, tileAt(memo[ROUTE + 2 * k]!, memo[ROUTE + 2 * k + 1]!))) continue;
-    if (k < 2) return false;
+    // Too short a way to turn on.
+    if (k < 3) return false;
     memo.length = ROUTE + 2 * k;
     break;
   }
