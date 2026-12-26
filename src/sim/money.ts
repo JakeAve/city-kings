@@ -1,0 +1,95 @@
+import {
+  HOMES_PER_TAXABLE,
+  MONTHS_IN_YEAR,
+  ROAD_UNITS,
+  ROAD_UPKEEP,
+  STATION_UPKEEP,
+  TAX_POWER,
+  TAX_VALUE,
+} from "../balance";
+import { type Census, census } from "./census";
+import type { City, Service } from "./city";
+import { dateOf, tell, Tile } from "./city";
+import { averages } from "./fields";
+
+/** Who gets paid first when there isn't enough. */
+export const SERVICES = ["roads", "fire", "police"] as const satisfies Service[];
+
+export const taxable = (city: City) =>
+  city.count.homes / HOMES_PER_TAXABLE + city.count.shops + city.count.works;
+
+function taxAt(city: City, rate: number) {
+  const base = Math.floor((taxable(city) * averages(city).landValue) / TAX_VALUE);
+  return Math.floor(base * rate * TAX_POWER[city.difficulty]);
+}
+
+/** What each service needs for a year to work fully. */
+function fullCosts(city: City, counted: Census): Record<Service, number> {
+  const roads = (counted.roads + counted.rails * ROAD_UNITS.rail) * ROAD_UPKEEP[city.difficulty];
+  return {
+    roads: Math.floor(roads),
+    police: counted.buildings[Tile.Police]! * STATION_UPKEEP,
+    fire: counted.buildings[Tile.FireStation]! * STATION_UPKEEP,
+  };
+}
+
+export type Forecast = {
+  /** Tax due next January, if the city stays as it is. */
+  tax: number;
+  /** What each service needs to work fully. */
+  full: Record<Service, number>;
+  /** What each will get at the player's percents, as long as there is money. */
+  asked: Record<Service, number>;
+  /** Money in hand after it all. Below 0, services will get less than asked. */
+  after: number;
+};
+
+/** Next January's budget. */
+export function forecast(city: City): Forecast {
+  const left = MONTHS_IN_YEAR - dateOf(city).month;
+  const tax = taxAt(city, (city.taxSum + city.taxRate * left) / MONTHS_IN_YEAR);
+  return plan(city, tax, census(city));
+}
+
+function plan(city: City, tax: number, counted: Census): Forecast {
+  const full = fullCosts(city, counted);
+  const asked = { roads: 0, police: 0, fire: 0 };
+  let after = city.funds + tax;
+  for (const service of SERVICES) {
+    asked[service] = Math.floor((full[service] * city.funding[service]) / 100);
+    after -= asked[service];
+  }
+  return { tax, full, asked, after };
+}
+
+/** Every January: takes the tax, then pays the services. Funds never go below 0. */
+export function settleYear(city: City, counted: Census) {
+  const rate = city.taxSum / MONTHS_IN_YEAR;
+  city.taxSum = 0;
+  if (!taxable(city)) {
+    // Nobody lives here yet, so nothing is taken and nothing is charged.
+    city.effect = { roads: 1, police: 1, fire: 1 };
+    city.lastBudget = { tax: 0, roads: 0, police: 0, fire: 0 };
+    return;
+  }
+  const { tax, full, asked, after } = plan(city, taxAt(city, rate), counted);
+  const paid = { ...asked };
+  let left = city.funds + tax;
+  for (const service of SERVICES) {
+    paid[service] = Math.min(left, asked[service]);
+    left -= paid[service];
+    city.effect[service] = full[service] ? paid[service] / full[service] : 1;
+    if (paid[service] < asked[service])
+      city.funding[service] = Math.floor((paid[service] / full[service]) * 100);
+  }
+  city.funds = left;
+  city.lastBudget = { tax, ...paid };
+  if (after < 0) {
+    city.autoBudget = false;
+    tell(
+      city,
+      "There wasn't enough money for roads, fire and police. Look at the budget.",
+      "danger",
+    );
+  }
+}
