@@ -4,13 +4,13 @@ import { actorModel } from "../art";
 import type { Model, Place } from "../art/model";
 import { LIGHT, project } from "../art/paint";
 import { WIDTH } from "../balance";
-import { type Actor, at, type City, inside, isBuilding, isZone, Tile } from "../sim/city";
+import { type Actor, type ActorKind, at, type City, inside, isBuilding, isZone, Tile } from "../sim/city";
 import { meet, type Rect } from "./camera";
 import { along, type Car } from "./cars";
 import { hash, type Pen, shine } from "./light";
 import { CAR_NOSE, CARS, type Piece, pieceOf } from "./props";
 import { cover, isHidden, type Stage } from "./stage";
-import { HEADINGS, stamp } from "./sprites";
+import { boxOf, HEADINGS, stamp } from "./sprites";
 
 /** One frame of the moving parts. The map's 0, 0 is at x, y, and `box` is the screen in projected pixels. */
 export type Frame = {
@@ -27,6 +27,13 @@ export type Frame = {
 const isIn = ([px, py]: readonly [number, number], box: Rect, by: number) =>
   px > box.x0 - by && px < box.x1 + by && py > box.y0 - by && py < box.y1 + by;
 
+const around = ([px, py]: readonly [number, number], r: number): Rect => ({
+  x0: px - r,
+  y0: py - r,
+  x1: px + r,
+  y1: py + r,
+});
+
 const headingStep = (heading: number) =>
   ((Math.round((heading / (2 * Math.PI)) * HEADINGS) % HEADINGS) + HEADINGS) % HEADINGS;
 
@@ -35,14 +42,9 @@ function put(frame: Frame, piece: Piece, place: Place, heading: number, hides = 
   const { pen, stage, box, x, y } = frame;
   const [px, py] = project(stage.look, ...place);
   const s = stage.sprites.get(piece, "body", headingStep(heading));
-  const area = {
-    x0: px + s.left * stage.grow,
-    y0: py + s.top * stage.grow,
-    x1: px + (s.left + s.width) * stage.grow,
-    y1: py + (s.top + s.height) * stage.grow,
-  };
+  const area = boxOf(s, px, py, stage.look.scale);
   if (!s.width || !meet(area, box)) return;
-  stamp(pen, s, x + px, y + py, stage.grow);
+  stamp(pen, s, x + px, y + py, stage.look.scale);
   const [col, row] = [Math.floor(place[0]), Math.floor(place[1])];
   if (hides && inside(col, row)) cover(pen, stage, at(col, row), area, x, y);
 }
@@ -122,8 +124,7 @@ export function drawCars(frame: Frame, cars: Car[], zoom: number) {
   }
 }
 
-/** Ticks for each step of an actor's legs or rotors. */
-const TICKS_A_FRAME = 1;
+const BLINKS: readonly ActorKind[] = ["plane", "helicopter", "ship"];
 export function drawActors(frame: Frame, actors: Actor[], between: number) {
   const { pen, stage, x, y } = frame;
   const { look } = stage;
@@ -145,21 +146,17 @@ export function drawActors(frame: Frame, actors: Actor[], between: number) {
       shine(pen, "#0a0c14", x + px, y + deep, look.scale * 0.6, 0.45 / (1 + place[2] * 0.3), Math.sin(look.pitch));
       pen.globalAlpha = 1;
     }
-    if (actor.kind === "explosion") {
-      explosion(frame, [px, py], actor.age + between, actor.id);
-      continue;
-    }
-    const piece = pieceOf(actorModel(actor.kind, Math.floor(actor.age / TICKS_A_FRAME)));
+    const piece = pieceOf(actorModel(actor.kind, actor.age));
     put(frame, piece, place, actor.heading);
     if (!lamps) continue;
     pen.globalCompositeOperation = "lighter";
     const halo = stage.sprites.get(piece, "halos", headingStep(actor.heading));
-    if (halo.width) stamp(pen, halo, x + px, y + py, stage.grow);
+    if (halo.width) stamp(pen, halo, x + px, y + py, stage.look.scale);
     if (actor.kind === "train") {
       const [hx, hy] = [Math.cos(actor.heading), Math.sin(actor.heading)];
       const [lx, ly] = project(look, place[0] + hx * 0.8, place[1] + hy * 0.8);
       shine(pen, HEAD, x + lx, y + ly, look.scale * 0.6, 0.6 * lamps, Math.sin(look.pitch));
-    } else if (actor.kind !== "monster" && actor.kind !== "tornado") {
+    } else if (BLINKS.includes(actor.kind)) {
       // Something in the air or on the river blinks.
       const on = Math.floor(frame.now / 500 + actor.id * 0.5) % 2;
       shine(pen, on ? "#ff4a3d" : "#ffffff", x + px, y + py, look.scale * 0.14, lamps);
@@ -167,23 +164,6 @@ export function drawActors(frame: Frame, actors: Actor[], between: number) {
     pen.globalAlpha = 1;
     pen.globalCompositeOperation = "source-over";
   }
-}
-
-const BLAST_TICKS = 14;
-function explosion({ pen, stage, x, y }: Frame, [px, py]: [number, number], age: number, seed: number) {
-  const { scale } = stage.look;
-  const t = Math.min(1, age / BLAST_TICKS);
-  for (let n = 0; n < 7; n++) {
-    const a = hash(seed, n) * Math.PI * 2;
-    const far = scale * (0.15 + 0.7 * t) * (0.4 + hash(seed, n + 9) * 0.6);
-    const [cx, cy] = [x + px + Math.cos(a) * far, y + py + Math.sin(a) * far * 0.6 - scale * t * 0.5];
-    shine(pen, "#2c2624", cx, cy, scale * (0.25 + 0.5 * t), 0.75 * (1 - t));
-  }
-  pen.globalCompositeOperation = "lighter";
-  shine(pen, "#ff7a1e", x + px, y + py - scale * 0.2, scale * (0.5 + 1.1 * t), (1 - t) ** 1.5);
-  shine(pen, "#fff2c0", x + px, y + py - scale * 0.2, scale * (0.3 + 0.5 * t), (1 - t) ** 3);
-  pen.globalAlpha = 1;
-  pen.globalCompositeOperation = "source-over";
 }
 
 /** Puffs that rise from a place on the canvas, swell, lean with the wind and thin out. */
@@ -199,7 +179,7 @@ function smoke(
     const sway = Math.sin(now / 1700 + n * 2.1 + seed) * 0.08;
     const cx = px + (t ** 1.4 * rise * 0.55 + sway * t) * scale;
     const cy = py - t * rise * scale * Math.max(0.35, Math.cos(stage.look.pitch));
-    shine(pen, color, cx, cy, scale * wide * (0.35 + t * 1.1), strength * Math.min(1, t * 7) * (1 - t));
+    shine(pen, color, cx, cy, scale * wide * (0.35 + t * 1.1), strength * Math.min(1, t * 7) * (1 - t), 1, "smoke");
   }
   pen.globalAlpha = 1;
 }
@@ -245,8 +225,7 @@ export function drawFires(frame: Frame, city: City) {
         pen.fill();
       });
     }
-    const area = { x0: spot[0] - scale * 0.7, y0: spot[1] - scale, x1: spot[0] + scale * 0.7, y1: spot[1] + scale * 0.6 };
-    cover(pen, stage, i, area, x, y);
+    cover(pen, stage, i, around(spot, scale * 1.5), x, y);
   }
   for (const { i, spot } of burning)
     smoke(frame, x + spot[0], y + spot[1] - scale * 0.35, {
@@ -254,7 +233,7 @@ export function drawFires(frame: Frame, city: City) {
       seed: i,
       rise: 1.9,
       wide: 0.42,
-      strength: 0.5,
+      strength: 0.4,
       puffs: 5,
     });
 }
@@ -293,27 +272,33 @@ export function drawSmoke(frame: Frame, city: City) {
     chimneys(model).forEach(({ place, wide }, n) => {
       const [px, py] = project(look, ...place);
       smoke(frame, x + spot[0] + px, y + spot[1] + py, {
-        color: steam ? (night ? "#76808f" : "#f2f3f4") : night ? "#3b3f49" : "#8c8781",
+        color: steam ? (night ? "#76808f" : "#f2f3f4") : night ? "#474b57" : "#77716b",
         seed: i + n,
         rise: steam ? 2 : 1.7,
-        wide: Math.max(0.2, wide * 0.75),
-        strength: steam ? 0.55 : 0.5,
+        wide: Math.max(0.24, wide * 0.75),
+        strength: steam ? 0.6 : 0.55,
       });
     });
   }
 }
 
+/** CSS pixels a tile from which small lots glow at full strength. Any further away, they would drown the city in light. */
+const FULL_GLOW = 60;
 /** Lights that go over the buildings: lit signs, lanterns and lamps. */
-export function drawHalos({ pen, stage, box, x, y }: Frame) {
-  const { look, town, sprites, grow } = stage;
+export function drawHalos({ pen, stage, box, x, y }: Frame, zoom: number) {
+  const { look, town, sprites } = stage;
   if (!LIGHT[look.time].lamps) return;
+  const small = Math.max(0.22, Math.min(1, zoom / FULL_GLOW));
   pen.globalCompositeOperation = "lighter";
   for (const i of town.glowing) {
     const spot = project(look, i % WIDTH, Math.floor(i / WIDTH));
     if (!isIn(spot, box, look.scale * 9)) continue;
     const s = sprites.get(town.pieces[i]!, "halos");
-    if (s.width) stamp(pen, s, x + spot[0], y + spot[1], grow);
+    if (!s.width) continue;
+    pen.globalAlpha = town.pieces[i]!.model.side > 2 ? 1 : small;
+    stamp(pen, s, x + spot[0], y + spot[1], look.scale);
   }
+  pen.globalAlpha = 1;
   pen.globalCompositeOperation = "source-over";
 }
 
@@ -367,6 +352,10 @@ export function drawRadiation({ pen, stage, box, x, y, now }: Frame, city: City)
     if (!isIn(spot, box, look.scale)) return;
     const beat = 0.22 + 0.12 * Math.sin(now / 700 + hash(i) * 6);
     shine(pen, "#a8ff3d", x + spot[0], y + spot[1], look.scale * 0.8, beat, Math.sin(look.pitch));
+    pen.globalCompositeOperation = "source-over";
+    pen.globalAlpha = 1;
+    cover(pen, stage, i, around(spot, look.scale * 0.8), x, y);
+    pen.globalCompositeOperation = "lighter";
   });
   pen.globalAlpha = 1;
   pen.globalCompositeOperation = "source-over";

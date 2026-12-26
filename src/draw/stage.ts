@@ -2,12 +2,13 @@
 
 import { LIGHT, lit, type Look, project } from "../art/paint";
 import { HEIGHT, WIDTH } from "../balance";
-import { at, Ground } from "../sim/city";
+import { at, Ground, Tile } from "../sim/city";
 import { meet, type Rect } from "./camera";
-import type { GroundMap } from "./ground";
+import { areWoodsFlat, type GroundMap } from "./ground";
 import type { Pen } from "./light";
 import { quarterOf } from "./order";
-import { type Sprites, stamp, stampPart } from "./sprites";
+import type { Piece } from "./props";
+import { boxOf, type Sprites, stamp, stampPart } from "./sprites";
 import type { Town } from "./town";
 
 /** One way of looking at the city, and the pictures made for it. */
@@ -16,24 +17,26 @@ export type Stage = {
   ground: GroundMap;
   look: Look;
   sprites: Sprites;
-  /** How much bigger the city is than its pictures. 1 if they were painted for just this look. */
-  grow: number;
   /** Whether a layer is over it. */
   faded: boolean;
 };
 
-/** Everything standing in `box` (projected pixels), back to front. */
-export function standing({ town, look, sprites, grow }: Stage, box: Rect): number[] {
+/** Plots, back to front, and where each one's top left lands in projected pixels. */
+export type Standing = { plots: number[]; xs: number[]; ys: number[] };
+
+/** Everything standing in `box` (projected pixels). */
+export function standing({ town, look, sprites }: Stage, box: Rect): Standing {
   const { order } = town.order(quarterOf(look.yaw));
   const { scale } = look;
   const [ax, ay] = project(look, 1, 0);
   const [bx, by] = project(look, 0, 1);
   const wide = 9 * scale;
   const high = (town.tallest + 1) * scale + 1;
-  const found: number[] = [];
+  const found: Standing = { plots: [], xs: [], ys: [] };
+  const flatWoods = areWoodsFlat(scale);
   for (const i of order) {
     const piece = town.pieces[i];
-    if (!piece) continue;
+    if (!piece || (flatWoods && town.city!.tiles[i] === Tile.Trees)) continue;
     const x = i % WIDTH;
     const y = (i - x) / WIDTH;
     const px = x * ax + y * bx;
@@ -41,21 +44,45 @@ export function standing({ town, look, sprites, grow }: Stage, box: Rect): numbe
     if (px < box.x0 - wide || px > box.x1 + wide) continue;
     if (py < box.y0 - wide || py > box.y1 + wide + high) continue;
     const s = sprites.find(piece, "body");
-    if (!s.width || px + s.left * grow - 1 > box.x1 || py + s.top * grow - 1 > box.y1) continue;
-    if (px + (s.left + s.width) * grow + 1 < box.x0) continue;
-    if (py + (s.top + s.height) * grow + 1 < box.y0) continue;
-    found.push(i);
+    if (!s.width) continue;
+    const grow = scale / s.scale;
+    const [left, top] = [px + s.left * grow, py + s.top * grow];
+    if (left - 1 > box.x1 || top - 1 > box.y1) continue;
+    if (left + s.width * grow + 1 < box.x0 || top + s.height * grow + 1 < box.y0) continue;
+    found.plots.push(i);
+    found.xs.push(px);
+    found.ys.push(py);
   }
   return found;
 }
 
 /** Makes the pictures for these plots. False if it ran out of time first. */
-export function makeAll({ town, sprites }: Stage, plots: number[], until: number): boolean {
+export function makeAll({ town, sprites }: Stage, { plots }: Standing, until: number): boolean {
   for (const i of plots) {
     const piece = town.pieces[i]!;
     if (sprites.find(piece, "body").sheet) continue;
     if (performance.now() > until) return false;
     sprites.get(piece, "body");
+  }
+  return true;
+}
+
+let turn = 0;
+/**
+ * While the view turns: makes the pictures that are missing or far off, then paints others again until time runs out, going
+ * on where the last frame stopped. The ones left are a step or two behind, which doesn't show in motion. True if none are.
+ * Without `must` it only does what it has time for.
+ */
+export function freshenSome({ town, sprites }: Stage, { plots }: Standing, until: number, must = true): boolean {
+  const pieces = new Set<Piece>();
+  for (const i of plots) pieces.add(town.pieces[i]!);
+  if (must) for (const piece of pieces) sprites.get(piece, "body");
+  const old = [...pieces].filter((piece) => !sprites.isFresh(sprites.find(piece, "body")));
+  old.sort((a, b) => ((a.id - turn) & 0xffff) - ((b.id - turn) & 0xffff));
+  for (const piece of old) {
+    if (performance.now() > until) return false;
+    sprites.freshen(piece, "body");
+    turn = piece.id + 1;
   }
   return true;
 }
@@ -71,13 +98,13 @@ const VEIL = { day: "#dfe5ec", dusk: "#241c2c", night: "#0a101c" } as const;
 export function paintCity(
   pen: Pen,
   stage: Stage,
-  plots: number[],
+  { plots, xs, ys }: Standing,
   box: Rect,
   x: number,
   y: number,
   fallback: boolean,
 ) {
-  const { town, ground, look, sprites, grow, faded } = stage;
+  const { town, ground, look, sprites, faded } = stage;
   const [left, top, width, height] = [box.x0 + x, box.y0 + y, box.x1 - box.x0, box.y1 - box.y0];
   pen.fillStyle = faded ? VEIL[look.time] : LIGHT[look.time].sky;
   pen.fillRect(left, top, width, height);
@@ -89,10 +116,9 @@ export function paintCity(
     pen.fillRect(left, top, width, height);
     pen.globalAlpha = FADED;
   }
-  for (const i of plots) {
-    const [px, py] = project(look, i % WIDTH, Math.floor(i / WIDTH));
-    stamp(pen, sprites.find(town.pieces[i]!, "body"), x + px, y + py, grow);
-  }
+  plots.forEach((i, n) =>
+    stamp(pen, sprites.find(town.pieces[i]!, "body"), x + xs[n]!, y + ys[n]!, look.scale),
+  );
   pen.globalAlpha = 1;
 }
 
@@ -159,7 +185,9 @@ export function isHidden({ town, look }: Stage, x: number, y: number, z: number)
  * drawn, in projected pixels.
  */
 export function cover(pen: Pen, stage: Stage, i: number, box: Rect, x: number, y: number) {
-  const { town, look, sprites, grow } = stage;
+  // Under a layer the city is only a pale picture, and nothing in it hides anything.
+  if (stage.faded) return;
+  const { town, look, sprites } = stage;
   const { plot } = town.city!;
   const { rank } = town.order(quarterOf(look.yaw));
   const mine = rank[i]!;
@@ -174,29 +202,22 @@ export function cover(pen: Pen, stage: Stage, i: number, box: Rect, x: number, y
     ] as const;
   const [x0, x1] = near(col, dx, WIDTH);
   const [y0, y1] = near(row, dy, HEIGHT);
+  const flatWoods = areWoodsFlat(look.scale);
   const front = new Set<number>();
   for (let ty = y0; ty <= y1; ty++)
     for (let tx = x0; tx <= x1; tx++) {
       const j = ty * WIDTH + tx;
       const height = town.heights[j]!;
-      if (!height || rank[j]! <= mine) continue;
+      if (!height || rank[j]! <= mine || (flatWoods && town.city!.tiles[j] === Tile.Trees)) continue;
       const far = (tx - col) * dx + (ty - row) * dy;
       if (height > (far - 2) * rise) front.add(plot[j]!);
     }
   if (!front.size) return;
-  if (stage.faded) pen.globalAlpha = FADED;
   for (const j of [...front].sort((a, b) => rank[a]! - rank[b]!)) {
     const [px, py] = project(look, j % WIDTH, Math.floor(j / WIDTH));
     const s = sprites.get(town.pieces[j]!, "body");
-    const area = {
-      x0: px + s.left * grow,
-      y0: py + s.top * grow,
-      x1: px + (s.left + s.width) * grow,
-      y1: py + (s.top + s.height) * grow,
-    };
-    if (!meet(area, box)) continue;
+    if (!meet(boxOf(s, px, py, look.scale), box)) continue;
     const moved = { x0: box.x0 + x, y0: box.y0 + y, x1: box.x1 + x, y1: box.y1 + y };
-    stampPart(pen, s, x + px, y + py, grow, moved);
+    stampPart(pen, s, x + px, y + py, look.scale, moved);
   }
-  pen.globalAlpha = 1;
 }

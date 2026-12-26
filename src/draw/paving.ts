@@ -50,7 +50,7 @@ function strip(pen: Pen, mask: number, half: number) {
   }
   for (let way = 0; way < 4; way++)
     if (joined(mask, way))
-      turned(pen, way, () => pen.fillRect(0.5 - half, -0.01, half * 2, 0.51));
+      turned(pen, way, () => pen.fillRect(0.5 - half, 0, half * 2, 0.5));
   if (countJoins(mask) > 2) pen.fillRect(0.5 - half, 0.5 - half, half * 2, half * 2);
   else if (countJoins(mask) < 2) {
     pen.beginPath();
@@ -186,23 +186,20 @@ export function layRail(
     turned(pen, arm, () => {
       pen.fillStyle = ink(STEEL);
       const wide = fine ? 0.03 : 0.05;
-      for (const x of [0.39, 0.61]) pen.fillRect(x - wide / 2, -0.01, wide, 0.52);
+      for (const x of [0.39, 0.61]) pen.fillRect(x - wide / 2, 0, wide, 0.5);
     });
 }
 
 /** Told apart by shape first: a ring for Homes, a square for Shops, bars for Works. */
 export const LOT_COLORS = { homes: "#5fbf97", shops: "#9a86ea", works: "#dfa044" } as const;
 export function markLot(pen: Pen, ink: Inks, zone: keyof typeof LOT_COLORS) {
-  pen.fillStyle = ink("#8a7d5a");
-  pen.fillRect(0, 0, 1, 1);
   const color = ink(LOT_COLORS[zone]);
-  pen.fillStyle = color;
-  pen.globalAlpha = 0.3;
-  pen.fillRect(0.05, 0.05, 0.9, 0.9);
-  pen.globalAlpha = 1;
-  pen.strokeStyle = color;
+  pen.fillStyle = pen.strokeStyle = color;
+  pen.globalAlpha = 0.25;
+  pen.fillRect(0.03, 0.03, 0.94, 0.94);
+  pen.globalAlpha = 0.9;
   pen.lineWidth = 0.05;
-  pen.strokeRect(0.075, 0.075, 0.85, 0.85);
+  pen.strokeRect(0.055, 0.055, 0.89, 0.89);
   pen.lineWidth = 0.1;
   if (zone === "homes") {
     pen.beginPath();
@@ -210,4 +207,5 @@ export function markLot(pen: Pen, ink: Inks, zone: keyof typeof LOT_COLORS) {
     pen.stroke();
   } else if (zone === "shops") pen.fillRect(0.31, 0.31, 0.38, 0.38);
   else for (const y of [0.27, 0.45, 0.63]) pen.fillRect(0.24, y, 0.52, 0.1);
+  pen.globalAlpha = 1;
 }

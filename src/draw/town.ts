@@ -2,7 +2,7 @@
 
 import { modelFor } from "../art";
 import { HEIGHT, WIDTH } from "../balance";
-import { type City, Ground, isBuilding, isZone, SIZE, Tile, xOf, yOf } from "../sim/city";
+import { type City, Ground, isBuilding, SIZE, Tile, xOf, yOf } from "../sim/city";
 import { hash, noise } from "./light";
 import { EAST_WEST, isStraight, roadJoins, wireJoins } from "./net";
 import { orderPlots } from "./order";
@@ -12,10 +12,8 @@ import { CINDERS, LAMPS, type Piece, pieceOf, poleFor, RUBBLE, WOODS } from "./p
 function pieceAt(city: City, i: number): Piece | null {
   if (city.plot[i] !== i) return null;
   const tile = city.tiles[i]!;
-  if (isBuilding(tile)) {
-    if (isZone(tile) && !city.level[i]) return null;
+  if (isBuilding(tile))
     return pieceOf(modelFor(tile, city.side[i]!, city.level[i]!, city.look[i]!));
-  }
   const n = Math.floor(hash(i, 3) * 1000);
   switch (tile) {
     case Tile.Trees: {

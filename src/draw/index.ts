@@ -24,7 +24,7 @@ import { GroundMap } from "./ground";
 import { Wash } from "./layers";
 import { drawMarks } from "./marks";
 import { Sprites } from "./sprites";
-import { makeAll, paintCity, type Stage, standing } from "./stage";
+import { freshenSome, paintCity, type Stage, standing } from "./stage";
 import { Still } from "./still";
 import { type Change, Town } from "./town";
 
@@ -76,9 +76,9 @@ const HURRY = 9;
 const SPARE = 4;
 /** How long one time of day takes to turn into the next. */
 const FADE = 700;
-/** While the view turns or zooms, pictures are painted in steps this fine, so that slow turns can use them again. */
-const TURN_STEP = Math.PI / 360;
-const ZOOM_STEP = 1.09;
+/** Milliseconds a frame can take in all while the view turns. What the rest leaves goes to painting buildings again. */
+const FRAME = 14;
+const LEAST = 2;
 /** The city stands still if no tick has passed for this long, and so do its cars. */
 const PAUSED = 400;
 
@@ -98,6 +98,9 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
   const draftSprites = new Sprites(24e6);
   let draftStage: Stage | null = null;
   let draftOf = "";
+  let warmed = "";
+  /** What the last draft took, without painting buildings. */
+  let otherWork = 0;
 
   const old = new OffscreenCanvas(1, 1);
   let fadeFrom = -Infinity;
@@ -128,29 +131,29 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
     }
   }
 
-  function paintDraft(look: Look, faded: boolean, box: Rect, x: number, y: number) {
-    const step = (n: number, by: number) => Math.round(n / by) * by;
-    const zoom = ZOOM_STEP ** Math.round(Math.log(look.scale / size.density) / Math.log(ZOOM_STEP));
-    const near: Look = {
-      ...look,
-      yaw: step(look.yaw, TURN_STEP),
-      pitch: Math.min(Math.PI / 2, step(look.pitch, TURN_STEP)),
-      scale: zoom,
-      band: look.band === "near" ? "mid" : look.band,
-    };
-    const had = draftSprites.look;
-    if (
-      !had ||
-      draftSprites.full ||
-      (["yaw", "pitch", "scale", "time", "band"] as const).some((k) => had[k] !== near[k])
-    )
-      draftSprites.begin(near);
-    const stage: Stage = { town, ground, look, sprites: draftSprites, grow: look.scale / zoom, faded };
-    draftStage = stage;
+  /** One canvas pixel for each CSS pixel is enough in motion. */
+  function aimDraft(look: Look, faded: boolean): Stage {
+    draftSprites.aim({ ...look, scale: look.scale / size.density });
+    return { town, ground, look, sprites: draftSprites, faded };
+  }
+  /** Gets the pictures for the draft ready while nothing moves, so that a turn starts without a hitch. */
+  function warm(look: Look, box: Rect, spot: string) {
+    if (warmed === spot) return;
+    const stage = aimDraft(look, false);
+    if (freshenSome(stage, standing(stage, box), performance.now() + LEAST, false)) warmed = spot;
+  }
+  /** False if some of its buildings are still a little behind the view. */
+  function paintDraft(look: Look, faded: boolean, box: Rect, x: number, y: number): boolean {
+    const start = performance.now();
+    draftStage = aimDraft(look, faded);
     ground.prepare(look, box, 0, Infinity);
-    const plots = standing(stage, box);
-    makeAll(stage, plots, Infinity);
-    paintCity(draftPen, stage, plots, box, x, y, true);
+    const found = standing(draftStage, box);
+    const before = performance.now();
+    const done = freshenSome(draftStage, found, before + Math.max(LEAST, FRAME - otherWork));
+    const after = performance.now();
+    paintCity(draftPen, draftStage, found, box, x, y, true);
+    otherWork = performance.now() - after + before - start;
+    return done;
   }
 
   return {
@@ -185,17 +188,18 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
       }
       if (now - movedAt > SETTLE) {
         if (!still.stage)
-          still.begin({ town, ground, look, sprites: stillSprites, grow: 1, faded });
+          still.begin({ town, ground, look, sprites: stillSprites, faded });
         still.work(box, performance.now() + (still.covers(box) ? SPARE : HURRY));
       }
 
       const whole = still.stage !== null && still.covers(box);
-      if (whole) ground.tidy();
-      else {
+      if (whole) {
+        ground.tidy();
+        warm(look, box, `${looks} ${x >> 9} ${y >> 9}`);
+      } else {
         const wanted = `${looks} ${x} ${y} ${town.version}`;
         if (draftOf !== wanted) {
-          draftOf = wanted;
-          paintDraft(look, faded, box, x, y);
+          draftOf = paintDraft(look, faded, box, x, y) ? wanted : "";
         }
         pen.drawImage(draft, 0, 0);
       }
@@ -235,7 +239,7 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
       drawFires(frame, city);
       if (!layer) {
         drawSmoke(frame, city);
-        drawHalos(frame);
+        drawHalos(frame, view.zoom);
         drawUnpowered(frame, city, view.zoom);
       }
       drawMarks(pen, look, x, y, density, city, scene);

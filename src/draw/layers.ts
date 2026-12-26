@@ -34,7 +34,7 @@ export function layerColor(layer: Exclude<Layer, "power">, value: number): [numb
   const [low, high] = [ramp[Math.min(1, Math.floor(t))]!, ramp[Math.min(2, Math.floor(t) + 1)]!];
   const k = t >= 2 ? 1 : t % 1;
   const mix = (n: 0 | 1 | 2) => Math.round(low[n] + (high[n] - low[n]) * k);
-  return [mix(0), mix(1), mix(2), 0.18 + (STRONGEST - 0.18) * Math.min(1, t * 0.75)];
+  return [mix(0), mix(1), mix(2), 0.05 + (STRONGEST - 0.05) * Math.min(1, t * 0.75)];
 }
 const POWERED: Color = [255, 208, 54];
 const UNPOWERED: Color = [232, 44, 60];

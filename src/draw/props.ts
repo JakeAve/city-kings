@@ -65,7 +65,7 @@ function wood(n: number, pine: number): Piece {
       continue;
     spots.push([x, y, r]);
     const color = (sharp ? PINES : LEAVES)[Math.floor(roll(i * 5 + 4) * (sharp ? 3 : 5))]!;
-    const round = { round: true, kind: "tree" } as const;
+    const round = { round: true } as const;
     const high = 0.22 + roll(i * 7 + 60) * 0.12;
     solids.push(box(x - 0.015, y - 0.015, 0.03, 0.03, 0, 0.07, TRUNK, { kind: "clutter" }));
     if (sharp)
@@ -126,7 +126,7 @@ export const LAMPS = WAYS.map(([dx, dy]) => {
           kind: "clutter",
         }),
       ],
-      pools: [{ x: hx, y: hy, r: 0.75, color: LAMP_LIGHT, strength: 0.55 }],
+      pools: [{ x: hx, y: hy, r: 0.8, color: LAMP_LIGHT, strength: 0.7 }],
     }),
   );
 });

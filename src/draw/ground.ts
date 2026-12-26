@@ -2,7 +2,6 @@
 // perspective, so however the map is turned this is one picture from straight above, turned and squashed. It is painted
 // in square chunks, which outlive any turn.
 
-import { modelFor } from "../art";
 import { GROUND } from "../art/lot";
 import { LIGHT, lit, type Look, project, type Time } from "../art/paint";
 import { HEIGHT, WIDTH } from "../balance";
@@ -11,13 +10,17 @@ import { boxAround, groundIn, meet, type Rect, union } from "./camera";
 import { hash, noise, type Pen, tint } from "./light";
 import { beside, countJoins, isStraight, joined, railJoins, roadJoins } from "./net";
 import { layRail, markLot, paveRoad } from "./paving";
-import { type Piece, pieceOf } from "./props";
+import type { Piece } from "./props";
 import { BLOCK, waterShapes } from "./shore";
 import { Sprites, stamp } from "./sprites";
 import type { Town } from "./town";
 
 /** Pixels a tile that chunks can be painted at. The first covers the whole map, and is always there to fall back on. */
 const LEVELS = [16, 24, 32, 48, 64, 96, 128, 192, 256, 320];
+/** Up to this level, trees are painted flat on the ground: they are only a few pixels, and there can be thousands of tiles. */
+const FLAT_WOODS = 1;
+const SHARP = 0.95;
+export const areWoodsFlat = (scale: number) => scale * SHARP <= LEVELS[FLAT_WOODS]!;
 const CHUNK = 512;
 /** Painted beyond a chunk's edge, so that no seam shows between two when they are turned. */
 const EDGE = 2;
@@ -98,7 +101,7 @@ export class GroundMap {
 
   /** Picks the level for this many pixels a tile. */
   focus(scale: number) {
-    const found = LEVELS.findIndex((each) => each >= scale * 0.95);
+    const found = LEVELS.findIndex((each) => each >= scale * SHARP);
     const level = found < 0 ? LEVELS.length - 1 : found;
     if (level === this.level) return;
     this.level = level;
@@ -274,17 +277,14 @@ export class GroundMap {
     for (const i of buildings) {
       const [x, y] = [i % WIDTH, Math.floor(i / WIDTH)];
       const tile = city.tiles[i]!;
-      if (isZone(tile) && !city.level[i]) {
-        inTiles(pen, x, y);
-        pen.scale(city.side[i]!, city.side[i]!);
-        // Marks are for reading, so they stay clear at night.
-        const clear = (color: string) => lit(time === "night" ? tint(color, 1.9) : color, time);
-        markLot(pen, clear, tile === Tile.Homes ? "homes" : tile === Tile.Shops ? "shops" : "works");
-        pen.setTransform(1, 0, 0, 1, 0, 0);
-        continue;
-      }
-      const piece = pieceOf(modelFor(tile, city.side[i]!, city.level[i]!, city.look[i]!));
-      stamp(pen, flats.get(piece, "ground"), ox + x * scale, oy + y * scale);
+      stamp(pen, flats.get(town.pieces[i]!, "ground"), ox + x * scale, oy + y * scale);
+      if (!isZone(tile) || city.level[i]) continue;
+      inTiles(pen, x, y);
+      pen.scale(city.side[i]!, city.side[i]!);
+      // Marks are for reading, so they stay clear at night.
+      const clear = (color: string) => lit(time === "night" ? tint(color, 1.9) : color, time);
+      markLot(pen, clear, tile === Tile.Homes ? "homes" : tile === Tile.Shops ? "shops" : "works");
+      pen.setTransform(1, 0, 0, 1, 0, 0);
     }
 
     // Shadows go down together, so that overlapping ones don't get darker.
@@ -301,11 +301,7 @@ export class GroundMap {
     shade.clearRect(0, 0, size, size);
     for (const [piece, x, y] of reaching)
       if (isShown(soft.find(piece, "shadow"), x, y, grow))
-        stamp(shade, soft.get(piece, "shadow"), ox + x * scale, oy + y * scale, grow);
-    eachTile(1, (i, x, y) => {
-      if (city.tiles[i] === Tile.Trees)
-        treeShade(shade, town.pieces[i]!, time, ox + x * scale, oy + y * scale, scale);
-    });
+        stamp(shade, soft.get(piece, "shadow"), ox + x * scale, oy + y * scale, scale);
     const { shadow, shadowStrength, lamps } = LIGHT[time];
     shade.globalCompositeOperation = "source-in";
     shade.fillStyle = shadow;
@@ -314,11 +310,24 @@ export class GroundMap {
     pen.drawImage(this.spare, 0, 0);
     pen.globalAlpha = 1;
 
+    if (chunk.level <= FLAT_WOODS)
+      eachTile(1, (i, x, y) => {
+        if (city.tiles[i] !== Tile.Trees) return;
+        for (const s of town.pieces[i]!.model.solids) {
+          if (!s.r0) continue;
+          pen.fillStyle = lit(s.color, time, s.z0 > 0.08 ? 0.75 : 0.45);
+          pen.beginPath();
+          const r = (s.z0 > 0.08 ? 0.7 : 1) * (s.w / 2);
+          pen.arc(ox + (x + s.x + s.w / 2) * scale, oy + (y + s.y + s.d / 2) * scale, r * scale, 0, 7);
+          pen.fill();
+        }
+      });
+
     if (lamps) {
       pen.globalCompositeOperation = "lighter";
       for (const [piece, x, y] of reaching)
         if (isShown(soft.find(piece, "pools"), x, y, grow))
-          stamp(pen, soft.get(piece, "pools"), ox + x * scale, oy + y * scale, grow);
+          stamp(pen, soft.get(piece, "pools"), ox + x * scale, oy + y * scale, scale);
     }
     pen.restore();
   }
@@ -330,7 +339,7 @@ function landColor(city: City, i: number, x: number, y: number): string {
   const tile = city.tiles[i]!;
   // Slow changes over many tiles, so that open land isn't one flat sheet.
   const k = 0.9 + noise(x / 7, y / 7, 1) * 0.16 + noise(x / 2.3, y / 2.3, 2) * 0.06;
-  if (tile === Tile.Trees) return tint("#56683c", k);
+  if (tile === Tile.Trees) return tint("#5f6f40", k);
   return tint(GROUND.grass, k);
 }
 
@@ -344,21 +353,6 @@ function speckle(pen: Pen, city: City, i: number, x: number, y: number, time: Ti
     const [dx, dy] = [hash(i, n * 4 + 22), hash(i, n * 4 + 23)];
     pen.fillRect(x + dx * (1 - size * 2), y + dy * (1 - size), size * 1.7, size);
   }
-}
-
-/** Woods are too many to cast each tree's true shadow: one soft spot for each will do. */
-function treeShade(pen: Pen, piece: Piece, time: Time, x: number, y: number, scale: number) {
-  const [fx, fy, fz] = LIGHT[time].from;
-  pen.fillStyle = "#000";
-  pen.beginPath();
-  for (const s of piece.model.solids) {
-    if (!s.r0 || s.z0 > 0.08) continue;
-    const reach = Math.min(0.25, (s.z1 * 0.6) / fz);
-    const [cx, cy] = [s.x + s.w / 2 - fx * reach, s.y + s.d / 2 - fy * reach];
-    pen.moveTo(x + (cx + s.w / 2) * scale, y + cy * scale);
-    pen.arc(x + cx * scale, y + cy * scale, (s.w / 2) * scale, 0, 7);
-  }
-  pen.fill();
 }
 
 /** What lies on a tile that is no building. */

@@ -4,16 +4,18 @@ export type Pen = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
 const SPOT = 64;
 const spots = new Map<string, OffscreenCanvas>();
+/** How strong each is a third of the way out, in hex. Light falls off fast, and smoke is thick right through. */
+const FALLS = { light: "66", smoke: "c0" };
 /** Painted once for each color and stretched wherever it is needed. */
-function spot(color: string): OffscreenCanvas {
-  let sprite = spots.get(color);
+function spot(color: string, kind: keyof typeof FALLS): OffscreenCanvas {
+  let sprite = spots.get(color + kind);
   if (!sprite) {
-    spots.set(color, (sprite = new OffscreenCanvas(SPOT, SPOT)));
+    spots.set(color + kind, (sprite = new OffscreenCanvas(SPOT, SPOT)));
     const pen = sprite.getContext("2d")!;
     const half = SPOT / 2;
     const fade = pen.createRadialGradient(half, half, 0, half, half, half);
     fade.addColorStop(0, color);
-    fade.addColorStop(0.35, `${color}66`);
+    fade.addColorStop(0.35, color + FALLS[kind]);
     fade.addColorStop(1, `${color}00`);
     pen.fillStyle = fade;
     pen.fillRect(0, 0, SPOT, SPOT);
@@ -30,9 +32,10 @@ export function shine(
   r: number,
   strength: number,
   squash = 1,
+  kind: keyof typeof FALLS = "light",
 ) {
   pen.globalAlpha = Math.min(1, Math.max(0, strength));
-  pen.drawImage(spot(color), x - r, y - r * squash, r * 2, r * 2 * squash);
+  pen.drawImage(spot(color, kind), x - r, y - r * squash, r * 2, r * 2 * squash);
 }
 
 /** A lighter or darker version of a #rrggbb color. */
