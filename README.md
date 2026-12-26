@@ -78,9 +78,15 @@ npm run dev
 
 ### Releases
 
-Merging to `main` publishes the site. Version 2 is on `main` and version 1 is on the `v1` branch. A deploy replaces the
-whole site, so each one builds both, to [`/v2/`](https://jakeave.github.io/city-kings/v2/) and
-[`/v1/`](https://jakeave.github.io/city-kings/v1/). The front address goes to version 2.
+Merging to `main` publishes the site. Versions 2 and 3 are on `main` and version 1 is on the `v1` branch. A deploy replaces
+the whole site, so each one builds all three, to [`/v1/`](https://jakeave.github.io/city-kings/v1/),
+[`/v2/`](https://jakeave.github.io/city-kings/v2/) and [`/v3/`](https://jakeave.github.io/city-kings/v3/). At the front
+address, `.github/root.html`, you choose one.
+
+### Version 3
+
+Version 3 is a beta, and unstable. It is an app of its own in `v3/` and shares no code with version 2. `npm run dev -w v3`
+runs it, and `check`, `test` and `build` work the same way. Without `-w v3`, those three cover both versions.
 
 ## Credits
 

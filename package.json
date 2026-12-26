@@ -2,13 +2,16 @@
   "name": "city-kings",
   "version": "0.0.0",
   "private": true,
+  "workspaces": [
+    "v3"
+  ],
   "type": "module",
   "scripts": {
     "dev": "vp dev",
-    "build": "vp build",
+    "build": "vp build && npm run build -w v3",
     "preview": "vp preview",
     "prepare": "vp config",
-    "check": "vp check && svelte-check --tsconfig ./tsconfig.svelte.json",
+    "check": "vp check && svelte-check --tsconfig ./tsconfig.svelte.json && npm run check:svelte -w v3",
     "fix": "vp check --fix",
     "test": "vp test"
   },
