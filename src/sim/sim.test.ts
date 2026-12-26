@@ -12,6 +12,7 @@ import {
 import { at, isZone, newCity, place, put, stepOf, Tile, wreck } from "./city";
 import { strike } from "./disasters";
 import { forecast } from "./money";
+import { findBreak } from "./power";
 import { robot, run, smallTown } from "./robot";
 import { makeLand } from "./terrain";
 import { tick, wake } from "./tick";
@@ -129,6 +130,26 @@ test("a plant feeds only so many tiles, whole buildings at a time", () => {
     used: PLANT_POWER.coal,
     unpowered: 1_216 - PLANT_POWER.coal,
   });
+});
+
+test("news of a blackout shows where the line to the most buildings is broken", () => {
+  const city = newCity("Test", 1);
+  city.disasters = false;
+  place(city, at(10, 10), Tile.Coal, 4);
+  // One lot close by that never had a wire, and a whole part of town whose line has a hole in it.
+  put(city, at(16, 10), Tile.Homes);
+  for (let x = 14; x < 30; x++) put(city, at(x, 12), Tile.Wire);
+  for (let i = 0; i < 100; i++) put(city, at(30 + (i % 10), 10 + Math.floor(i / 10)), Tile.Homes);
+  wake(city);
+  expect(findBreak(city)).toBe(at(16, 11));
+  put(city, at(16, 11), Tile.Wire);
+  wake(city);
+  expect(findBreak(city)).toBeUndefined();
+  for (let x = 21; x < 24; x++) wreck(city, at(x, 12));
+  // The lack of roads is news first.
+  run(city, 6);
+  const { news } = city;
+  expect(news.find(({ text }) => text.startsWith("Many zones have no power"))?.at).toBe(at(22, 12));
 });
 
 test("without enough money, roads are paid first, then fire, then police", () => {

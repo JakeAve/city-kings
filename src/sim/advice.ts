@@ -11,6 +11,7 @@ import type { City, Severity } from "./city";
 import { stepOf, tell, Tile } from "./city";
 import { averages } from "./fields";
 import { taxable } from "./money";
+import { findBreak } from "./power";
 
 type Advice = { key: string; text: string; severity: Severity };
 
@@ -144,5 +145,6 @@ export function advise(city: City, counted: Census) {
   );
   if (!next) return;
   city.advised[next.key] = now;
-  tell(city, next.text, next.severity);
+  const isBroken = next.key === "blackout" && city.power.used < city.power.made;
+  tell(city, next.text, next.severity, isBroken ? findBreak(city) : undefined);
 }
