@@ -1,0 +1,486 @@
+// A simple player. It lays a grid of streets with blocks of 6 by 6 tiles between them, and fills it outward from the middle.
+// It only has a `Seat`: the map, prices, and what the city says about itself.
+
+import {
+  type Action,
+  type At,
+  type BuildingType,
+  HEIGHT,
+  type Report,
+  RULES,
+  WIDTH,
+} from "../src/sim";
+import type { Seat } from "./game";
+import type { Habits, LotUse } from "./habits";
+
+/** Streets are this far apart, and the grid starts this far from the edge, so no street runs along it. */
+const [BLOCK, EDGE] = [7, 4];
+const INNER = BLOCK - 1;
+const ACROSS = Math.floor((WIDTH - 1 - 2 * EDGE) / BLOCK);
+const DOWN = Math.floor((HEIGHT - 1 - 2 * EDGE) / BLOCK);
+
+/** It marks more land when people fill this part of what the homes can hold, or after so many months without growth. */
+const [FULL, PATIENCE, GROWTH] = [0.45, 6, 1.03] as const;
+/** With more people than this without work, it adds jobs and not homes. */
+const TOO_JOBLESS = 0.12;
+/** One who plans ahead has this much spare power and water, and always keeps this much money, or so many months of loss. */
+const [SPARE, SPARE_SHARE, KEEPS, KEEPS_MONTHS] = [15, 0.15, 1_000, 24] as const;
+/** One who doesn't acts when this many lots wait for the same thing. */
+const LOUD = 20;
+/** A plant may cost this part of the money, and make this much power beyond what the city uses twice over. */
+const [PLANT_SHARE, PLANT_AHEAD] = [0.6, 700] as const;
+/** Taxes go up a point while they hold back fewer lots than the first, and down while they hold back more than the second. */
+const [TAX_UP, TAX_DOWN] = [0.12, 0.25] as const;
+/** Stations: from this many people, one more for so many blocks of homes that none reaches, or where one serves too many. */
+const [STATIONS_FROM, BLOCKS_UNREACHED, OVERFULL] = [2_500, 8, 1.4] as const;
+/** Police come where crime is above this: from there on it lowers land value. */
+const CRIME = RULES.crime.even;
+/** What the city must still earn a month after paying for something new. */
+const STILL_EARNS = 5;
+/** A block needs this much land and this many street tiles. A side with more water than `GAP` gets no bridge. */
+const [LEAST_LAND, LEAST_STREET, GAP] = [0.7, 12, 2] as const;
+const [LONGEST_BRIDGE, WORKS_APART] = [28, 3] as const;
+/** Months between looks at the streets, at the taxes, and between bus routes. */
+const [LOOK_AT_STREETS, LOOK_AT_TAXES, LOOK_AT_BUSES] = [6, 3, 6] as const;
+/** Buses come when more people without a car than this find no work. */
+const STUCK = 0.25;
+/** The city must earn this many times what a bus route costs. */
+const BUS_SHARE = 10;
+const MOST_PROJECTS = 12;
+
+type Use = LotUse | "service";
+interface Block {
+  x: number;
+  y: number;
+  land: number;
+}
+type Line = { from: At; to: At; tiles: number[] };
+export type Outcome = "built" | "nothing wanted" | "no money" | "no room";
+
+const key = (x: number, y: number) => y * WIDTH + x;
+const apart = (a: Block, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
+const corner = ({ x, y }: Block): At => [EDGE + x * BLOCK, EDGE + y * BLOCK];
+
+/** Gives a function that plays one turn. Call it once a month. */
+export function robot(seat: Seat, habits: Habits): (now: Report) => Outcome {
+  const used = new Map<Block, Use>();
+  /** Every street tile it has laid. They are all joined. */
+  const streets = new Set<number>();
+  const lines: Line[] = [];
+  const blocks: Block[] = [];
+  for (let y = 0; y < DOWN; y++)
+    for (let x = 0; x < ACROSS; x++) {
+      const block = { x, y, land: 0 };
+      const [left, top] = corner(block);
+      for (let n = 0; n < INNER ** 2; n++)
+        if (!seat.isWater(left + 1 + (n % INNER), top + 1 + Math.floor(n / INNER))) block.land++;
+      blocks.push(block);
+    }
+  const isGood = (block: Block) => block.land >= LEAST_LAND * INNER ** 2;
+  const good = blocks.filter(isGood);
+  /** The place with the most good land around it, and the side where Works have room. */
+  const room = (at: { x: number; y: number }) => good.filter((b) => apart(b, at) < BLOCK).length;
+  const middle = good.toSorted(
+    (a, b) =>
+      room(b) - room(a) ||
+      apart(a, { x: ACROSS / 2, y: DOWN / 2 }) - apart(b, { x: ACROSS / 2, y: DOWN / 2 }),
+  )[0]!;
+  const sides = [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ].map(([x, y]) => ({ x: middle.x + x! * WORKS_APART, y: middle.y + y! * WORKS_APART }));
+  const worksMiddle = habits.tidy ? sides.sort((a, b) => room(b) - room(a))[0]! : middle;
+
+  let funds = 0;
+  let isShort = false;
+  const holds = { homes: 0, shops: 0, works: 0 };
+  let taxStep = 0;
+  let month = 0;
+  let [bestPeople, bestMonth] = [0, 0];
+  let waysOut = 0;
+  let keeps = 0;
+  const busLanes = new Set<string>();
+
+  function act(action: Action): boolean {
+    const answer = seat.act(action);
+    if (answer.ok) funds -= answer.price;
+    return answer.ok;
+  }
+  /** Whether it can pay and still keep what it wants to keep. Remembers if it couldn't. */
+  function canPay(price: number): boolean {
+    const can = funds - price >= keeps;
+    isShort ||= !can;
+    return can;
+  }
+
+  // ---- Streets
+
+  const line = (from: At, to: At): Line => {
+    const tiles: number[] = [];
+    for (let y = from[1]; y <= to[1]; y++)
+      for (let x = from[0]; x <= to[0]; x++) tiles.push(key(x, y));
+    return { from, to, tiles };
+  };
+  const isWet = (tile: number) => seat.isWater(tile % WIDTH, Math.floor(tile / WIDTH));
+  /** The streets around a block. Where a side is mostly water, only its pieces on land. */
+  function sidesOf(block: Block): Line[] {
+    const [x, y] = corner(block);
+    const [right, bottom] = [x + BLOCK, y + BLOCK];
+    return [
+      line([x, y], [right, y]),
+      line([x, bottom], [right, bottom]),
+      line([x, y], [x, bottom]),
+      line([right, y], [right, bottom]),
+    ].flatMap((side) => {
+      if (side.tiles.filter(isWet).length <= GAP) return [side];
+      const pieces: number[][] = [[]];
+      for (const tile of side.tiles)
+        if (isWet(tile)) pieces.push([]);
+        else pieces.at(-1)!.push(tile);
+      const at = (tile: number): At => [tile % WIDTH, Math.floor(tile / WIDTH)];
+      return pieces
+        .filter((piece) => piece.length > 1)
+        .map((piece) => line(at(piece[0]!), at(piece.at(-1)!)));
+    });
+  }
+  /** Those of the sides that join the streets there are, or each other. */
+  function joined(sides: Line[]): Line[] {
+    const known = new Set(streets);
+    const found: Line[] = [];
+    let waiting = sides;
+    if (!known.size) for (const tile of sides[0]?.tiles ?? []) known.add(tile);
+    for (;;) {
+      const next = waiting.filter(({ tiles }) => tiles.some((tile) => known.has(tile)));
+      if (!next.length) return found;
+      waiting = waiting.filter((each) => !next.includes(each));
+      found.push(...next);
+      for (const { tiles } of next) for (const tile of tiles) known.add(tile);
+    }
+  }
+  const roadFor = ({ from, to }: Line): Action => ({ do: "road", kind: habits.road, from, to });
+  function pave(sides: Line[]) {
+    for (const side of sides) {
+      if (side.tiles.every((tile) => streets.has(tile)) || !act(roadFor(side))) continue;
+      for (const tile of side.tiles) streets.add(tile);
+      lines.push(side);
+    }
+  }
+  const priceOf = (actions: Action[]) =>
+    actions.reduce((sum, action) => sum + seat.quote(action).price, 0);
+
+  /** A straight street over the water from the city to a block nothing joins yet. */
+  function bridgeTo(block: Block): Line | null {
+    const [x, y] = corner(block);
+    for (const [cornerX, cornerY] of [
+      [x, y],
+      [x + BLOCK, y],
+      [x, y + BLOCK],
+      [x + BLOCK, y + BLOCK],
+    ] as const) {
+      if (seat.isWater(cornerX, cornerY)) continue;
+      for (const [dx, dy] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ] as const)
+        for (let n = 1; n <= LONGEST_BRIDGE; n++) {
+          const [a, b] = [cornerX + dx * n, cornerY + dy * n];
+          if (a < 0 || b < 0 || a >= WIDTH || b >= HEIGHT) break;
+          if (!streets.has(key(a, b))) continue;
+          return dx + dy > 0 ? line([cornerX, cornerY], [a, b]) : line([a, b], [cornerX, cornerY]);
+        }
+    }
+    return null;
+  }
+
+  // ---- Land
+
+  const interior = (block: Block): { from: At; to: At } => {
+    const [x, y] = corner(block);
+    return { from: [x + 1, y + 1], to: [x + INNER, y + INNER] };
+  };
+  const top = (use: LotUse) => {
+    const { land } = RULES;
+    return land.holds[use][land[habits.density[use]].top]!;
+  };
+  function actionsFor(block: Block, use: Use): Action[] {
+    if (use === "service") return [];
+    const all = interior(block);
+    const actions: Action[] = [];
+    if (use === "homes" && habits.parks) {
+      // Two columns in the middle, where the way to the street is longest.
+      const [x, y] = [all.from[0] + 2, all.from[1] + 3 - Math.ceil(habits.parks / 4)];
+      const rows = Math.ceil(habits.parks / 2);
+      actions.push({ do: "park", from: [x, y], to: [x + 1, y + rows - 1] });
+    }
+    return [...actions, { do: "zone", use, density: habits.density[use], ...all }];
+  }
+
+  /** Takes the nearest free block that joins the city. Over water if there is none. False without money or room. */
+  function take(use: Use, goal: { x: number; y: number }): Block | null {
+    const free = good.filter((b) => !used.has(b)).sort((a, b) => apart(a, goal) - apart(b, goal));
+    let sides: Line[] = [];
+    let block = free.find((b) => {
+      sides = joined(sidesOf(b));
+      return sides.reduce((sum, side) => sum + side.tiles.length, 0) >= LEAST_STREET;
+    });
+    if (!block) {
+      let bridge: Line | null = null;
+      block = free.find((b) => (bridge = bridgeTo(b)));
+      if (!block || !bridge) return null;
+      const quote = seat.quote(roadFor(bridge));
+      if (!canPay(quote.price)) return null;
+      pave([bridge]);
+      sides = joined(sidesOf(block));
+    }
+    const actions = actionsFor(block, use);
+    if (!canPay(priceOf([...sides.map(roadFor), ...actions]))) return null;
+    pave(sides);
+    used.set(block, use);
+    for (const action of actions) act(action);
+    if (use !== "service") {
+      const parks = use === "homes" ? habits.parks : 0;
+      holds[use] += Math.max(0, block.land - parks) * top(use);
+    }
+    return block;
+  }
+
+  /** Puts a building into a block for services, or beside the water, or into a new block. */
+  function place(type: BuildingType, goal: { x: number; y: number }): boolean {
+    const { size, price } = RULES.buildings[type];
+    if (!canPay(price)) return false;
+    const spotIn = (block: Block): At | null => {
+      const [x, y] = interior(block).from;
+      for (let n = 0; n < (BLOCK - size) ** 2; n++) {
+        const at: At = [x + (n % (BLOCK - size)), y + Math.floor(n / (BLOCK - size))];
+        if (seat.quote({ do: "build", type, at }).ok) return at;
+      }
+      return null;
+    };
+    const near = (a: Block, b: Block) => apart(a, goal) - apart(b, goal);
+    const open = blocks
+      .filter((b) => used.get(b) === "service" || (!used.has(b) && !isGood(b) && type === "pump"))
+      .sort(near);
+    for (const block of open) {
+      const at = spotIn(block);
+      if (at) return act({ do: "build", type, at });
+    }
+    if (type === "pump" || type === "pier") {
+      const shore = good.filter((b) => !used.has(b) && spotIn(b)).sort(near)[0];
+      if (!shore) return false;
+      used.set(shore, "service");
+      pave(joined(sidesOf(shore)));
+      return act({ do: "build", type, at: spotIn(shore)! });
+    }
+    const block = take("service", goal);
+    const at = block && spotIn(block);
+    return at ? act({ do: "build", type, at }) : false;
+  }
+
+  // ---- What the city asks for
+
+  function powerAndWater(now: Report) {
+    for (const need of ["power", "water"] as const) {
+      const { makes, uses } = now[need];
+      const waiting = now.heldBack[need] ?? 0;
+      const isLow = habits.plansAhead ? makes - uses < SPARE + makes * SPARE_SHARE : waiting > LOUD;
+      if (!isLow || (need === "water" && !waiting && now.people < STATIONS_FROM)) continue;
+      if (need === "water") place("pump", middle);
+      else {
+        const most = uses * 2 + PLANT_AHEAD;
+        const plant =
+          habits.plants.findLast(
+            (type) =>
+              RULES.buildings[type].price < funds * PLANT_SHARE &&
+              RULES.power.makes[type as keyof typeof RULES.power.makes] <= most,
+          ) ?? habits.plants[0]!;
+        place(plant, worksMiddle);
+      }
+    }
+  }
+
+  /** Police and fire stations where many blocks of homes are out of reach, or where one serves too many. */
+  function stations(now: Report) {
+    if (now.people < STATIONS_FROM) return;
+    for (const kind of ["police", "fire"] as const) {
+      // Only tall buildings need fire cover, and the city says when it is missing.
+      const isAsked = kind === "fire" ? (now.heldBack.fire ?? 0) > LOUD : now.crime > CRIME;
+      if (!habits[kind] || !isAsked) continue;
+      const mine = now.stations.filter(({ building }) => building.type.startsWith(kind));
+      const upkeep = RULES.buildings[`${kind}2`].upkeep / 12;
+      if (now.budget.net < upkeep + STILL_EARNS) continue;
+      const homes = [...used].filter(([, use]) => use === "homes").map(([block]) => block);
+      const unreached = homes.filter((block) => {
+        const [x, y] = corner(block).map((n) => n + BLOCK / 2) as [number, number];
+        return !mine.some(
+          ({ building, reach }) => Math.hypot(building.x - x, building.y - y) < reach,
+        );
+      });
+      const full = mine.filter(({ people, serves }) => people > serves * OVERFULL);
+      // Those that share people were built for this, so all of them together have to be too full.
+      const isFull =
+        full.length > 0 && now.people > mine.reduce((sum, each) => sum + each.serves, 0) * OVERFULL;
+      if (unreached.length < BLOCKS_UNREACHED && !isFull) continue;
+      const crowded = full.sort((a, b) => b.people - a.people)[0]?.building;
+      const goal =
+        unreached.length >= BLOCKS_UNREACHED
+          ? {
+              x: unreached.reduce((sum, b) => sum + b.x, 0) / unreached.length,
+              y: unreached.reduce((sum, b) => sum + b.y, 0) / unreached.length,
+            }
+          : { x: (crowded!.x - EDGE) / BLOCK, y: (crowded!.y - EDGE) / BLOCK };
+      place(`${kind}2`, goal);
+    }
+  }
+
+  function businesses(now: Report) {
+    for (const [type, each] of Object.entries(habits.businesses) as [BuildingType, number][]) {
+      const kind = type.startsWith("stadium") ? "stadium" : (type as "runway" | "pier");
+      const { serves } = RULES.business.sizes[type as keyof typeof RULES.business.sizes];
+      const has = now.businesses[kind].can / serves;
+      const upkeep = RULES.buildings[type].upkeep / 12;
+      if (now.people >= each * (has + 1) && now.budget.net > upkeep + STILL_EARNS)
+        place(type, kind === "stadium" ? middle : worksMiddle);
+    }
+  }
+
+  function setTaxes(now: Report) {
+    if (month % LOOK_AT_TAXES || now.people < 1_000) return;
+    const lots = Object.values(now.heldBack).reduce((sum, n) => sum + n, 0);
+    const share = (now.heldBack.tax ?? 0) / Math.max(1, lots);
+    const next = share < TAX_UP ? taxStep + 1 : share > TAX_DOWN ? taxStep - 1 : taxStep;
+    const step = Math.max(-habits.taxSteps, Math.min(habits.taxSteps, next));
+    if (step === taxStep) return;
+    taxStep = step;
+    const rates = Object.fromEntries(
+      Object.entries(habits.taxes).map(([who, rate]) => [who, rate + step]),
+    );
+    act({ do: "taxes", rates });
+  }
+
+  /** Looks at its streets one by one, as a person would click them, and widens the full ones. */
+  function widen(now: Report) {
+    if (month % LOOK_AT_STREETS || !now.roads.full) return;
+    for (const each of lines) {
+      const half = each.tiles[Math.floor(each.tiles.length / 2)]!;
+      const { road } = seat.explain(half % WIDTH, Math.floor(half / WIDTH));
+      if (!road || road.traffic <= road.room) continue;
+      const action: Action = {
+        do: "road",
+        kind: road.kind === "avenue" ? "highway" : "avenue",
+        from: each.from,
+        to: each.to,
+      };
+      // Lots can't use a highway, so an avenue is as wide as it gets.
+      if (action.kind === "highway") continue;
+      if (canPay(seat.quote(action).price)) act(action);
+    }
+  }
+
+  /** One bus route along a street that crosses the city, the busiest part first. */
+  function addBus(now: Report) {
+    if (month % LOOK_AT_BUSES || now.withoutCar.jobless < STUCK) return;
+    const lanes = [...Array(ACROSS + DOWN + 2).keys()].map((n) =>
+      n <= DOWN ? { down: false, at: n } : { down: true, at: n - DOWN - 1 },
+    );
+    const lane = lanes
+      .filter(({ down, at }) => !busLanes.has(`${down}${at}`))
+      .sort(
+        (a, b) =>
+          Math.abs(a.at - (a.down ? middle.x : middle.y)) -
+          Math.abs(b.at - (b.down ? middle.x : middle.y)),
+      )[0];
+    if (!lane) return;
+    busLanes.add(`${lane.down}${lane.at}`);
+    const fixed = EDGE + lane.at * BLOCK;
+    const length = lane.down ? HEIGHT : WIDTH;
+    const tileOf = (n: number): At => (lane.down ? [fixed, n] : [n, fixed]);
+    let from = -1;
+    for (let n = 0; n <= length; n++) {
+      const isStreet = n < length && streets.has(key(...tileOf(n)));
+      if (isStreet && from < 0) from = n;
+      if (isStreet || from < 0) continue;
+      const action: Action = { do: "bus", from: tileOf(from), to: tileOf(n - 1) };
+      const { price, upkeep } = seat.quote(action);
+      const isWorthIt = n - from > BLOCK && now.budget.net > upkeep * BUS_SHARE;
+      if (isWorthIt && canPay(price)) act(action);
+      from = -1;
+    }
+  }
+
+  /** A street straight out of the map, from the end of one it has. */
+  function leaveTown() {
+    if (waysOut >= habits.waysOut) return;
+    const open: Line[] = [];
+    for (const tile of streets) {
+      const [x, y] = [tile % WIDTH, Math.floor(tile / WIDTH)];
+      if ((y - EDGE) % BLOCK === 0) open.push(line([0, y], [x, y]), line([x, y], [WIDTH - 1, y]));
+      if ((x - EDGE) % BLOCK === 0) open.push(line([x, 0], [x, y]), line([x, y], [x, HEIGHT - 1]));
+    }
+    const way = open
+      .filter(({ tiles }) => tiles.filter((tile) => !streets.has(tile)).length > 0)
+      .map((each) => ({ each, quote: seat.quote(roadFor(each)) }))
+      .filter(({ quote }) => quote.ok)
+      .sort((a, b) => a.quote.price - b.quote.price)[0];
+    if (!way || !canPay(way.quote.price) || !act(roadFor(way.each))) return;
+    for (const tile of way.each.tiles) streets.add(tile);
+    lines.push(way.each);
+    waysOut++;
+  }
+
+  function nextUse(now: Report): LotUse {
+    const { mix } = habits;
+    const least = (uses: LotUse[]) =>
+      uses.reduce((a, b) => (holds[b] / mix[b] < holds[a] / mix[a] ? b : a));
+    if (now.people > 1_000 && now.jobless > TOO_JOBLESS) return least(["shops", "works"]);
+    return least(["homes", "shops", "works"]);
+  }
+  const goalFor = (use: LotUse) => (use === "works" ? worksMiddle : middle);
+
+  function begin() {
+    act({ do: "taxes", rates: habits.taxes });
+    for (const use of ["homes", "shops", "works", "homes"] as const) take(use, goalFor(use));
+  }
+
+  return (now) => {
+    funds = now.funds;
+    isShort = false;
+    keeps = habits.plansAhead ? Math.max(KEEPS, -now.budget.net * KEEPS_MONTHS) : 0;
+    if (!month) begin();
+    if (now.people > bestPeople * GROWTH) [bestPeople, bestMonth] = [now.people, month];
+    setTaxes(now);
+    if (now.people || habits.plansAhead) powerAndWater(now);
+    stations(now);
+    businesses(now);
+    if (habits.widens) widen(now);
+    if (habits.buses) addBus(now);
+    if (habits.road === "dirt" && (now.heldBack.pavedRoad ?? 0) > LOUD) repave();
+    leaveTown();
+    let outcome: Outcome = "nothing wanted";
+    const isStuck = month - bestMonth >= PATIENCE;
+    if (month && isStuck) bestMonth = month;
+    for (let n = 0; month && n < MOST_PROJECTS; n++) {
+      if (now.people < holds.homes * FULL && !(isStuck && n < 3)) break;
+      const use = nextUse(now);
+      if (!take(use, goalFor(use))) {
+        outcome = isShort ? "no money" : "no room";
+        break;
+      }
+      outcome = "built";
+    }
+    month++;
+    return outcome;
+  };
+
+  /** Dirt becomes a real street, a few at a time, once people ask for it. */
+  function repave() {
+    for (const { from, to } of lines) {
+      const action: Action = { do: "road", kind: "unpainted", from, to };
+      const quote = seat.quote(action);
+      if (quote.ok && canPay(quote.price)) act(action);
+    }
+  }
+}
