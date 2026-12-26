@@ -9,6 +9,7 @@
   import Icon from "./Icon.svelte";
   import Logo from "./Logo.svelte";
   import type { MapState } from "./map.svelte";
+  import SoundControl from "./SoundControl.svelte";
   import { count, DISASTER_NAMES, dollars, MONTHS } from "./text";
 
   let {
@@ -151,6 +152,8 @@
       </button>
     {/each}
   </div>
+
+  <SoundControl />
 
   <button
     type="button"

@@ -6,6 +6,7 @@
   import { Game } from "./game.svelte";
   import Play from "./Play.svelte";
   import { setTheme, themeNow } from "./settings";
+  import { sound } from "./sound.svelte";
   import Start from "./Start.svelte";
 
   setTheme(themeNow());
@@ -92,8 +93,20 @@
 <svelte:head>
   <title>{open ? `${open.city.name} · City Kings` : "City Kings"}</title>
 </svelte:head>
-<svelte:document onvisibilitychange={() => document.hidden && autosave?.now()} />
+<svelte:document
+  onvisibilitychange={() => {
+    sound.hidden(document.hidden);
+    if (document.hidden) void autosave?.now();
+  }}
+/>
+<!-- Sound may only begin with a press or a key. -->
 <svelte:window
+  onpointerdown={sound.unlock}
+  onpointerup={sound.unlock}
+  onkeydown={sound.unlock}
+  onclick={(event) => {
+    if ((event.target as Element).closest("button, a, label")) sound.effect("click");
+  }}
   onpagehide={() => autosave?.now()}
   onbeforeunload={(event) => {
     // The last moment of a running city isn't worth a warning at every close. This save often still makes it.

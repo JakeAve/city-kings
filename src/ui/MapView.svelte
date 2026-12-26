@@ -1,9 +1,14 @@
 <script lang="ts">
+  import { modelFor } from "../art";
+  import { SIDES } from "../balance";
   import { createRenderer } from "../draw";
+  import { type Plan, toolShape, waterSide } from "../sim/build";
+  import { CIVIC_TILES, type Civic, type Tile } from "../sim/city";
   import type { Game } from "./game.svelte";
   import type { MapState } from "./map.svelte";
   import { dollars, TILE_NAMES, toolName } from "./text";
-  import type { Tile } from "../sim/city";
+  import { Shake } from "./shake";
+  import { sound } from "./sound.svelte";
   import type { Point } from "./view";
 
   let { game, map }: { game: Game; map: MapState } = $props();
@@ -13,6 +18,16 @@
   export function takeKeys() {
     if (document.activeElement !== document.body) canvas?.focus();
   }
+
+  /** The building that a plan would put up. Not a park, which picks one of its designs as it is built. */
+  function modelOf({ tool, tiles }: Plan) {
+    if (toolShape(tool) !== "one" || tool === "park") return;
+    const [kind, first] = [tool as Civic, tiles[0]!];
+    const look = kind === "seaport" ? waterSide(game.city, first, SIDES[kind]) : 0;
+    return modelFor(CIVIC_TILES[kind], SIDES[kind], 0, look);
+  }
+
+  const shake = new Shake();
 
   function live(canvas: HTMLCanvasElement) {
     const renderer = createRenderer(canvas);
@@ -41,11 +56,12 @@
       last = now;
       map.frame(now, ms);
       if (!document.querySelector("dialog:modal")) game.pass(ms);
+      if (shake.feel(game.city, now)) sound.effect("explosion");
       const { plan } = map;
       renderer.draw(
         {
           city: game.city,
-          view: map.view,
+          view: shake.move(map.view, now),
           time: map.time,
           layer: map.layer,
           hover: map.tool ? null : map.hover,
@@ -54,6 +70,7 @@
             tiles: plan.tiles,
             ok: !plan.problem,
             clear: plan.tool === "bulldoze",
+            model: modelOf(plan),
           },
           between: game.between,
         },

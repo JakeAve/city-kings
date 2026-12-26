@@ -1,13 +1,10 @@
 <script lang="ts">
-  import { MediaQuery } from "svelte/reactivity";
   import { HEIGHT, WIDTH } from "../balance";
+  import { drawMiniMap } from "../draw";
   import type { Game } from "./game.svelte";
   import type { MapState } from "./map.svelte";
-  import { drawMini } from "./mini";
 
   let { game, map }: { game: Game; map: MapState } = $props();
-
-  const dark = new MediaQuery("(prefers-color-scheme: dark)");
 
   /** The part of the map that is on the screen. */
   const seen = $derived.by(() => {
@@ -35,11 +32,9 @@
 <!-- For the mouse. The keyboard moves the map itself. -->
 <div class="panel over" aria-hidden="true" onpointerdown={go} onpointermove={go}>
   <canvas
-    {@attach (canvas) => {
-      void dark.current;
-      void game.theme;
-      drawMini(canvas, game.live);
-    }}
+    width={WIDTH}
+    height={HEIGHT}
+    {@attach (canvas) => drawMiniMap(canvas.getContext("2d")!, game.live, map.layer)}
   ></canvas>
   <svg viewBox="0 0 {WIDTH} {HEIGHT}"><polygon points={seen} /></svg>
 </div>
@@ -68,7 +63,7 @@
 
   polygon {
     fill: none;
-    stroke: var(--color-highlight);
+    stroke: var(--color-map-view);
     stroke-width: 2;
     vector-effect: non-scaling-stroke;
   }

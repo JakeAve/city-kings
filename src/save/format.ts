@@ -91,7 +91,8 @@ const news = (v: unknown) =>
   is.whole(v.step) &&
   is.text(v.text) &&
   (["info", "good", "warn", "danger"] satisfies News["severity"][]).includes(v.severity as never) &&
-  (v.at === undefined || is.tile(v.at));
+  (v.at === undefined || is.tile(v.at)) &&
+  (v.actor === undefined || is.whole(v.actor));
 /** Planes come and go over the edges. */
 const nearMap = (v: unknown) => is.within(v, -WIDTH, 2 * WIDTH);
 /** What each kind needs to remember. Without it, its next move would break the city. */

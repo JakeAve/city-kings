@@ -1,12 +1,14 @@
 import { SPEEDS, STEPS_IN_YEAR, TICKS_IN_STEP } from "../balance";
 import type { Autosave } from "../save/autosave.svelte";
 import { build, planBuild, type Plan } from "../sim/build";
-import { dateOf, stepOf, type City, type News, type Service } from "../sim/city";
+import { dateOf, stepOf, ZONE_TILES, type City, type News, type Service } from "../sim/city";
 import { updateNeeds } from "../sim/demand";
 import { strike, type Disaster } from "../sim/disasters";
 import { spreadPower } from "../sim/power";
 import { tick } from "../sim/tick";
+import type { Effect } from "../sound";
 import { setTheme, themeNow, type Theme } from "./settings";
+import { sound } from "./sound.svelte";
 
 export type Speed = 0 | 1 | 2 | 3 | 4;
 export type Toast = News & { id: number };
@@ -19,6 +21,12 @@ const MOST_TOASTS = 3;
 const NEWS_KEPT = 50;
 /** How long news that asks nothing of the player stays, in milliseconds. */
 const TOAST_LASTS = 12_000;
+
+const NEWS_SOUNDS: Partial<Record<News["severity"], Effect>> = {
+  good: "good",
+  warn: "warn",
+  danger: "alarm",
+};
 
 const isLastTick = ({ tick }: City) => (tick + 1) % (TICKS_IN_STEP * STEPS_IN_YEAR) === 0;
 
@@ -81,6 +89,10 @@ export class Game {
   #takeNews() {
     if (!this.city.news.length) return;
     const fresh = this.city.news.splice(0).map((each) => this.#show(each));
+    for (const { severity } of fresh) {
+      const effect = NEWS_SOUNDS[severity];
+      if (effect) sound.effect(effect);
+    }
     this.news = [...fresh.reverse(), ...this.news].slice(0, NEWS_KEPT);
   }
   #show(news: News): Toast {
@@ -105,8 +117,11 @@ export class Game {
     const { problem } = planBuild(this.city, plan.tool, plan.from, plan.to);
     if (problem || !build(this.city, plan)) {
       this.#answer(problem ?? "That can't be built here.");
+      sound.effect("refuse");
       return false;
     }
+    const { tool } = plan;
+    sound.effect(tool === "bulldoze" ? "bulldoze" : tool in ZONE_TILES ? "zone" : "build");
     // So that a paused city shows at once what the building did.
     spreadPower(this.city);
     updateNeeds(this.city);
@@ -126,7 +141,10 @@ export class Game {
     this.changed();
   }
   strike(disaster: Disaster) {
-    if (!strike(this.city, disaster)) this.#answer("There's nowhere here for that to happen.");
+    if (!strike(this.city, disaster)) {
+      this.#answer("There's nowhere here for that to happen.");
+      sound.effect("refuse");
+    }
     this.changed();
   }
 

@@ -1,8 +1,9 @@
 <script lang="ts">
+  import type { News } from "../sim/city";
   import type { Game } from "./game.svelte";
   import { monthOf } from "./text";
 
-  let { game, goTo }: { game: Game; goTo: (tile: number) => void } = $props();
+  let { game, show: showPlace }: { game: Game; show: (news: News) => void } = $props();
 
   let dialog = $state<HTMLDialogElement>();
   export const show = () => dialog?.showModal();
@@ -13,19 +14,19 @@
   {#if game.news.length}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex (so that the arrow keys can scroll it) -->
     <ol tabindex="0" aria-labelledby="news">
-      {#each game.news as { id, step, text, severity, at } (id)}
+      {#each game.news as news (news.id)}
         <li>
-          <span class={["dot", severity]}></span>
-          <span class="date">{monthOf(game.city.startYear, step)}</span>
-          <span class="text">{text}</span>
-          {#if at !== undefined}
+          <span class={["dot", news.severity]}></span>
+          <span class="date">{monthOf(game.city.startYear, news.step)}</span>
+          <span class="text">{news.text}</span>
+          {#if news.at !== undefined}
             <button
               type="button"
               class="button small ghost"
-              aria-label="Show: {text}"
+              aria-label="Show: {news.text}"
               onclick={() => {
                 dialog?.close();
-                goTo(at);
+                showPlace(news);
               }}
             >
               Show

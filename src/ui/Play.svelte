@@ -1,8 +1,10 @@
 <script lang="ts">
   import type { Autosave } from "../save/autosave.svelte";
+  import { sceneAt } from "../sound";
   import Budget from "./Budget.svelte";
   import { runKey, typesCommand, type Actions } from "./commands";
   import type { Game, Speed } from "./game.svelte";
+  import Goals from "./Goals.svelte";
   import Graphs from "./Graphs.svelte";
   import Guide from "./Guide.svelte";
   import Keys from "./Keys.svelte";
@@ -12,8 +14,10 @@
   import MiniMap from "./MiniMap.svelte";
   import News from "./News.svelte";
   import Options from "./Options.svelte";
+  import Outcome from "./Outcome.svelte";
   import Report from "./Report.svelte";
   import Selected from "./Selected.svelte";
+  import { sound } from "./sound.svelte";
   import { TOOLS } from "./tools";
   import Toasts from "./Toasts.svelte";
   import Tools from "./Tools.svelte";
@@ -33,6 +37,9 @@
     leave: () => void;
   } = $props();
 
+  /** How often the sounds of the city follow the view, in milliseconds. */
+  const LISTEN = 250;
+
   // A new city is a new screen, so the map belongs to the first game it is given.
   // svelte-ignore state_referenced_locally
   const map = new MapState(game);
@@ -41,6 +48,17 @@
   // However it was picked, the next Enter is for the map and not for the button that was pressed.
   $effect(() => {
     if (map.tool) view?.takeKeys();
+  });
+
+  $effect(() => {
+    const listening = setInterval(
+      () => sound.ambience(sceneAt(game.city, map.view, map.time)),
+      LISTEN,
+    );
+    return () => {
+      clearInterval(listening);
+      sound.ambience(null);
+    };
   });
 
   let budget = $state<Budget>();
@@ -76,6 +94,7 @@
     report: () => report?.show(),
     graphs: () => graphs?.show(),
     news: () => news?.show(),
+    mute: () => sound.set({ muted: !sound.settings.muted }),
     keys: () => keys?.show(),
   };
 
@@ -148,6 +167,7 @@
     <div class="left">
       <Tools {game} {map} />
       <Guide {game} {map} />
+      <Goals {game} />
     </div>
     <div class="right">
       <Toasts {game} {map} />
@@ -165,9 +185,10 @@
 <Budget bind:this={budget} {game} />
 <Report bind:this={report} {game} showGraphs={() => graphs?.show()} />
 <Graphs bind:this={graphs} {game} />
-<News bind:this={news} {game} goTo={(tile) => map.show(tile)} />
+<News bind:this={news} {game} show={(news) => map.show(news)} />
 <Options bind:this={options} {game} />
 <Keys bind:this={keys} />
+<Outcome {game} {leave} />
 
 <style>
   main {
