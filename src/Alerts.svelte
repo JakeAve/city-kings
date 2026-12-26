@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { CRIME_NOTICE, FIRES_FROM, FIRES_NOTICE } from "./balance";
+  import { CRIME_NOTICE, FIRE_NEWS, FIRES_FROM, FIRES_NOTICE } from "./balance";
   import type { Layer } from "./draw";
   import type { Game } from "./game.svelte";
 
@@ -12,11 +12,9 @@
 
   type Alert = { id: string; tone: "warn" | "danger"; says: string; show?: () => void };
 
-  /** How long the end of a fire stays on the screen, in milliseconds. */
-  const STAYS = 8000;
   $effect(() => {
     if (game.burned === null) return;
-    const gone = setTimeout(() => (game.burned = null), STAYS);
+    const gone = setTimeout(() => (game.burned = null), FIRE_NEWS);
     return () => clearTimeout(gone);
   });
 

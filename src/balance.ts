@@ -152,6 +152,8 @@ export const FIRE_SPREAD_DAYS = 5;
 export const FIRE_MOST = FIRE_DAYS / FIRE_SPREAD_DAYS;
 /** How long it burns once a station reaches all of it. Then it doesn't spread, and takes one size instead of all. */
 export const FIRE_COVERED_DAYS = 15;
+/** How long the screen says what a fire took, in milliseconds of real time. At the fastest speed a fire is over in 3 seconds. */
+export const FIRE_NEWS = 8000;
 
 /**
  * What a new city starts with, in dollars. Every amount of money is in whole dollars. Its first coal plant is free on top of
