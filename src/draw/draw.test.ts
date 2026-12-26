@@ -187,8 +187,7 @@ test("looking at things finds what is seen there: a roof, a lawn, or the road be
   expect(wrong / clear).toBeLessThan(0.02);
 
   // The city can change after the last picture of it.
-  for (let i = hospital; i < hospital + 3; i++) put(city, i, Tile.Rubble);
-  city.plot[at(51, 51)] = at(51, 51);
+  for (let y = 50; y < 53; y++) for (let x = 50; x < 53; x++) city.plot[at(x, y)] = at(x, y);
   const view = { x: 51.5, y: 51.5, zoom: 60, yaw: 0.785, pitch: 0.62 };
   for (let x = 600; x < 840; x += 8) expect(pickAt(town, view, size, x / 2, 225)).not.toBeNull();
 });
@@ -206,6 +205,7 @@ test("cars go with their road, also while the city is paused", () => {
 test("a big park has only some of its lanterns on, and always the first", () => {
   const city = newCity("Test", 1);
   for (let y = 5; y < 15; y++) for (let x = 5; x < 15; x++) place(city, at(x, y), Tile.Park, 1);
+  city.powered.fill(1);
   const town = new Town();
   town.sync(city);
   expect(town.glowing[0]).toBe(at(5, 5));
