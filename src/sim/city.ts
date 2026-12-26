@@ -192,6 +192,10 @@ export type City = {
   disasters: boolean;
   /** Last year's tax and spending, or null in the first year. */
   lastBudget: Budget | null;
+  /** The tax rate of each month so far this year, added up. The year's tax uses their average. */
+  taxSum: number;
+  /** The step when each piece of advice was last given. */
+  advised: Record<string, number>;
 
   ground: Uint8Array;
   tiles: Uint8Array;
@@ -205,7 +209,7 @@ export type City = {
   look: Uint8Array;
   /** 1 where power reaches, for every tile. */
   powered: Uint8Array;
-  /** For Fire, Flood and the like: steps it has lasted. */
+  /** For Fire, Flood and the like: steps it has lasted. For a zone: trips in a row that got nowhere. */
   since: Uint8Array;
 
   fields: Record<FieldName, Field>;
@@ -249,6 +253,8 @@ export function newCity(name: string, seed: number, difficulty: Difficulty = 0):
     autoBulldoze: true,
     disasters: true,
     lastBudget: null,
+    taxSum: 0,
+    advised: {},
     ground: new Uint8Array(SIZE),
     tiles: new Uint8Array(SIZE),
     plot: Uint16Array.from({ length: SIZE }, (_, i) => i),
