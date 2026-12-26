@@ -25,8 +25,8 @@ Nothing runs while you type in a field (any `input`, `textarea`, `select` or edi
 - Only keys that belong together by where they are go by place, as `"KeyQ"`: Q and E turn the map. W, A, S, D and the arrows
   move it while held, and are in `WAYS` in `map.svelte.ts`, because a command runs once per press.
 - So never use the letters w, a, s, d, q, e or z: on some keyboard each of them is at one of those places. A test checks it.
-- Free letters: X. Everything else is taken: B R L J (bulldoze, road, rail, power line), H P K (zones), T G F (park, police,
-  fire), C N (plants), U O I (stadium, seaport, airport), M budget, V next layer, Y time of day. 1 to 4 are the speeds, 0 the whole map.
+- No letter is free: B R L J (bulldoze, road, rail, power line), H P K (zones), T G F (park, police,
+  fire), C N (plants), U O I (stadium, seaport, airport), M budget, V next layer, Y time of day, X mute. 1 to 4 are the speeds, 0 the whole map.
 - `mod+z` is Cmd+Z on a Mac and Ctrl+Z elsewhere. Order is `mod+shift+z`. Shift without `mod` is ignored, so
   write `"?"`, not `"shift+/"`. Alt can't be used, because it types other characters.
 - Leave the browser's keys alone: `mod` with T, N, W, Q, R, L, P, F, `+`, `-` or `0`.

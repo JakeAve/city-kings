@@ -259,6 +259,22 @@ export function planBuild(city: City, tool: Tool, from: number, to: number): Pla
   return { tool, from, to, ...draft };
 }
 
+/** Which side of the building that starts at `first` has the most water beside it: 0 is south, then west, north and east. */
+export function waterSide(city: City, first: number, side: number): number {
+  const [x, y] = [xOf(first), yOf(first)];
+  const wet = (at: (n: number) => [number, number]) =>
+    Array.from({ length: side }, (_, n) => at(n)).filter(
+      ([a, b]) => inside(a, b) && isWater(city, b * WIDTH + a),
+    ).length;
+  const sides = [
+    wet((n) => [x + n, y + side]),
+    wet((n) => [x - 1, y + n]),
+    wet((n) => [x + n, y - 1]),
+    wet((n) => [x + side, y + n]),
+  ];
+  return sides.indexOf(Math.max(...sides));
+}
+
 /** Does it and takes the money. False if it has a problem. The city may have changed since, so it is planned again first. */
 export function build(city: City, { tool, from, to }: Plan): boolean {
   const { tiles, cost, problem } = planBuild(city, tool, from, to);
@@ -272,6 +288,11 @@ export function build(city: City, { tool, from, to }: Plan): boolean {
       const built = isCivic(city.tiles[i]!) || city.level[i]! > 0;
       wreck(city, i, built ? Tile.Rubble : Tile.Empty);
     }
-  else place(city, tiles[0]!, CIVIC_TILES[tool], SIDES[tool], look());
+  else {
+    const [first, side] = [tiles[0]!, SIDES[tool]];
+    // A seaport's look says where its water is, in its last two bits.
+    const seen = tool === "seaport" ? (look() & ~3) | waterSide(city, first, side) : look();
+    place(city, first, CIVIC_TILES[tool], side, seen);
+  }
   return true;
 }

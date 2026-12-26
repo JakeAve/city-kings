@@ -58,9 +58,12 @@ export class MapState {
   readonly aim = $derived<Point | null>(
     this.byKeys ? { x: this.screen.width / 2, y: this.screen.height / 2 } : this.pointer,
   );
-  readonly hover = $derived(
-    this.aim && this.renderer ? this.renderer.tileAt(this.view, this.aim.x, this.aim.y) : null,
-  );
+  /** Building goes by the ground. Looking goes by what is seen there, roofs and all. */
+  readonly hover = $derived.by(() => {
+    const { aim, renderer, view } = this;
+    if (!aim || !renderer) return null;
+    return this.tool ? renderer.tileAt(view, aim.x, aim.y) : renderer.pickAt(view, aim.x, aim.y);
+  });
   /** What the tool would do if the player let go now. */
   readonly plan = $derived.by(() => {
     if (!this.tool || !this.renderer) return null;

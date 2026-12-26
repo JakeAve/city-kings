@@ -48,19 +48,12 @@
   --color-ok: light-dark(#0b7a57, #35d6a0);
   --color-warn: light-dark(#8a5a00, #ffc24d);
 
-  /* The small map, and the same things on buttons. */
+  /* The three zones, and the land under a layer. */
   --color-map-land: light-dark(#cfd6bd, #55624a);
-  --color-map-water: light-dark(#7db6dc, #1d5078);
-  --color-map-trees: light-dark(#93b07c, #24402a);
-  --color-map-road: light-dark(#5c6678, #a3adbf);
-  --color-map-rail: light-dark(#7a5a46, #c49a7c);
-  --color-map-wire: light-dark(#8a7000, #ffe36b);
   --color-map-homes: light-dark(#0f8f72, #2fd3a8);
   --color-map-shops: light-dark(#6a45e0, #a78bff);
   --color-map-works: light-dark(#a86200, #ffb547);
-  --color-map-civic: light-dark(#1f5fd6, #7db4ff);
   /* The same in both themes, as the map draws them. */
   --color-map-powered: #ffd036;
   --color-map-unpowered: #e82c3c;
-  --color-map-fire: light-dark(#d1330a, #ff6a3a);
 }

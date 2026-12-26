@@ -33,6 +33,8 @@ export const ICONS = {
   menu: "M4 6h16M4 12h16M4 18h16",
   download: "M12 4v11M7 11l5 5 5-5M5 20h14",
   trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5",
+  sound: "M4 9v6h4l5 4V5L8 9zM16.500 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11",
+  muted: "M4 9v6h4l5 4V5L8 9zM17 9.500l5 5M22 9.500l-5 5",
   storm: "M4 5h16M6 9h12M9 13h8M10 17h5M12 21h2",
 } as const satisfies Record<Tool, string> & Record<string, string>;
 export type IconName = keyof typeof ICONS;

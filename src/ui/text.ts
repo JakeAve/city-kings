@@ -5,6 +5,7 @@ import type { Layer, Time } from "../draw";
 import type { Tool } from "../sim/build";
 import { Tile, type Difficulty } from "../sim/city";
 import type { Disaster } from "../sim/disasters";
+import type { Scenario } from "../sim/scenarios";
 import { COMMANDS } from "./commands";
 
 /** "$1,250", or "−$250" with a real minus sign. */
@@ -94,6 +95,14 @@ export const DISASTER_NAMES: Record<Disaster, string> = {
   monster: "Monster",
   crash: "Plane crash",
   meltdown: "Meltdown",
+};
+
+export const TROUBLES: Record<Scenario["trouble"], string> = {
+  ...DISASTER_NAMES,
+  boredom: "Boredom",
+  traffic: "Traffic",
+  crime: "Crime",
+  debt: "Debt",
 };
 
 export const DIFFICULTIES: { value: Difficulty; name: string; funds: number }[] = (

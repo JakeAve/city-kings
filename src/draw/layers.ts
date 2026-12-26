@@ -2,9 +2,8 @@
 
 import { HEIGHT, WIDTH } from "../balance";
 import { type City, conducts, Ground, hasRail, hasRoad, isCivic, SIZE, Tile } from "../sim/city";
-import { placeAt } from "./camera";
 import type { Pen } from "./light";
-import type { Layer, View } from "./index";
+import type { Layer } from "./index";
 
 type Color = readonly [r: number, g: number, b: number];
 /** From little to much. */
@@ -169,28 +168,4 @@ export function drawMiniMap(pen: CanvasRenderingContext2D, city: City, layer?: L
     image.data.set([r, g, b, 255], i * 4);
   }
   pen.putImageData(image, 0, 0);
-}
-
-/** Outlines what the player sees, on a small map of one unit a tile. `width` and `height` are the big map's, in CSS pixels. */
-export function drawMiniView(
-  pen: CanvasRenderingContext2D,
-  view: View,
-  width: number,
-  height: number,
-) {
-  const size = { width, height, density: 1 };
-  pen.beginPath();
-  for (const [x, y] of [
-    [0, 0],
-    [width, 0],
-    [width, height],
-    [0, height],
-  ] as const) {
-    const place = placeAt(view, size, x, y);
-    pen.lineTo(place.x, place.y);
-  }
-  pen.closePath();
-  pen.strokeStyle = "#ffffff";
-  pen.lineWidth = 1;
-  pen.stroke();
 }
