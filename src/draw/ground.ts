@@ -53,6 +53,12 @@ const areaOf = ({ level, col, row }: Pick<Chunk, "level" | "col" | "row">): Rect
   const n = tilesIn(level);
   return { x0: col * n, y0: row * n, x1: (col + 1) * n, y1: (row + 1) * n };
 };
+/** The same with the edge that is painted beyond it. */
+const paintedOf = (chunk: Pick<Chunk, "level" | "col" | "row">): Rect => {
+  const { x0, y0, x1, y1 } = areaOf(chunk);
+  const edge = EDGE / LEVELS[chunk.level]!;
+  return { x0: x0 - edge, y0: y0 - edge, x1: x1 + edge, y1: y1 + edge };
+};
 const topDown = (level: number, time: Time): Look => {
   const scale = LEVELS[level]!;
   return {
@@ -85,7 +91,7 @@ export class GroundMap {
   /** For another time of day, or another city. */
   reset(time: Time, city: boolean) {
     this.time = time;
-    for (const chunk of this.chunks.values()) chunk.dirty = areaOf(chunk);
+    for (const chunk of this.chunks.values()) chunk.dirty = paintedOf(chunk);
     if (city)
       this.water = WATER.map(([from, color]) => [waterShapes(this.town.city!.ground, from), color]);
     this.soft.begin({ ...topDown(LEVELS.indexOf(SOFT), time) });
@@ -118,9 +124,7 @@ export class GroundMap {
   /** Something in this part of the map looks different. */
   touch(area: Rect) {
     for (const chunk of this.chunks.values()) {
-      const all = areaOf(chunk);
-      const edge = EDGE / LEVELS[chunk.level]!;
-      const wide = { x0: all.x0 - edge, y0: all.y0 - edge, x1: all.x1 + edge, y1: all.y1 + edge };
+      const wide = paintedOf(chunk);
       if (!meet(wide, area)) continue;
       chunk.dirty = union(chunk.dirty, {
         x0: Math.max(wide.x0, area.x0),
@@ -202,11 +206,8 @@ export class GroundMap {
       canvas ??= new OffscreenCanvas(size, size);
       if (canvas.width !== size) canvas.width = canvas.height = size;
       const pen = canvas.getContext("2d")!;
-      chunk = { ...spot, canvas, pen, dirty: areaOf(spot), used: this.frame };
+      chunk = { ...spot, canvas, pen, dirty: paintedOf(spot), used: this.frame };
       this.chunks.set(keyOf(spot), chunk);
-      const edge = EDGE / LEVELS[spot.level]!;
-      const { x0, y0, x1, y1 } = areaOf(spot);
-      chunk.dirty = { x0: x0 - edge, y0: y0 - edge, x1: x1 + edge, y1: y1 + edge };
     }
     chunk.used = this.frame;
     return chunk;
