@@ -1,5 +1,19 @@
 import { expect, test } from "vite-plus/test";
-import { act, type Action, type City, newCity, pack, quote, report, step, unpack } from "./index";
+import {
+  act,
+  type Action,
+  type City,
+  explain,
+  FORMAT,
+  newCity,
+  pack,
+  quote,
+  report,
+  SIZE,
+  step,
+  TOOLS,
+  unpack,
+} from "./index";
 import { forget } from "./world";
 
 const TOWN: Action[] = [
@@ -71,7 +85,32 @@ test("a quote is what an action does, and money adds up", () => {
   expect(report(city).budget.costs.roads - before.budget.costs.roads).toBeCloseTo(asked.upkeep);
   const funds = city.funds;
   step(city);
-  expect(city.funds - funds).toBeCloseTo(report(city).budget.net);
+  expect(city.funds - funds).toBeCloseTo(city.lastMonth!);
+  expect(city.lastMonth! / report(city).budget.net).toBeCloseTo(1, 1);
+});
+
+test("what the map brings and costs adds up to the budget", () => {
+  const city = weeks(town(), 40);
+  act(city, { do: "build", type: "stadium1", at: [47, 31] });
+  weeks(city, 2);
+  const { brings, costs } = report(city).budget;
+  const sum = { brings: brings.fares, costs: costs.ferries };
+  const seen = new Set<string>();
+  for (let i = 0; i < SIZE; i++) {
+    if (!city.use[i] && !city.track[i]) continue;
+    const here = explain(city, i);
+    if (here.building) {
+      const plot = `${here.building.x},${here.building.y}`;
+      if (seen.has(plot)) continue;
+      seen.add(plot);
+    }
+    sum.brings += here.brings;
+    sum.costs += here.costs;
+  }
+  const total = (lines: object) => Object.values(lines).reduce((a: number, b: number) => a + b, 0);
+  expect(brings.stadium).toBeGreaterThan(0);
+  expect(sum.brings).toBeCloseTo(total(brings));
+  expect(sum.costs).toBeCloseTo(total(costs));
 });
 
 test("a city without money can't build", () => {
@@ -83,7 +122,46 @@ test("a damaged file is refused", () => {
   const text = pack(town());
   expect(() => unpack(text.replace('"week":0', '"week":9'))).toThrow("damaged");
   expect(() => unpack(text.slice(0, -40))).toThrow("damaged");
-  expect(() => unpack(text.replace("city-kings-3/1", "city-kings-3/0"))).toThrow("version");
+  expect(() => unpack(text.replace(FORMAT, "city-kings-3/0"))).toThrow("version");
+});
+
+test("looking at a city between two actions doesn't change it", () => {
+  const [a, b] = [weeks(town(), 40), weeks(town(), 40)];
+  const redo: Action[] = [
+    { do: "clear", what: "surface", from: [55, 45], to: [55, 45] },
+    { do: "road", kind: "road", from: [55, 45], to: [55, 45] },
+  ];
+  for (const action of redo) {
+    act(a, action);
+    act(b, action);
+    report(b);
+  }
+  expect(pack(weeks(b, 3))).toBe(pack(weeks(a, 3)));
+});
+
+test("a street passes under a highway", () => {
+  const city = newCity({ name: "Test", seed: 3, map: "empty", funds: 100_000 });
+  const actions: Action[] = [
+    { do: "road", kind: "road", from: [40, 40], to: [60, 40] },
+    { do: "road", kind: "highway", from: [50, 20], to: [50, 60] },
+    { do: "zone", use: "homes", density: "light", from: [40, 38], to: [46, 42] },
+    { do: "zone", use: "works", density: "light", from: [54, 38], to: [60, 42] },
+  ];
+  for (const action of actions) act(city, action);
+  const now = report(weeks(city, 30));
+  expect(now.people).toBeGreaterThan(300);
+  expect(now.jobless).toBeLessThan(0.2);
+});
+
+test("every tool makes an action the engine knows, and rules change in a running city", () => {
+  const city = weeks(town(), 10);
+  for (const { action } of TOOLS)
+    expect(quote(city, action([90, 90], [90, 93])).price).toBeGreaterThanOrEqual(0);
+  const dearer = { roads: { road: { price: 11 } } };
+  expect(act(city, { do: "rules", changes: dearer }).ok).toBe(true);
+  const road: Action = { do: "road", kind: "road", from: [1, 1], to: [2, 1] };
+  expect(quote(unpack(pack(city)), road).price).toBe(22);
+  expect(act(city, { do: "rules", changes: { rode: 1 } as object }).why).toContain("rode");
 });
 
 test("a city carries changes to the rules, and a wrong name is refused", () => {

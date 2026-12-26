@@ -28,10 +28,10 @@ export interface Network {
   /** The links of node `n` are at `first[n]` up to `first[n + 1]`. */
   first: Int32Array;
   to: Int32Array;
-  extra: Uint8Array;
+  extra: Uint16Array;
   needsCar: Uint8Array;
   /** Time to cross each node when empty, and now. */
-  time: Uint8Array;
+  time: Uint16Array;
   now: Uint16Array;
   room: Float64Array;
   /** People a day. */
@@ -42,7 +42,7 @@ export interface Network {
 /** Collects what each system adds to the network. */
 export class Links {
   readonly links: Link[] = [];
-  readonly time = new Uint8Array(SIZE * LAYERS);
+  readonly time = new Uint16Array(SIZE * LAYERS);
   readonly room = new Float64Array(SIZE * LAYERS).fill(Infinity);
   join(a: number, b: number, time = 0, needsCar = false) {
     this.links.push({ a, b, time, needsCar });
@@ -62,7 +62,7 @@ export function buildNetwork({ links, time, room }: Links, jam: Network["jam"]):
   for (let n = 0; n < SIZE * LAYERS; n++) first[n + 1]! += first[n]!;
   const next = first.slice();
   const to = new Int32Array(links.length * 2);
-  const extra = new Uint8Array(to.length);
+  const extra = new Uint16Array(to.length);
   const needsCar = new Uint8Array(to.length);
   const add = (a: number, b: number, link: Link) => {
     const at = next[a]!++;
@@ -100,55 +100,126 @@ export function isOpen(net: Network, path: number[], hasCar: boolean): boolean {
   return true;
 }
 
+/** Room for people at each node: jobs, or places in Shops. It can be below 0 when a building shrank under its people. */
+export class Places {
+  readonly room = new Float64Array(SIZE * LAYERS);
+  /** All the room there is, so that nobody searches a full city. */
+  open = 0;
+  add(at: number, people: number) {
+    const before = this.room[at]!;
+    this.room[at] = before + people;
+    this.open += Math.max(0, before + people) - Math.max(0, before);
+  }
+  /** People take the places at the end of their routes. */
+  take(routes: Route[]) {
+    for (const { path, count } of routes) this.add(path.at(-1)!, -count);
+  }
+  giveBack(routes: Route[]) {
+    for (const { path, count } of routes) this.add(path.at(-1)!, count);
+  }
+}
+
 const FAR = 65_535;
+const NONE = -1;
 const best = new Uint16Array(SIZE * LAYERS).fill(FAR);
 const back = new Int32Array(SIZE * LAYERS);
+// Nodes to visit, as one chain for each time of arrival, first come first served. Kept between searches, because there are thousands each week.
+let queued = new Int32Array(SIZE);
+let following = new Int32Array(SIZE);
+let size = 0;
+let head = new Int32Array(0);
+let tail = new Int32Array(0);
+
+function begin(limit: number) {
+  size = 0;
+  if (head.length <= limit) {
+    head = new Int32Array(limit + 1);
+    tail = new Int32Array(limit + 1);
+  }
+  head.fill(NONE);
+}
+function arrive(at: number, time: number, from: number) {
+  if (size === queued.length) {
+    const longer = (list: Int32Array) => {
+      const more = new Int32Array(list.length * 2);
+      more.set(list);
+      return more;
+    };
+    queued = longer(queued);
+    following = longer(following);
+  }
+  best[at] = time;
+  back[at] = from;
+  queued[size] = at;
+  following[size] = NONE;
+  if (head[time] === NONE) head[time] = size;
+  else following[tail[time]!] = size;
+  tail[time] = size++;
+}
+function finish() {
+  for (let entry = 0; entry < size; entry++) best[queued[entry]!] = FAR;
+}
 
 /** Looks outward from `door` until `count` people found a place with room, and gives their routes. It changes nothing. */
 export function seek(
   net: Network,
-  places: Float64Array,
+  places: Places,
   door: number,
   count: number,
   hasCar: boolean,
   limit: number,
 ): { routes: Route[]; left: number } {
   const { first, to, extra, needsCar, now } = net;
-  const seen = [door];
-  // Nodes by the time it takes to get there. Each list is made when first needed.
-  const buckets: (number[] | undefined)[] = [[door]];
   const routes: Route[] = [];
   let left = count;
-  best[door] = 0;
-  back[door] = -1;
-  search: for (let time = 0; time <= limit; time++) {
-    const bucket = buckets[time];
-    if (!bucket) continue;
-    for (const at of bucket) {
+  let open = places.open;
+  if (!open) return { routes, left };
+  begin(limit);
+  arrive(door, 0, NONE);
+  search: for (let time = 0; time <= limit; time++)
+    for (let entry = head[time]!; entry !== NONE; entry = following[entry]!) {
+      const at = queued[entry]!;
       if (best[at] !== time) continue;
-      const room = places[at]!;
-      if (room >= 1) {
+      const room = places.room[at]!;
+      if (room > 0) {
         const path: number[] = [];
-        for (let n = at; n >= 0; n = back[n]!) path.push(n);
+        for (let n = at; n !== NONE; n = back[n]!) path.push(n);
         const going = Math.min(left, room);
         routes.push({ count: going, time, path: path.reverse() });
         left -= going;
-        if (left <= 0) break search;
+        open -= room;
+        if (!left || !open) break search;
       }
       const leaves = time + now[at]!;
       if (leaves > limit) continue;
       for (let e = first[at]!, end = first[at + 1]!; e < end; e++) {
         if (!hasCar && needsCar[e]) continue;
-        const other = to[e]!;
         const arrives = leaves + extra[e]!;
-        if (arrives > limit || arrives >= best[other]!) continue;
-        if (best[other] === FAR) seen.push(other);
-        best[other] = arrives;
-        back[other] = at;
-        (buckets[arrives] ??= []).push(other);
+        const other = to[e]!;
+        if (arrives <= limit && arrives < best[other]!) arrive(other, arrives, at);
       }
     }
-  }
-  for (const at of seen) best[at] = FAR;
+  finish();
   return { routes, left };
+}
+
+/** 1 for every node from which a driver can reach some place with room. It looks from all places at once, backward. */
+export function withinReach(net: Network, places: Places, limit: number): Uint8Array {
+  const { first, to, extra, now } = net;
+  const reach = new Uint8Array(best.length);
+  begin(limit);
+  for (let at = 0; at < reach.length; at++) if (places.room[at]! > 0) arrive(at, 0, NONE);
+  for (let time = 0; time <= limit; time++)
+    for (let entry = head[time]!; entry !== NONE; entry = following[entry]!) {
+      const at = queued[entry]!;
+      if (best[at] !== time) continue;
+      reach[at] = 1;
+      for (let e = first[at]!, end = first[at + 1]!; e < end; e++) {
+        const other = to[e]!;
+        const sooner = time + extra[e]! + now[other]!;
+        if (sooner <= limit && sooner < best[other]!) arrive(other, sooner, at);
+      }
+    }
+  finish();
+  return reach;
 }

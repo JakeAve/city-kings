@@ -89,8 +89,11 @@ export interface City {
   /** Weeks since the city began. */
   week: number;
   funds: number;
+  /** What this month brought until now, less what it cost. It is paid when the month ends. */
+  monthSoFar: number;
   /** What the last month brought, less what it cost. Null in the first month. */
   lastMonth: number | null;
+  /** Changed only through the action `rules`. */
   rules: RuleChanges;
   /** Percent. */
   taxes: Taxes;

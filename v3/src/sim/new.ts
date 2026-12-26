@@ -19,6 +19,7 @@ export function newCity({ name, seed, map, funds, rules = {} }: NewCity): City {
     dice: seed >>> 0,
     week: 0,
     funds: 0,
+    monthSoFar: 0,
     lastMonth: null,
     rules: structuredClone(rules),
     taxes: { low: 0, middle: 0, high: 0, shops: 0, works: 0 },
@@ -41,6 +42,8 @@ export function newCity({ name, seed, map, funds, rules = {} }: NewCity): City {
   };
   const { money, value, business } = rulesOf(city);
   city.funds = funds ?? money.start;
+  // A file can't hold anything else.
+  if (!Number.isFinite(city.funds)) throw new Error("A city needs a sum of money");
   city.fare = money.fare;
   city.value.fill(value.start);
   for (const key in city.taxes) city.taxes[key as keyof City["taxes"]] = money.tax;

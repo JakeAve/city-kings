@@ -109,13 +109,16 @@ export function planTrack(city: City, rules: Rules, kind: TrackKind, from: At, t
   const tiles = line(from, to)?.filter((i) => city.track[i]! < TRACKS[kind]);
   if (!tiles) return refuse("Tracks are drawn in a straight line on the map");
   if (!tiles.length) return refuse("There is already a track here");
-  const { price, overWater, upkeep, stationUpkeep } = rules.transit[kind];
+  const { price, overWater, upkeep, station, stationUpkeep } = rules.transit[kind];
   let total = 0;
   let change = 0;
   for (const i of tiles) {
     total += price * (isWater(city, i) ? overWater : 1);
     change += upkeep - trackUpkeep(city, rules, i);
-    if (hasStop(city, i, Stop.Station)) change += stationUpkeep;
+    if (hasStop(city, i, Stop.Station)) {
+      change += stationUpkeep;
+      total += station - rules.transit[trackKind(city, i)].station;
+    }
   }
   return {
     price: total,
@@ -181,6 +184,10 @@ export function planBusStop(city: City, rules: Rules, at: At): Plan {
     apply: () => (city.stops[i]! |= Stop.Bus),
   };
 }
+
+/** The water it sails over, docks included. */
+export const ferryTiles = ({ from, to }: Ferry): number[] =>
+  line([xOf(from), yOf(from)], [xOf(to), yOf(to)]) ?? [];
 
 export function planFerry(city: City, rules: Rules, from: At, to: At): Plan {
   const tiles = line(from, to);

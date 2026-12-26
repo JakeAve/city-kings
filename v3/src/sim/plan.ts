@@ -1,3 +1,4 @@
+import type { Rules } from "../balance";
 import { type At, type City, inside, tileAt, Use } from "./city";
 
 /** What an action would do. `quote` reads it and `act` applies it, so they never disagree. */
@@ -28,6 +29,10 @@ export function area(from: At, to: At): number[] | null {
     for (let x = from[0]; x !== to[0] + stepX; x += stepX) tiles.push(tileAt(x, y));
   return tiles;
 }
+
+/** Upkeep of a field, which goes when something else is built there. */
+export const fieldUpkeep = (city: City, rules: Rules, i: number) =>
+  city.use[i] === Use.Farm ? rules.land.farm.upkeep : 0;
 
 /** Takes away what stands on a tile, but not its tracks. */
 export function wipe(city: City, i: number) {
