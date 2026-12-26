@@ -5,6 +5,7 @@ import {
   bigIn,
   isBig,
   isIn,
+  isPlant,
   ZONES,
   type Area,
   type Big,
@@ -229,10 +230,10 @@ function smallTiles(scene: Scene): OffscreenCanvas {
     for (let col = 0; col < city.width; col++, at += 4) {
       const on = landAt(scene, col, row);
       const clearing = on !== "empty" && cleared.some((area) => isIn(area, col, row));
-      const lit = layer?.carries?.[at / 4] || (layer?.color === "power" && isBig(on));
+      const lit = layer?.carries?.[at / 4] || (layer?.color === "power" && isPlant(on));
       const color =
         lit && !clearing
-          ? rgb(isBig(on) ? colors.power : colors.current)
+          ? rgb(isPlant(on) ? colors.power : colors.current)
           : shades && on !== "road" && !clearing
             ? shades[layer.grades[at / 4]!]!
             : (clearing ? going : usual)[on][sizeAt(scene, col, row)]!;

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { areaOf, build, canUndo, NAMES, tally, undo, type Before, type Tool } from "./build";
-  import { bigIn, isBig, isZone, type Area, type Building, type Tile } from "./city";
+  import { bigIn, isBig, isPlant, isZone, type Area, type Building, type Tile } from "./city";
   import { COMMANDS, keyLabel, runKey, tooltip, type Actions } from "./commands";
   import {
     HOLDS,
@@ -102,7 +102,7 @@
     if (!selected) return null;
     const at = selected.row * city.width + selected.col;
     const on = city.tiles[at]!;
-    if (isBig(on)) {
+    if (isPlant(on)) {
       const { makes, upkeep, pollution } = PLANTS[on];
       const { col, row } = selected;
       const [plant] = bigIn(city, { left: col, top: row, right: col, bottom: row });
@@ -534,7 +534,7 @@
             <span class="short">{inTheWay}</span>
           {:else if short}
             <span class="short">You need {dollars(short)} more, so nothing will be built.</span>
-          {:else if isBig(tool)}
+          {:else if isPlant(tool)}
             <span>
               Makes {PLANTS[tool].makes} power for {dollars(PLANTS[tool].upkeep)} a month.
               {#if area && !joined(area)}No road is near enough yet.{/if}

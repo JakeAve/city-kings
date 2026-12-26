@@ -2,7 +2,7 @@
 // disagree with it.
 
 import { PLANTS, POWER_USE, PRICES, ROAD_REACH } from "./balance";
-import { bigBuildings, isZone, type Area, type City } from "./city";
+import { bigBuildings, isPlant, isZone, type Area, type City } from "./city";
 
 /** What each lot gets. These are also the grades of the map's power layer, from none to full. */
 export const [NOT_JOINED, GOES_WITHOUT, POWERED] = [0, 1, 2];
@@ -66,6 +66,7 @@ export function powerOf(city: City): Power {
     roads.push(at);
   };
   for (const plant of bigBuildings(city)!) {
+    if (!isPlant(plant.kind)) continue;
     let joined = false;
     for (const at of roadsNear(city, plant)) {
       joined = true;

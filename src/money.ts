@@ -14,6 +14,7 @@ import {
 } from "./balance";
 import {
   bigBuildings,
+  isPlant,
   newMoney,
   ZONES,
   type Bill,
@@ -35,7 +36,8 @@ function count(into: Counts, city: City, has: Has, days = 1) {
   for (const zone of ZONES) into[zone] += has[zone].has * city.money.tax * days;
   into.roads += lotsOf("road", city) * days;
   into.parks += lotsOf("park", city) * days;
-  for (const { kind } of bigBuildings(city)!) into.power += PLANTS[kind].upkeep * days;
+  for (const { kind } of bigBuildings(city)!)
+    if (isPlant(kind)) into.power += PLANTS[kind].upkeep * days;
 }
 
 /** Turns counts into dollars, for a city with these funds. What the city pays is below 0. */

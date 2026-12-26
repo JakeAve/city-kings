@@ -11,7 +11,7 @@ import {
   POLLUTION_REACH,
   POLLUTION_STEP,
 } from "./balance";
-import { isBig, type City, type Zone } from "./city";
+import { isPlant, type City, type Zone } from "./city";
 
 /** One lot's land, in whole points. */
 export type LandValue = {
@@ -62,7 +62,7 @@ export function landOf(city: City): (at: number) => LandValue {
   const { tiles, sizes } = city;
   const dirt = tiles.map((land, at) => {
     if (land === "works") return sizes[at]!;
-    return isBig(land) ? PLANTS[land].pollution : 0;
+    return isPlant(land) ? PLANTS[land].pollution : 0;
   });
   const green = tiles.map((land) => (land === "park" ? 1 : 0));
   const [dirtNear, parksNear] = [

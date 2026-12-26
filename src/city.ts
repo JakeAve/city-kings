@@ -1,6 +1,6 @@
 // A city's own data. No DOM, no canvas, no Svelte: files, tools and the simulation all build on it.
 
-import { SIDES, START_FUNDS, USUAL_TAX } from "./balance";
+import { PLANTS, SIDES, START_FUNDS, USUAL_TAX } from "./balance";
 
 /** What is on a tile, always exactly one of these. */
 export type Land = "empty" | "road" | "homes" | "shops" | "works" | "park" | Big;
@@ -13,7 +13,10 @@ export const isZone = (land: Land): land is Zone =>
 
 /** Buildings that cover several lots. */
 export type Big = keyof typeof SIDES;
-export const isBig = (land: string): land is Big => land === "coal" || land === "solar";
+export const isBig = (land: string): land is Big => land in SIDES;
+/** Those that make power. */
+export type Plant = keyof typeof PLANTS;
+export const isPlant = (land: string): land is Plant => land in PLANTS;
 
 /** What this month has come to so far, all whole numbers. */
 export type Counts = {
