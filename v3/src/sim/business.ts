@@ -35,7 +35,7 @@ export function findFirms(city: City, rules: Rules): Firm[] {
     building: null,
     business: null,
     door: tile,
-    jobs,
+    jobs: Math.round(jobs),
   }));
   for (const building of city.buildings) {
     const business = businessOf(building);
@@ -49,7 +49,7 @@ export function findFirms(city: City, rules: Rules): Firm[] {
       if (far < nearest) [nearest, door] = [far, i];
     }
     const { jobs } = rules.business.sizes[building.type as Size];
-    if (door >= 0) firms.push({ building, business, door, jobs });
+    if (door >= 0) firms.push({ building, business, door, jobs: Math.round(jobs) });
   }
   return firms;
 }

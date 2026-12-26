@@ -13,14 +13,15 @@ import {
   travel,
   withinReach,
 } from "./network";
-import { isStreet, pairs } from "./roads";
+import { isRoad, isStreet, pairs } from "./roads";
 import type { Layout } from "./world";
 
 /** The network counts thirds of a minute. */
 export const MINUTE = 3;
 
-/** People who live on a lot, or jobs on it. */
-export function sizeOf(city: City, rules: Rules, i: number): number {
+/** People who live on a lot, or jobs on it. Whole numbers, also under changed rules. */
+export const sizeOf = (city: City, rules: Rules, i: number) => Math.round(holdsAt(city, rules, i));
+function holdsAt(city: City, rules: Rules, i: number): number {
   const { holds } = rules.land;
   const level = city.level[i]!;
   switch (city.use[i]) {
@@ -49,8 +50,12 @@ export function linkFeet(city: City, rules: Rules, links: Links) {
     if (!isStreet(city, i)) continue;
     const search = Math.min(parking.most, near[i]! / parking.crowd);
     links.join(node(Layer.Car, i), node(Layer.Foot, i), Math.round(parking.base + search), true);
-    for (const { j } of pairs(i))
+    for (const { j, after } of pairs(i)) {
       if (isStreet(city, j)) links.join(node(Layer.Foot, i), node(Layer.Foot, j), walk);
+      // Under a highway.
+      else if (isRoad(city, j) && after >= 0 && isStreet(city, after))
+        links.join(node(Layer.Foot, i), node(Layer.Foot, after), 2 * walk);
+    }
   }
 }
 
@@ -154,6 +159,14 @@ export function lookForWork(city: City, rules: Rules, layout: Layout): Room {
     if (kind === "work" && hasCar && left) isUsedUp[streets.door[home]!] = 1;
   };
 
+  /** Some of these people go where there is no room for all any more. */
+  const isTooMany = (kind: "work" | "shop", home: number) =>
+    [true, false].some((hasCar) =>
+      city[kind]
+        .get(tripKey(home, hasCar))
+        ?.routes.some(({ path }) => room[kind].room[path.at(-1)!]! < 0),
+    );
+
   for (const i of streets.lots) {
     if (city.use[i] !== Use.Homes) continue;
     const people = sizeOf(city, rules, i);
@@ -171,7 +184,8 @@ export function lookForWork(city: City, rules: Rules, layout: Layout): Room {
       was.count !== driving ||
       // A home that grew has jobs for its new drivers, but no Shops yet.
       city.shop.get(tripKey(i, true))?.count !== driveToShop ||
-      was.routes.some(({ path }) => room.work.room[path.at(-1)!]! < 0);
+      isTooMany("work", i) ||
+      isTooMany("shop", i);
     if (!mustLook && roll(city) >= lookAgain) continue;
     go("work", i, false, onFoot);
     go("shop", i, false, walkToShop);
@@ -182,12 +196,17 @@ export function lookForWork(city: City, rules: Rules, layout: Layout): Room {
 }
 
 /** Lets homes grow only when their new people find jobs, which they take at once. For one week. */
-export function hiring(city: City, rules: Rules, { net, streets }: Layout, { work: jobs }: Room) {
+export function hiring(
+  city: City,
+  rules: Rules,
+  { net, streets }: Layout,
+  { work: jobs }: Room,
+  traffic: Traffic,
+) {
   // Jobs only get fewer within a week, so where too few were found nobody has to look again.
   const found = new Map<number, number>();
   const limit = Math.round(rules.trips.workMinutes * MINUTE);
-  // Streets only get busier and jobs fewer while homes grow, so what is out of reach now stays so this week.
-  const hasJobs = withinReach(net, jobs, limit);
+
   return (home: number, newPeople: number): boolean => {
     const people = sizeOf(city, rules, home);
     const driving = (all: number) => all - withoutCar(city, rules, home, all);
@@ -195,7 +214,8 @@ export function hiring(city: City, rules: Rules, { net, streets }: Layout, { wor
     const most = count * rules.growth.joblessGrow;
     const door = node(Layer.Foot, streets.door[home]!);
     if (count - (found.get(door) ?? count) > most) return false;
-    if (count > most && !hasJobs[door]) return false;
+    // Streets only get busier and jobs fewer while homes grow, so what was out of reach stays so this week.
+    if (count > most && !traffic.openJobs[streets.door[home]!]) return false;
     const { routes, left } = seek(net, jobs, door, count, true, limit);
     if (left > most) {
       found.set(door, count - left);
@@ -224,6 +244,8 @@ export interface Traffic {
   shopless: Float32Array;
   /** By street: the part of the jobs at it that is taken, and shoppers for each Shops job. */
   staffed: Float64Array;
+  /** By street: 1 where a driver can reach a job that is still open. */
+  openJobs: Uint8Array;
   shoppers: Float64Array;
   /** People a day by the way they go to work. Someone can use more than one. */
   riders: { train: number; bus: number; ferry: number };
@@ -248,6 +270,11 @@ export function countTrips(city: City, rules: Rules, layout: Layout): Traffic {
     jobless: new Float32Array(SIZE),
     shopless: new Float32Array(SIZE),
     staffed: new Float64Array(SIZE),
+    openJobs: withinReach(
+      layout.net,
+      roomOf(city, rules, layout).work,
+      Math.round(rules.trips.workMinutes * MINUTE),
+    ).slice(node(Layer.Foot, 0), node(Layer.Foot, SIZE)),
     shoppers: new Float64Array(SIZE),
     riders: { train: 0, bus: 0, ferry: 0 },
     fares: 0,

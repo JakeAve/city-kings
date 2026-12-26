@@ -1,10 +1,10 @@
-import { type Rules } from "../balance";
+import { type RuleChanges, type Rules, withChanges } from "../balance";
 import type { At, BuildingType, Business, City, Density, RoadKind, Taxes, TrackKind } from "./city";
 import { type ClearWhat, type LotUse, planBuilding, planClear, planLots } from "./land";
 import { free, type Plan, refuse } from "./plan";
 import { planRoad } from "./roads";
 import { planBus, planBusStop, planFerry, planStation, planTrack } from "./transit";
-import { changed, rulesOf } from "./world";
+import { changed, forget, layoutOf, rulesOf } from "./world";
 
 /** Everything a player can do. Plain data: it can be written to a file and played again. */
 export type Action =
@@ -23,7 +23,9 @@ export type Action =
   | { do: "clear"; what: ClearWhat; from: At; to: At }
   | { do: "taxes"; rates: Partial<Taxes> }
   | { do: "fare"; dollars: number }
-  | { do: "price"; business: Business; share: number };
+  | { do: "price"; business: Business; share: number }
+  /** Replaces all changes to the rules. `{}` puts them back. */
+  | { do: "rules"; changes: RuleChanges };
 
 export interface Quote {
   ok: boolean;
@@ -80,6 +82,16 @@ function planFor(city: City, rules: Rules, action: Action): Plan {
       if (!isIn(action.share, 0, 1) || !(action.business in city.prices))
         return refuse("A price is between 0 and 1");
       return free(() => (city.prices[action.business] = action.share));
+    case "rules":
+      try {
+        withChanges(action.changes);
+      } catch (error) {
+        return refuse((error as Error).message);
+      }
+      return free(() => {
+        city.rules = structuredClone(action.changes);
+        forget(city);
+      });
   }
 }
 
@@ -101,5 +113,7 @@ export function act(city: City, action: Action): Quote {
   plan.apply();
   city.funds -= plan.price;
   changed(city, action.do === "taxes" || action.do === "price" ? "people" : "map");
+  // These can close routes. People must notice at once, or it would matter when somebody next looks at the city.
+  if (city.work.size && ["road", "track", "clear", "rules"].includes(action.do)) layoutOf(city);
   return answer;
 }

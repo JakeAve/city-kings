@@ -111,6 +111,8 @@ export function checksFor(
   const jobs = totals.shops + totals.works;
   if (use === Use.Homes) {
     below("jobs", traffic.jobless[i]!, growth.joblessGrow);
+    // New people need a job that is still open.
+    atLeast("jobs", traffic.openJobs[door]!, 1);
     const all = jobs + totals.farm + totals.otherJobs;
     below("demand", totals.homes, all * growth.peoplePerJob);
   } else {

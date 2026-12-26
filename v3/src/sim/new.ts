@@ -19,6 +19,7 @@ export function newCity({ name, seed, map, funds, rules = {} }: NewCity): City {
     dice: seed >>> 0,
     week: 0,
     funds: 0,
+    monthSoFar: 0,
     lastMonth: null,
     rules: structuredClone(rules),
     taxes: { low: 0, middle: 0, high: 0, shops: 0, works: 0 },
