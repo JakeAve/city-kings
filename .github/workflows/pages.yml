@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      # A deploy replaces the whole site, so every one builds both versions: 2 from here, 1 from its own branch.
+      # A deploy replaces the whole site, so every one builds all versions: 2 and 3 from here, 1 from its own branch.
       - uses: actions/checkout@v7.0.1
       - uses: actions/checkout@v7.0.1
         with:
@@ -27,10 +27,13 @@ jobs:
           node-version: "24"
           cache: true
       - run: vp install
-      - run: vp build --base=/${{ github.event.repository.name }}/v2/ --outDir=site/v2
-      - run: vp install
+      # `npx vp` is the one in this repo. The global `vp build` may choose another app of the workspace.
+      - run: npx vp build --base=/${{ github.event.repository.name }}/v2/ --outDir=site/v2
+      - run: npx vp build --base=/${{ github.event.repository.name }}/v3/ --outDir=../site/v3 --emptyOutDir
+        working-directory: v3
+      - run: npx vp install
         working-directory: v1
-      - run: vp build --base=/${{ github.event.repository.name }}/v1/ --outDir=../site/v1 --emptyOutDir
+      - run: npx vp build --base=/${{ github.event.repository.name }}/v1/ --outDir=../site/v1 --emptyOutDir
         working-directory: v1
       - run: cp .github/root.html site/index.html
       - uses: actions/upload-pages-artifact@v5.0.1
