@@ -14,7 +14,8 @@
   let folder = $state.raw<Folder | null>(null);
   let open = $state.raw<OpenCity | null>(null);
   let game = $state.raw<Game | null>(null);
-  const autosave = new Autosave(async () => open?.save());
+  /** Each city has its own, so that a late save can't be taken for the next city's. */
+  let autosave = $state.raw<Autosave | null>(null);
 
   let notSaved = $state<HTMLDialogElement>();
   let busy = $state(false);
@@ -27,6 +28,7 @@
   }
 
   async function tryAgain() {
+    if (!autosave) return;
     busy = true;
     try {
       if (folder && "queryPermission" in folder) await mayWrite(folder, true);
@@ -52,22 +54,39 @@
   function play(city: OpenCity) {
     wake(city.city);
     open = city;
-    game = new Game(city.city, autosave);
+    game = new Game(city.city, (autosave = new Autosave(city.save)));
+  }
+  /** Plays a city, or lets go of it if that can't be. */
+  async function enter(city: OpenCity) {
+    if (open) return city.close();
+    try {
+      play(city);
+    } catch (problem) {
+      open = game = autosave = null;
+      await city.close();
+      throw problem;
+    }
   }
 
   async function leave() {
-    // Time that passed while it was being saved would be lost.
-    game?.setSpeed(0);
-    autosave.changed();
-    await autosave.now();
-    if (autosave.state === "failed") return showNotSaved();
+    const [playing, saving] = [game, autosave];
+    if (!playing || !saving) return;
+    // The player can start time again during a slow save, and what passed then must be saved too.
+    do {
+      playing.setSpeed(0);
+      saving.changed();
+      await saving.now();
+    } while (playing.speed && saving.state !== "failed");
+    if (game !== playing) return;
+    if (saving.state === "failed") return showNotSaved();
     await close();
   }
   async function close() {
-    const old = open;
-    open = game = null;
-    autosave.forget();
-    await old?.close();
+    const [city, saving] = [open, autosave];
+    open = game = autosave = null;
+    // Another tab may only have the city once nothing here writes to it.
+    await saving?.forget();
+    await city?.close();
   }
 </script>
 
@@ -77,7 +96,7 @@
 <svelte:document
   onvisibilitychange={() => {
     sound.hidden(document.hidden);
-    if (document.hidden) void autosave.now();
+    if (document.hidden) void autosave?.now();
   }}
 />
 <!-- Sound may only begin with a press or a key. -->
@@ -88,25 +107,29 @@
   onclick={(event) => {
     if ((event.target as Element).closest("button, a, label")) sound.effect("click");
   }}
-  onpagehide={() => autosave.now()}
+  onpagehide={() => autosave?.now()}
   onbeforeunload={(event) => {
-    if (autosave.state !== "saved") event.preventDefault();
+    // The last moment of a running city isn't worth a warning at every close. This save often still makes it.
+    if (autosave && autosave.state !== "saved") event.preventDefault();
+    void autosave?.now();
   }}
 />
 
-{#if game}
-  <Play {game} saving={autosave.state} {showNotSaved} {keepCopy} {leave} />
+{#if game && autosave}
+  {#key game}
+    <Play {game} saving={autosave.state} {showNotSaved} {keepCopy} {leave} />
+  {/key}
 {:else}
-  <Start bind:folder onopen={play} />
+  <Start bind:folder onopen={enter} />
 {/if}
 
-{#if open}
+{#if open && autosave}
   <dialog
     class="panel wide"
     bind:this={notSaved}
     aria-labelledby="not-saved"
     {@attach (dialog) => {
-      if (autosave.state === "failed") showNotSaved();
+      if (autosave?.state === "failed") showNotSaved();
       else dialog.close();
     }}
   >

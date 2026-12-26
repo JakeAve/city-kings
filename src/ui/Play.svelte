@@ -2,7 +2,7 @@
   import type { Autosave } from "../save/autosave.svelte";
   import { sceneAt } from "../sound";
   import Budget from "./Budget.svelte";
-  import { runKey, type Actions } from "./commands";
+  import { runKey, typesCommand, type Actions } from "./commands";
   import type { Game, Speed } from "./game.svelte";
   import Goals from "./Goals.svelte";
   import Graphs from "./Graphs.svelte";
@@ -44,6 +44,12 @@
   // svelte-ignore state_referenced_locally
   const map = new MapState(game);
 
+  let view = $state<MapView>();
+  // However it was picked, the next Enter is for the map and not for the button that was pressed.
+  $effect(() => {
+    if (map.tool) view?.takeKeys();
+  });
+
   $effect(() => {
     const listening = setInterval(
       () => sound.ambience(sceneAt(game.city, map.view, map.time)),
@@ -73,7 +79,10 @@
     // Only once it comes up, because a drag with it moves the map.
     pause: () => (map.space ||= "held"),
     use: () => map.use(),
-    cancel: () => map.cancel(),
+    cancel: () => {
+      map.cancel();
+      view?.takeKeys();
+    },
     "zoom-in": () => map.zoom(1.25),
     "zoom-out": () => map.zoom(0.8),
     "zoom-whole": () => map.wholeMap(),
@@ -99,7 +108,11 @@
     const busy = on.closest("input, select, textarea") || document.querySelector("dialog:modal");
     // A Mac never says a key came up while Cmd is down.
     if (event.metaKey || event.ctrlKey || event.altKey) map.letGo();
-    else if (!busy && map.hold(event.code)) return event.preventDefault();
+    // By place, so on some keyboards a tool's letter is where W, A, S or D would be. The letter wins.
+    else if (!busy && !typesCommand(event) && map.hold(event.code)) {
+      view?.takeKeys();
+      return event.preventDefault();
+    }
     // Holding a key down would pick a tool up and put it down again, over and over.
     if (event.repeat && !busy && !["+", "=", "-"].includes(event.key)) return;
     runKey(event, actions);
@@ -135,7 +148,7 @@
 />
 
 <main>
-  <MapView {game} {map} />
+  <MapView bind:this={view} {game} {map} />
   <div class="over">
     <TopBar
       {game}

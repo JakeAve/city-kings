@@ -8,6 +8,7 @@
     download,
     explain,
     importCity,
+    isKept,
     keepStorage,
     listCities,
     mayWrite,
@@ -31,12 +32,14 @@
   let {
     folder = $bindable(),
     onopen,
-  }: { folder: Folder | null; onopen: (city: OpenCity) => void } = $props();
+  }: { folder: Folder | null; onopen: (city: OpenCity) => Promise<void> } = $props();
 
   /** The player's own folder, when the browser wants a click before opening it again. */
   let locked = $state.raw<Folder | null>(null);
   /** Whether `folder` is one the player picked. */
   let own = $state(false);
+  /** Whether the browser may clear its own storage without asking. */
+  let risky = $state(false);
   let cities = $state.raw<Listed[] | null>(null);
   let error = $state<string | null>(null);
   let busy = $state(false);
@@ -49,6 +52,7 @@
 
   /** Does one thing at a time, and says what went wrong. */
   async function attempt(work: () => Promise<void>) {
+    if (busy) return;
     busy = true;
     error = null;
     try {
@@ -65,13 +69,22 @@
     folder = next;
     own = picked;
     locked = null;
+    risky = !picked && !(await isKept());
+  }
+  async function keep() {
+    if (!own) risky = !(await keepStorage());
   }
   const useBrowser = async () => use(await browserFolder(), false);
 
   async function begin() {
     const last = await rememberedFolder();
     if (!last) return useBrowser();
-    if (!(await mayWrite(last, false))) return void (locked = last);
+    if (!(await mayWrite(last, false))) {
+      // It may still be here from before the last city.
+      folder = null;
+      locked = last;
+      return;
+    }
     try {
       await use(last, true);
     } catch (problem) {
@@ -100,11 +113,14 @@
 
   const start = (city: City) =>
     attempt(async () => {
-      const open = await addCity(folder!, city);
-      if (!own) void keepStorage();
-      onopen(open);
+      void keep();
+      await onopen(await addCity(folder!, city));
     });
-  const carryOn = (file: string) => attempt(async () => onopen(await openCity(folder!, file)));
+  const carryOn = (file: string) =>
+    attempt(async () => {
+      void keep();
+      await onopen(await openCity(folder!, file));
+    });
   const remove = () =>
     attempt(async () => {
       await deleteCity(folder!, deleting!.file);
@@ -114,6 +130,7 @@
     attempt(async () => {
       const file = upload?.files?.[0];
       if (!file) return;
+      void keep();
       await importCity(folder!, file).finally(() => (upload!.value = ""));
       await use(folder!, own);
     });
@@ -174,6 +191,7 @@
                   class="button small icon ghost"
                   aria-label="Download {nameOf(city)}"
                   title="Download"
+                  disabled={busy}
                   onclick={() =>
                     attempt(async () => download(city.file, await readCity(folder!, city.file)))
                   }
@@ -185,6 +203,7 @@
                   class="button small icon ghost"
                   aria-label="Delete {nameOf(city)}"
                   title="Delete"
+                  disabled={busy}
                   onclick={() => {
                     deleting = city;
                     confirm?.showModal();
@@ -205,12 +224,21 @@
               Saved in the folder <strong>{folder.name}</strong>.
             {:else}
               Saved in this browser. Clearing the browser's data deletes them.
+              {#if risky && cities?.length}
+                The browser may also delete them by itself, to make room or after a long time away.
+                Download the ones you want to keep.
+              {/if}
             {/if}
           </p>
         {/if}
         <div class="actions">
           {#if folder}
-            <button type="button" class="button small" onclick={() => upload?.click()}>
+            <button
+              type="button"
+              class="button small"
+              disabled={busy}
+              onclick={() => upload?.click()}
+            >
               Open a city file
             </button>
             <input

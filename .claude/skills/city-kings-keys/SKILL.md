@@ -24,6 +24,7 @@ Nothing runs while you type in a field (any `input`, `textarea`, `select` or edi
 - Write the character typed, not its place on the keyboard: `"+"`, `"b"`, `"Enter"`, `"Escape"`. Letters are lowercase.
 - Only keys that belong together by where they are go by place, as `"KeyQ"`: Q and E turn the map. W, A, S, D and the arrows
   move it while held, and are in `WAYS` in `map.svelte.ts`, because a command runs once per press.
+  Where a keyboard has a command's letter at one of those places, the letter wins (`typesCommand`).
 - So never use the letters w, a, s, d, q, e or z: on some keyboard each of them is at one of those places. A test checks it.
 - No letter is free: B R L J (bulldoze, road, rail, power line), H P K (zones), T G F (park, police,
   fire), C N (plants), U O I (stadium, seaport, airport), M budget, V next layer, Y time of day, X mute. 1 to 4 are the speeds, 0 the whole map.
@@ -36,6 +37,7 @@ Nothing runs while you type in a field (any `input`, `textarea`, `select` or edi
 
 - Space pauses when it comes up, unless a drag used it: Space and drag moves the map. Space and Enter press the button you
   reached with Tab. After a mouse click `Play.svelte` takes the focus off the button, so Space pauses then too.
+- Picking a tool, Escape and moving the map with the keys give the focus to the map (`takeKeys`), so the next Enter is for the map.
 - With the keyboard the player points at the middle of the screen (`MapState.byKeys`). Enter selects there, or begins a build and
   then finishes it. What is there is read out by the live region in `MapView.svelte`.
 - Escape undoes one thing at a time: the build that has begun, the tool, the selection, then the layer.
