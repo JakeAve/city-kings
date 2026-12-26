@@ -3,6 +3,8 @@
 
 export type Point = [x: number, y: number];
 
+export type Place = [x: number, y: number, z: number];
+
 /** One block. A plain box from z0 to z1, unless it has one of the shapes. */
 export type Solid = {
   x: number;
@@ -17,7 +19,7 @@ export type Solid = {
   ridge?: number;
   turned?: boolean;
   hip?: boolean;
-  /** Rounded, along y. */
+  /** Rounded, along y, or along x if `turned`. */
   arch?: boolean;
   /** `r0` and `r1` are its radius at the bottom and top, if it tapers. */
   round?: boolean;
@@ -26,11 +28,15 @@ export type Solid = {
   ramp?: "x" | "-x" | "y";
   /** A hull pointed toward +x. */
   bow?: boolean;
+  /** Raked seats between an outer and an inner line. Nothing else may stand in its box. */
   bowl?: { o: Point[]; i: Point[] };
   closed?: boolean;
+  /** `crown` is lamp banks on poles around the top. */
   rim?: string;
   /** One raised side, for a sawtooth roof. */
   saw?: boolean;
+  /** Any bulging shape: two outlines with as many points each, joined up. The box must be the space it fills. */
+  loft?: [Place[], Place[]];
 
   floors?: number;
   /** The part of its windows that are lit at night. */
@@ -50,7 +56,7 @@ export type Solid = {
   whole?: boolean;
   glow?: string;
 
-  /** What can be left out from far away. */
+  /** What can be left out or simplified from far away. */
   kind?: "car" | "clutter" | "tree";
 };
 /** Something flat on the ground: a rectangle, or the shape in `pts`. */
