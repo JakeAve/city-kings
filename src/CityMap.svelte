@@ -1,19 +1,33 @@
 <script lang="ts">
   import { areaOf, build, canUndo, NAMES, tally, undo, type Before, type Tool } from "./build";
-  import { bigIn, isBig, isZone, type Area, type Building, type Tile } from "./city";
+  import Alerts from "./Alerts.svelte";
+  import {
+    bigIn,
+    isBig,
+    isPlant,
+    isStation,
+    isZone,
+    type Area,
+    type Building,
+    type Tile,
+  } from "./city";
   import { COMMANDS, keyLabel, runKey, tooltip, type Actions } from "./commands";
   import {
+    CRIME_GRADES,
     HOLDS,
     LAND_GRADES,
     LAND_VALUE,
     PARK_REACH,
     PARK_UPKEEP,
     PLANTS,
+    POLICE_CUT,
     POLLUTION_GRADES,
     POLLUTION_REACH,
     ROAD_REACH,
+    STATION_REACH,
+    STATION_UPKEEP,
   } from "./balance";
-  import { drawMap, LAYER_TINTS, mapColors, type Colors, type Layer } from "./draw";
+  import { drawMap, LAYER_TINTS, mapColors, MARKS, type Colors, type Layer } from "./draw";
   import type { Game } from "./game.svelte";
   import { gradeOf, landOf } from "./land";
   import { change, dollars, priceOf } from "./money";
@@ -25,6 +39,7 @@
     farthest,
     nearestTile,
     openView,
+    center,
     reveal,
     settle,
     tileAt,
@@ -80,6 +95,8 @@
       grades: [{ name: "Not joined" }, { name: "Going without" }, { name: "Powered" }],
       dots: 0,
     },
+    crime: { name: "Crime", grades: CRIME_GRADES, dots: 0 },
+    fire: { name: "Fire cover", grades: [{ name: "Not covered" }, { name: "Covered" }], dots: 0 },
   } as const;
   let shown = $state.raw<Layer["color"] | null>(null);
   const layer = $derived.by((): Layer | null => {
@@ -87,6 +104,8 @@
     const color = shown;
     if (color === "power")
       return { color, dots: 0, grades: game.power.lots, carries: game.power.carries };
+    if (color === "fire")
+      return { color, dots: 0, grades: city.tiles.map((_, at) => (land(at).covered ? 1 : 0)) };
     const { grades, dots } = LAYERS[color];
     return { color, dots, grades: city.tiles.map((_, at) => gradeOf(land(at)[color], grades)) };
   });
@@ -96,13 +115,15 @@
     void game.edits;
     return !roadsNear(city, area).next().done;
   };
+  /** What each kind of station does for the lots it reaches. */
+  const DOES = { police: "Cuts crime", fire: "Covers buildings" };
   /** What is on the selected lot, how good its land is and why, and how it is doing if something can grow there. */
   const lot = $derived.by(() => {
     void game.edits;
     if (!selected) return null;
     const at = selected.row * city.width + selected.col;
     const on = city.tiles[at]!;
-    if (isBig(on)) {
+    if (isPlant(on)) {
       const { makes, upkeep, pollution } = PLANTS[on];
       const { col, row } = selected;
       const [plant] = bigIn(city, { left: col, top: row, right: col, bottom: row });
@@ -113,11 +134,29 @@
         outlook: joined(plant!) ? dirt : `No road within ${ROAD_REACH} lots to carry its power.`,
       };
     }
-    const { value, parks, pollution } = land(at);
+    if (isStation(on)) {
+      const [station] = bigIn(city, {
+        left: selected.col,
+        top: selected.row,
+        right: selected.col,
+        bottom: selected.row,
+      });
+      return {
+        what: NAMES[on],
+        worth: `${DOES[on]} up to ${STATION_REACH} lots away. Costs ${dollars(STATION_UPKEEP[on])} a month.`,
+        outlook: joined(station!)
+          ? on === "police"
+            ? `Takes up to ${POLICE_CUT} off what crime costs the land.`
+            : "Puts fires out before they spread."
+          : `No road within ${ROAD_REACH} lots, so it does nothing.`,
+      };
+    }
+    const { value, parks, pollution, crime } = land(at);
     const why = [
       `${LAND_VALUE.plain}`,
       ...(parks ? [`parks +${parks}`] : []),
       ...(pollution ? [`pollution −${pollution}`] : []),
+      ...(crime ? [`crime −${crime}`] : []),
     ].join(", ");
     const worth = `Land value ${value}: ${why}.${on === "works" ? " Works don't mind." : ""}`;
     if (!isZone(on)) {
@@ -129,7 +168,7 @@
     return {
       what: `${NAMES[on]}: ${what}`,
       worth,
-      outlook: outlook(city, at, on, game.demand[on], value, game.power),
+      outlook: outlook(city, at, on, game.demand[on], land(at), game.power),
     };
   });
 
@@ -292,6 +331,14 @@
     if (selected) view = reveal(view, selected, city, screen);
   }
 
+  /** Selects a lot and brings it to the middle of the map. */
+  function goTo(at: number) {
+    if (!view || !screen) return;
+    pick(null);
+    selected = { col: at % city.width, row: Math.floor(at / city.width) };
+    view = center(view, selected, city, screen);
+  }
+
   /** Which of WASD are down, by where they are on the keyboard. */
   const held = new Set<string>();
   const GLIDE = { KeyA: [1, 0], KeyD: [-1, 0], KeyW: [0, 1], KeyS: [0, -1] } as Record<
@@ -341,10 +388,14 @@
     "tool-park": () => pick("park"),
     "tool-coal": () => pick("coal"),
     "tool-solar": () => pick("solar"),
+    "tool-police": () => pick("police"),
+    "tool-fire": () => pick("fire"),
     "tool-bulldoze": () => pick("bulldoze"),
     "layer-value": show("value"),
     "layer-pollution": show("pollution"),
     "layer-power": show("power"),
+    "layer-crime": show("crime"),
+    "layer-fire": show("fire"),
     undo: takeBack,
   };
 
@@ -431,6 +482,18 @@
   onkeydown={(event) => runKey(event, tool || selected ? { ...everywhere, cancel } : everywhere)}
 />
 
+{#snippet howToPlace()}
+  <span>
+    {#if start}
+      {start.by === "mouse" ? "Let go" : `Press ${key("build")}`} to build.
+      {key("cancel")}
+      cancels.
+    {:else}
+      Click on the map or press {key("build")}. {key("cancel")} puts it down.
+    {/if}
+  </span>
+{/snippet}
+
 <div class="play">
   <Tools {game} {tool} onpick={pick} />
   <main class="panel">
@@ -489,6 +552,24 @@
       </button>
       <button
         type="button"
+        aria-label={COMMANDS["layer-crime"].label}
+        title={tooltip("layer-crime")}
+        aria-pressed={shown === "crime"}
+        onclick={show("crime")}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d={MARKS.police} /></svg>
+      </button>
+      <button
+        type="button"
+        aria-label={COMMANDS["layer-fire"].label}
+        title={tooltip("layer-fire")}
+        aria-pressed={shown === "fire"}
+        onclick={show("fire")}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d={MARKS.fire} /></svg>
+      </button>
+      <button
+        type="button"
         aria-label={COMMANDS["zoom-in"].label}
         title={tooltip("zoom-in")}
         aria-disabled={!!view && view.scale >= CLOSEST}
@@ -509,19 +590,22 @@
       </button>
     </div>
 
-    {#if shown}
-      <div class="legend panel">
-        <strong>{LAYERS[shown].name}</strong>
-        {#each LAYERS[shown].grades as grade, at (grade.name)}
-          <span>
-            <i style:--shade="var(--color-map-{shown})" style:--tint="{LAYER_TINTS[at]! * 100}%">
-              {#each { length: at + LAYERS[shown].dots }}<b></b>{/each}
-            </i>
-            {grade.name}
-          </span>
-        {/each}
-      </div>
-    {/if}
+    <div class="top">
+      {#if shown}
+        <div class="legend panel">
+          <strong>{LAYERS[shown].name}</strong>
+          {#each LAYERS[shown].grades as grade, at (grade.name)}
+            <span>
+              <i style:--shade="var(--color-map-{shown})" style:--tint="{LAYER_TINTS[at]! * 100}%">
+                {#each { length: at + LAYERS[shown].dots }}<b></b>{/each}
+              </i>
+              {grade.name}
+            </span>
+          {/each}
+        </div>
+      {/if}
+      <Alerts {game} onlayer={(color) => (shown = color)} onlot={goTo} />
+    </div>
 
     <div class="lot" role="status">
       {#if tool}
@@ -534,20 +618,19 @@
             <span class="short">{inTheWay}</span>
           {:else if short}
             <span class="short">You need {dollars(short)} more, so nothing will be built.</span>
-          {:else if isBig(tool)}
+          {:else if isPlant(tool)}
             <span>
               Makes {PLANTS[tool].makes} power for {dollars(PLANTS[tool].upkeep)} a month.
               {#if area && !joined(area)}No road is near enough yet.{/if}
             </span>
+            {@render howToPlace()}
+          {:else if isStation(tool)}
             <span>
-              {#if start}
-                {start.by === "mouse" ? "Let go" : `Press ${key("build")}`} to build.
-                {key("cancel")}
-                cancels.
-              {:else}
-                Click on the map or press {key("build")}. {key("cancel")} puts it down.
-              {/if}
+              {DOES[tool]} up to {STATION_REACH} lots away for {dollars(STATION_UPKEEP[tool])} a
+              month.
+              {#if area && !joined(area)}No road is near enough yet.{/if}
             </span>
+            {@render howToPlace()}
           {:else if start && tool === "park"}
             <span>
               Then {dollars((result?.changed ?? 0) * PARK_UPKEEP)} a month.
@@ -616,21 +699,26 @@
 
   .zoom,
   .lot,
-  .legend {
+  .top {
     position: absolute;
     bottom: var(--space-3);
   }
 
+  /* In a narrow window the message goes under the legend, and both still fit in the map's margin. */
+  .top {
+    inset: var(--space-3) var(--space-3) auto;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-3);
+    pointer-events: none;
+  }
+
   .legend {
-    top: var(--space-3);
-    bottom: auto;
-    left: var(--space-3);
     display: flex;
     align-items: center;
     gap: var(--space-3);
     padding: var(--space-2) var(--space-4);
     font-size: var(--text-sm);
-    pointer-events: none;
   }
 
   .legend span {

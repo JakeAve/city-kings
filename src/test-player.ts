@@ -1,9 +1,11 @@
-import { DAYS_IN_MONTH, HOLDS, PRICES, SIDES } from "./balance";
+import { DAYS_IN_MONTH, HOLDS, PRICES, SIDES, STATION_REACH, UNCOVERED_SIZE } from "./balance";
 import { build, type Tool } from "./build";
-import { ZONES, type Big, type City, type Zone } from "./city";
+import { isIn, STATIONS, ZONES, type Big, type City, type Station, type Zone } from "./city";
+import { biggest, landOf, type LandValue } from "./land";
 import { priceOf } from "./money";
 import { powerOf } from "./power";
 import { demand, tick } from "./simulate";
+import { around } from "./stations";
 import { cityOf } from "./test-city";
 
 export const people = (city: City) => demand(city).homes.has;
@@ -19,6 +21,8 @@ export function months(city: City, count: number, each = (_month: number) => {})
 export const drag = (city: City, tool: Tool, [left, top, right, bottom]: number[]) =>
   build(city, tool, { left: left!, top: top!, right: right!, bottom: bottom! });
 
+type Stations = "where they help" | "never" | "everywhere";
+
 /** The map is 9 by 9 blocks of 6 by 6 lots, each with a road above it and one to its left. */
 const ACROSS = 9;
 const STEP = 7;
@@ -29,8 +33,13 @@ const BLOCK = 13 * PRICES.road + 36 * PRICES.homes;
  * less than an eighth of their power is left, and keep three months of upkeep in hand. Homes and Shops go in the upper
  * six rows of blocks, Works and plants in the lower three. Once the map is full they swap blocks a zone has too many of
  * for one that is short, and add a park to each block of Homes and Shops.
+ *
+ * `stations` says when they buy one: where it helps at least 60 lots, never, or for any lot at all.
  */
-export function careful(years: number, { tax = 10, plant = "coal" as Big } = {}) {
+export function careful(
+  years: number,
+  { tax = 10, plant = "coal" as Big, stations = "where they help" as Stations } = {},
+) {
   const city = cityOf(...Array<string>(64).fill(".".repeat(64)));
   city.money.tax = tax;
   const columns = (rows: number[]) =>
@@ -57,6 +66,8 @@ export function careful(years: number, { tax = 10, plant = "coal" as Big } = {})
     city,
     blocks: 0,
     plants: 0,
+    /** The month the first station of each kind went up, and the people there were. */
+    first: {} as Partial<Record<Station, { month: number; people: number }>>,
     forMoney: 0,
     forPeople: 0,
     lowest: Infinity,
@@ -84,9 +95,49 @@ export function careful(years: number, { tax = 10, plant = "coal" as Big } = {})
     result.plants++;
   }
 
+  /** Whether a station would do something for a lot that it doesn't have yet. */
+  const helps: Record<Station, (at: number, land: LandValue) => boolean> = {
+    fire: (at, { covered, value }) => {
+      const zone = city.tiles[at]!;
+      if (zone !== "homes" && zone !== "shops") return false;
+      return (
+        !covered && city.sizes[at]! >= UNCOVERED_SIZE && biggest(zone, value, true) > UNCOVERED_SIZE
+      );
+    },
+    police: (at, { crime, policed, value, calm }) => {
+      const zone = city.tiles[at]!;
+      if (zone !== "homes" && zone !== "shops") return false;
+      if (policed || !crime) return false;
+      return stations === "everywhere" || biggest(zone, value, true) < biggest(zone, calm, true);
+    },
+  };
+
+  /** The station that helps the most lots, if it is enough of them. Their squares go side by side. */
+  function nextStation() {
+    if (stations === "never") return null;
+    const landAt = landOf(city);
+    const least = stations === "everywhere" ? 1 : 60;
+    for (const [place, kind] of STATIONS.entries()) {
+      const lots = city.tiles.flatMap((_, at) => (helps[kind](at, landAt(at)) ? [at] : []));
+      const best = [1, 4, 7]
+        .flatMap((row) => [1, 4, 7].map((col) => row * ACROSS + col))
+        .filter((block) => used.has(block) && used.get(block) !== "plants")
+        .map((block) => {
+          const [left, top] = corner(block).map((edge) => edge + 1 + place * 4) as [number, number];
+          const area = { left, top, right: left + 1, bottom: top + 1 };
+          const square = around(city, area, STATION_REACH);
+          const count = lots.filter((at) => isIn(square, at % 64, Math.floor(at / 64))).length;
+          return { kind, area: [left, top, left + 1, top + 1], count };
+        })
+        .sort((a, b) => b.count - a.count)[0];
+      if (best && best.count >= least) return best;
+    }
+    return null;
+  }
+
   function plan() {
     const { last } = city.money;
-    const reserve = last ? -3 * (last.roads + last.parks + last.power) : 0;
+    const reserve = last ? -3 * (last.roads + last.parks + last.power + last.stations) : 0;
     const canPay = (cost: number) => city.money.funds >= cost + reserve;
     for (let turns = 0; ; turns++) {
       const now = demand(city);
@@ -94,6 +145,17 @@ export function careful(years: number, { tax = 10, plant = "coal" as Big } = {})
       if (people(city) > 150 && makes - needs < Math.max(30, needs / 8)) {
         if (!canPay(priceOf(city.money, plant))) return result.forMoney++;
         buyPlant();
+        continue;
+      }
+      const station = nextStation();
+      if (station) {
+        if (!canPay(PRICES[station.kind])) return result.forMoney++;
+        drag(city, "bulldoze", station.area);
+        if (!drag(city, station.kind, station.area)) throw new Error("No room for a station");
+        result.first[station.kind] ??= {
+          month: Math.floor(city.day / DAYS_IN_MONTH),
+          people: people(city),
+        };
         continue;
       }
       const full = (zone: Zone) => built(zone) * 36 * HOLDS[zone][3];

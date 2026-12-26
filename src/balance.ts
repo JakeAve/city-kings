@@ -94,11 +94,14 @@ export const POWER_USE = {
 } as const;
 /** The part of its power in use from which a city is told that it is nearly out. */
 export const POWER_WARNING = 0.9;
-/** How likely a lot without power is to shrink in a day, unless something else shrinks it faster. */
-export const POWERLESS_PACE = 0.0025;
+/**
+ * How likely a lot is to shrink in a day for want of a plant or a station, unless something else shrinks it faster. Slow
+ * enough for the player to notice and build one.
+ */
+export const NEGLECT_PACE = 0.0025;
 
 /** Buildings that cover a square of lots, and how many lots wide and high each is. */
-export const SIDES = { coal: 3, solar: 4 } as const;
+export const SIDES = { coal: 3, solar: 4, police: 2, fire: 2 } as const;
 
 /**
  * What a plant makes, what it costs each month, and how much each of its lots pollutes, where Works count as their size.
@@ -108,6 +111,49 @@ export const PLANTS = {
   coal: { makes: 600, upkeep: 100, pollution: 4 },
   solar: { makes: 500, upkeep: 50, pollution: 0 },
 } as const;
+
+/** What a station costs each month. This is what makes covering everything a waste. */
+export const STATION_UPKEEP = { police: 250, fire: 100 } as const;
+/** How far a station reaches, in lots, diagonals included. */
+export const STATION_REACH = 10;
+
+/** How far the Homes and Shops that crowd a lot can be from it, in lots, diagonals included. */
+export const CRIME_REACH = 8;
+/**
+ * What crime takes off the land value for each size that Homes and Shops are, and each lot they are nearer than just out of
+ * reach, once `CRIME_FREE` is taken off the total. A small town never gets past that.
+ */
+export const CRIME_STEP = 0.035;
+export const CRIME_FREE = 45;
+/** What police take off crime wherever they reach. A second station there takes off no more. */
+export const POLICE_CUT = 40;
+/** What crime is called, by what it takes off the land value. From "Some" up it holds buildings back on plain land. */
+export const CRIME_GRADES = [
+  { from: 0, name: "None" },
+  { from: 1, name: "Light" },
+  { from: 6, name: "Some" },
+  { from: 20, name: "Heavy" },
+] as const;
+/** How many Homes and Shops out of reach of the police have to have crime before the city is told. */
+export const CRIME_NOTICE = 10;
+
+/** The biggest a building gets, and stays, where no fire station reaches it. */
+export const UNCOVERED_SIZE = 3;
+/** How many people a city has before fires start. Until then nobody needs a fire station. */
+export const FIRES_FROM = 6000;
+/** How many it has when it is told that they are coming. */
+export const FIRES_NOTICE = 5000;
+/** How many fires a year each size of a building adds. There is never more than one at a time. */
+export const FIRE_RISK = { homes: 0.001, shops: 0.001, works: 0.002 } as const;
+/** How many days a fire burns that no station reaches, and how often it takes one more building. */
+export const FIRE_DAYS = 60;
+export const FIRE_SPREAD_DAYS = 5;
+/** So this is the most that one fire ever takes. */
+export const FIRE_MOST = FIRE_DAYS / FIRE_SPREAD_DAYS;
+/** How long it burns once a station reaches all of it. Then it doesn't spread, and takes one size instead of all. */
+export const FIRE_COVERED_DAYS = 15;
+/** How long the screen says what a fire took, in milliseconds of real time. At the fastest speed a fire is over in 3 seconds. */
+export const FIRE_NEWS = 8000;
 
 /**
  * What a new city starts with, in dollars. Every amount of money is in whole dollars. Its first coal plant is free on top of
@@ -126,6 +172,8 @@ export const PRICES = {
   park: 500,
   coal: 2500,
   solar: 8000,
+  police: 2000,
+  fire: 1000,
   bulldoze: 0,
 } as const;
 /** For each lot of road, each month. */

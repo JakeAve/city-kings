@@ -9,6 +9,8 @@ export type View = Point & { scale: number };
 
 const OPENING = 40;
 export const CLOSEST = 80;
+/** What `center` zooms in to. */
+const CLOSE = 24;
 /** Space you can see past the map's edge, enough to move a corner tile clear of the buttons. */
 const MARGIN = 100;
 
@@ -63,6 +65,16 @@ export function tileAt(view: View, at: Point, city: City): Tile | null {
 export function nearestTile(view: View, at: Point, city: City): Tile {
   const index = (from: number, count: number) => clamp(Math.floor(from / view.scale), 0, count - 1);
   return { col: index(at.x - view.x, city.width), row: index(at.y - view.y, city.height) };
+}
+
+/** The same zoom, or closer if the lots are too small to tell apart, with a tile in the middle. */
+export function center(view: View, tile: Tile, city: City, screen: Size): View {
+  const scale = Math.max(view.scale, CLOSE);
+  const [x, y] = [
+    screen.width / 2 - (tile.col + 0.5) * scale,
+    screen.height / 2 - (tile.row + 0.5) * scale,
+  ];
+  return settle({ x, y, scale }, city, screen);
 }
 
 /** Moves the view just enough to show a tile clear of the screen's edges. */

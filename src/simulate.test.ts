@@ -6,7 +6,7 @@ import { fromFiles, toFiles } from "./kings";
 import { biggest, landOf } from "./land";
 import { powerOf } from "./power";
 import { dateOf, demand, nearRoad, outlook, tick } from "./simulate";
-import { cityOf, powered, streets } from "./test-city";
+import { cityOf, fireproof, guarded, powered, streets } from "./test-city";
 
 /** Lets days go by, and counts the days on which something changed. */
 function run(city: City, days: number): number {
@@ -42,7 +42,7 @@ test("a small first city grows in its first month, fills in a few years, then se
 });
 
 test("a balanced city keeps growing for years, without exploding, until it is as big as its land allows", () => {
-  const city = powered(streets(64, "HHSW", true));
+  const city = powered(guarded(streets(64, "HHSW", true)));
   const each: number[] = [];
   for (let year = 0; year < 8; year++) {
     years(city, 1);
@@ -57,7 +57,8 @@ test("a balanced city keeps growing for years, without exploding, until it is as
   const landAt = landOf(city);
   let room = 0;
   city.tiles.forEach((land, at) => {
-    if (land === "homes") room += HOLDS.homes[biggest("homes", landAt(at).value)]!;
+    if (land === "homes")
+      room += HOLDS.homes[biggest("homes", landAt(at).value, landAt(at).covered)]!;
   });
   expect(each.at(-1)).toBeGreaterThan(0.9 * room);
 });
@@ -75,7 +76,7 @@ test("a lopsided city stalls", () => {
 });
 
 test("a city that loses a lot of Homes shrinks to fit and settles, instead of emptying", () => {
-  const city = powered(streets(32, "HHSW"));
+  const city = fireproof(powered(streets(32, "HHSW")));
   years(city, 8);
   const before = jobs(city);
   city.tiles.forEach((land, at) => {
@@ -148,6 +149,8 @@ function story(between: (city: City) => City): string {
   city.money.tax = 8;
   city.money.funds += 10_000;
   drag("solar", 16, 4, 16, 4);
+  drag("police", 10, 14, 10, 14);
+  drag("fire", 14, 14, 14, 14);
   drag("bulldoze", 3, 0, 5, 19);
   const mistake = drag("road", 9, 0, 9, 19)!;
   until(422);
@@ -155,6 +158,8 @@ function story(between: (city: City) => City): string {
   until(600);
   // First one plant goes, then the other, so for the last months nobody has any power.
   drag("bulldoze", 0, 12, 0, 12);
+  until(700);
+  drag("bulldoze", 14, 14, 14, 14);
   until(800);
   drag("bulldoze", 18, 3, 18, 3);
   until(1000);
@@ -201,7 +206,7 @@ test("the order lots are looked at makes no difference", () => {
 test("a lot says why it isn't growing", () => {
   const say = (city: City, at: number) => {
     const land = city.tiles[at] as (typeof ZONES)[number];
-    return outlook(city, at, land, demand(city)[land], landOf(city)(at).value, powerOf(city));
+    return outlook(city, at, land, demand(city)[land], landOf(city)(at), powerOf(city));
   };
   const lone = cityOf("H");
   expect(say(lone, 0)).toBe("Not growing: no road within 3 lots.");
@@ -229,12 +234,12 @@ test("a lot does what it says", () => {
     const power = powerOf(city);
     const before = [...city.sizes];
     const said = city.tiles.map((on, at) =>
-      isZone(on) ? outlook(city, at, on, today[on], land(at).value, power) : "",
+      isZone(on) ? outlook(city, at, on, today[on], land(at), power) : "",
     );
     tick(city);
     city.sizes.forEach((size, at) => {
       if (size > before[at]!) expect(said[at]).toMatch(/^Wanted/);
-      if (size < before[at]!) expect(said[at]).toMatch(/^Shrinking/);
+      if (size < before[at]!) expect(said[at]).toMatch(/^(Shrinking|On fire)/);
     });
   }
 });

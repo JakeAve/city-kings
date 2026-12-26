@@ -1,6 +1,6 @@
 // A city's own data. No DOM, no canvas, no Svelte: files, tools and the simulation all build on it.
 
-import { SIDES, START_FUNDS, USUAL_TAX } from "./balance";
+import { PLANTS, SIDES, START_FUNDS, STATION_UPKEEP, USUAL_TAX } from "./balance";
 
 /** What is on a tile, always exactly one of these. */
 export type Land = "empty" | "road" | "homes" | "shops" | "works" | "park" | Big;
@@ -13,7 +13,14 @@ export const isZone = (land: Land): land is Zone =>
 
 /** Buildings that cover several lots. */
 export type Big = keyof typeof SIDES;
-export const isBig = (land: string): land is Big => land === "coal" || land === "solar";
+export const isBig = (land: string): land is Big => land in SIDES;
+/** Those that make power. */
+export type Plant = keyof typeof PLANTS;
+export const isPlant = (land: string): land is Plant => land in PLANTS;
+/** Those that look after the lots around them. */
+export const STATIONS = ["police", "fire"] as const satisfies (keyof typeof STATION_UPKEEP)[];
+export type Station = (typeof STATIONS)[number];
+export const isStation = (land: string): land is Station => land in STATION_UPKEEP;
 
 /** What this month has come to so far, all whole numbers. */
 export type Counts = {
@@ -27,6 +34,8 @@ export type Counts = {
   parks: number;
   /** Every day's upkeep for plants, in dollars a month, added up. */
   power: number;
+  /** The same for police and fire stations. */
+  stations: number;
   /** Dollars spent on building, less what undo gave back. */
   building: number;
 };
@@ -40,6 +49,7 @@ export type Bill = {
   roads: number;
   parks: number;
   power: number;
+  stations: number;
   building: number;
   /** Upkeep the city didn't have to pay, because it already owed the most it can. */
   letOff: number;
@@ -74,6 +84,8 @@ export type City = {
   /** Days since the city began. */
   day: number;
   money: Money;
+  /** The fire burning now: how many more days, and every lot it has reached. */
+  fire: { left: number; lots: number[] } | null;
 };
 
 /** Counted from 0, starting at the top left. */
@@ -102,6 +114,8 @@ export function bigBuildings({
   const taken = new Set<number>();
   for (let at = 0; at < tiles.length; at++) {
     const kind = tiles[at]!;
+    // Most lots are one of these, and asking about them first saves a big map a lot of time.
+    if (kind === "road" || kind === "empty" || isZone(kind)) continue;
     if (!isBig(kind) || taken.has(at)) continue;
     const left = at % width;
     const top = (at - left) / width;
@@ -135,7 +149,7 @@ export const newMoney = (): Money => ({
   funds: START_FUNDS,
   tax: USUAL_TAX,
   freePlant: true,
-  month: { homes: 0, shops: 0, works: 0, roads: 0, parks: 0, power: 0, building: 0 },
+  month: { homes: 0, shops: 0, works: 0, roads: 0, parks: 0, power: 0, stations: 0, building: 0 },
   last: null,
 });
 
@@ -148,4 +162,5 @@ export const newCity = (name: string): City => ({
   sizes: noBuildings(64, 64),
   day: 0,
   money: newMoney(),
+  fire: null,
 });

@@ -216,7 +216,7 @@ test("a lot says when taxes are why it isn't growing", () => {
     const city = powered(cityOf("HHHHHHHHHHHH", "############"));
     city.sizes.splice(0, sizes.length, ...sizes);
     city.money.tax = tax;
-    return outlook(city, 0, "homes", demand(city).homes, landOf(city)(0).value, powerOf(city));
+    return outlook(city, 0, "homes", demand(city).homes, landOf(city)(0), powerOf(city));
   };
   const high = "taxes are too high. Lower them in the budget.";
   // 90 people, where 100 would come at the usual rate.

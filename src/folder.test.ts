@@ -258,7 +258,7 @@ test("a city with a file it can't use is listed with the reason and never writte
     [{ "city.kings": kings({ format: null }) }, "city.kings can't be read."],
     [{ "city.kings": good, "map.kings": "\0\0" }, "map.kings can't be read."],
     [
-      { "city.kings": good, "map.kings": kings({ format: 7 }) },
+      { "city.kings": good, "map.kings": kings({ format: 8 }) },
       "Made with a newer release. Reload the page to update.",
     ],
     [{ "city.kings": kings({ format: 2 }) }, "map.kings is missing."],
@@ -362,6 +362,20 @@ test("a city with a file it can't use is listed with the reason and never writte
       },
       "money.kings can't be read.",
     ],
+    // And for stations since format 7.
+    [
+      {
+        "city.kings": good,
+        "map.kings": mapOf("H"),
+        "buildings.kings": sizesOf("0"),
+        "money.kings": kings({
+          format: 7,
+          ...newMoney(),
+          month: { homes: 0, shops: 0, works: 0, roads: 0, parks: 0, power: 0, building: 0 },
+        }),
+      },
+      "money.kings can't be read.",
+    ],
     ...[-1, 1.5, "1"].map((day): [Contents, string] => [
       { "city.kings": kings({ day }) },
       "city.kings can't be read.",
@@ -414,6 +428,7 @@ test("a city from the first release still opens", async () => {
     sizes: noBuildings(64, 64),
     day: 0,
     money: newMoney(),
+    fire: null,
   });
   await open.close();
 });
@@ -471,6 +486,7 @@ test("a city from the first release with money opens with it, partway through a 
       roads: 189,
       parks: 0,
       power: 0,
+      stations: 0,
       building: 0,
     },
     last: {
@@ -481,6 +497,7 @@ test("a city from the first release with money opens with it, partway through a 
       roads: -42,
       parks: 0,
       power: 0,
+      stations: 0,
       building: 0,
       letOff: 0,
     },
@@ -512,6 +529,7 @@ test("a city from the first release with parks opens as it was saved", async () 
       roads: 217,
       parks: 7,
       power: 0,
+      stations: 0,
       building: 0,
     },
     last: {
@@ -522,6 +540,7 @@ test("a city from the first release with parks opens as it was saved", async () 
       roads: -62,
       parks: -40,
       power: 0,
+      stations: 0,
       building: 0,
       letOff: 0,
     },
@@ -547,6 +566,28 @@ test("a city from the first release with power opens exactly as it was saved", a
     freePlant: false,
     month: { homes: 334200, parks: 15, power: 1500 },
     last: { homes: 219, parks: -40, power: -100 },
+  });
+  await open.close();
+});
+
+test("a city from the first release with stations and fires opens in the middle of its fire", async () => {
+  const names = ["city.kings", "map.kings", "buildings.kings", "money.kings"];
+  const files = Object.fromEntries(
+    names.map((name) => [name, samples[`./samples/format-7/${name}`]!]),
+  );
+  const { root } = folderWith({ "Elm Hill": files });
+  const open = await openCity(root, "Elm Hill");
+  const { city } = open;
+  expect(city).toMatchObject({ name: "Elm Hill", seed: 7, day: 1848 });
+  expect(bigBuildings(city)!.filter(({ kind }) => kind !== "solar")).toEqual([
+    { kind: "police", left: 9, top: 10, right: 10, bottom: 11 },
+    { kind: "fire", left: 18, top: 10, right: 19, bottom: 11 },
+  ]);
+  expect(city.fire).toEqual({ left: 45, lots: [769, 768, 726, 725] });
+  expect(city.money).toMatchObject({
+    funds: 48438,
+    month: { power: 27000, stations: 6300 },
+    last: { power: -1500, stations: -338 },
   });
   await open.close();
 });

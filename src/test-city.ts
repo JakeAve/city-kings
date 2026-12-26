@@ -1,5 +1,5 @@
-import { PLANTS, SIDES } from "./balance";
-import { newCity, noBuildings, type City } from "./city";
+import { PLANTS, SIDES, STATION_REACH } from "./balance";
+import { isZone, newCity, noBuildings, STATIONS, type City } from "./city";
 
 const LANDS = {
   ".": "empty",
@@ -10,6 +10,8 @@ const LANDS = {
   P: "park",
   C: "coal",
   L: "solar",
+  G: "police",
+  F: "fire",
 } as const;
 
 /** A city for tests from rows of letters, as `map.kings` writes them. Always the same seed. */
@@ -66,3 +68,24 @@ export function powered(city: City): City {
     sizes: [...city.sizes, ...added.sizes],
   };
 }
+
+/**
+ * The same street grid with stations all over it, as if nobody had to think about those either. They stand on zoned lots, in
+ * the corner of a block.
+ */
+export function guarded(city: City): City {
+  const next = structuredClone(city);
+  const apart = Math.floor((2 * STATION_REACH + SIDES.police) / 7) * 7;
+  for (let top = 8; top < city.height; top += apart)
+    for (let left = 8; left < city.width; left += apart)
+      STATIONS.forEach((kind, place) => {
+        const from = top * city.width + left + place * SIDES[kind];
+        const lots = [0, 1, city.width, city.width + 1].map((lot) => from + lot);
+        if (!lots.every((at) => city.tiles[at] && isZone(city.tiles[at]))) return;
+        for (const at of lots) [next.tiles[at], next.sizes[at]] = [kind, 0];
+      });
+  return next;
+}
+
+/** The same city where nothing ever burns, to look at the other rules alone: a fire on no lot at all, and no other can start. */
+export const fireproof = (city: City): City => ({ ...city, fire: { left: Infinity, lots: [] } });
