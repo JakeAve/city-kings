@@ -19,9 +19,10 @@ const TOAST_LASTS = 12_000;
 
 /** The city being played: how fast time runs, and what tells the screen and autosave about every change. */
 export class Game {
-  readonly #city: City;
-  /** Goes up when the screen should look at the city again, because Svelte can't see inside it. */
-  #beat = $state.raw(0);
+  /** The city, for drawing and for rules. Reading it follows nothing. */
+  readonly city: City;
+  /** Holds the city in a new object each time the screen should look at it again, because Svelte can't see inside it. */
+  #now: { city: City };
   /** 0 is paused. */
   speed = $state.raw<Speed>(0);
   toasts = $state.raw<Toast[]>([]);
@@ -37,19 +38,15 @@ export class Game {
   #nextToast = 1;
 
   constructor(city: City, autosave: Pick<Autosave, "changed" | "aged">) {
-    this.#city = city;
+    this.city = city;
+    this.#now = $state.raw({ city });
     this.#autosave = autosave;
     this.#takeNews();
   }
 
   /** The city, for anything that must follow it. Read what you need from it at once, and never keep it in a `$derived`. */
   get live(): City {
-    this.#beat;
-    return this.#city;
-  }
-  /** The city, for drawing and for rules. Reading it follows nothing. */
-  get city(): City {
-    return this.#city;
+    return this.#now.city;
   }
 
   get theme(): Theme {
@@ -68,13 +65,13 @@ export class Game {
 
   #look() {
     this.#takeNews();
-    this.#beat++;
+    this.#now = { city: this.city };
   }
 
   #takeNews() {
-    if (!this.#city.news.length) return;
+    if (!this.city.news.length) return;
     let toasts = this.toasts;
-    for (const news of this.#city.news.splice(0)) {
+    for (const news of this.city.news.splice(0)) {
       const toast = { ...news, id: this.#nextToast++ };
       toasts = [...toasts.filter((each) => each.text !== toast.text), toast];
       if (toast.severity === "info" || toast.severity === "good")
@@ -87,24 +84,24 @@ export class Game {
   }
 
   build(plan: Plan): boolean {
-    const done = build(this.#city, plan);
+    const done = build(this.city, plan);
     this.changed();
     return done;
   }
   setTax(rate: number) {
-    this.#city.taxRate = rate;
+    this.city.taxRate = rate;
     this.changed();
   }
   setFunding(service: Service, percent: number) {
-    this.#city.funding[service] = percent;
+    this.city.funding[service] = percent;
     this.changed();
   }
   setOption(option: "autoBudget" | "autoBulldoze" | "disasters", on: boolean) {
-    this.#city[option] = on;
+    this.city[option] = on;
     this.changed();
   }
   strike(disaster: Disaster) {
-    if (!strike(this.#city, disaster)) tell(this.#city, "There's nowhere here for that to happen.");
+    if (!strike(this.city, disaster)) tell(this.city, "There's nowhere here for that to happen.");
     this.changed();
   }
 
@@ -120,7 +117,7 @@ export class Game {
   /** Lets time go by. `ms` is real time since the last call, and a long gap counts as a short one. */
   pass(ms: number) {
     if (!this.speed) return;
-    const city = this.#city;
+    const city = this.city;
     let due = this.between + (Math.min(LONGEST_GAP, ms) / 1000) * SPEEDS[this.speed];
     const [step, { month, year }] = [stepOf(city), dateOf(city)];
     const end = performance.now() + BUDGET;

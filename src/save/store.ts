@@ -52,19 +52,19 @@ export async function mayWrite(folder: Folder, ask: boolean): Promise<boolean> {
 
 /** Remembers the picked folder for next time, or forgets it. If that fails the player only has to pick it again. */
 export const rememberFolder = (folder: Folder | null): Promise<unknown> =>
-  handles<unknown>("readwrite", (store) =>
+  handles("readwrite", (store) =>
     folder ? store.put(folder, "cities") : store.delete("cities"),
   ).catch(() => {});
 export const rememberedFolder = (): Promise<Folder | null> =>
-  handles<Folder | undefined>("readonly", (store) => store.get("cities")).then(
-    (folder) => folder ?? null,
+  handles("readonly", (store) => store.get("cities")).then(
+    (folder) => (folder as Folder | undefined) ?? null,
     () => null,
   );
 
-function handles<T>(
+function handles(
   mode: IDBTransactionMode,
-  use: (store: IDBObjectStore) => IDBRequest<T>,
-): Promise<T> {
+  use: (store: IDBObjectStore) => IDBRequest,
+): Promise<unknown> {
   return new Promise((resolve, reject) => {
     const opening = indexedDB.open(STORAGE, 1);
     opening.onupgradeneeded = () => opening.result.createObjectStore("folders");
