@@ -331,7 +331,7 @@
   /* All of it fits on a small laptop. */
   @media (max-height: 48rem) {
     main {
-      padding-block: var(--space-3);
+      padding-block: var(--space-2);
     }
 
     header {

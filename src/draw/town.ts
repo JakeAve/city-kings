@@ -6,14 +6,16 @@ import { type City, Ground, isBuilding, SIZE, Tile, xOf, yOf } from "../sim/city
 import { hash, noise } from "./light";
 import { EAST_WEST, isStraight, roadJoins, wireJoins } from "./net";
 import { orderPlots } from "./order";
-import { CINDERS, LAMPS, type Piece, pieceOf, poleFor, RUBBLE, WOODS } from "./props";
+import { CINDERS, darkOf, LAMPS, type Piece, pieceOf, poleFor, RUBBLE, WOODS } from "./props";
 
 /** What stands on a plot, by its top left tile. Null if there is nothing upright there. */
 function pieceAt(city: City, i: number): Piece | null {
   if (city.plot[i] !== i) return null;
   const tile = city.tiles[i]!;
-  if (isBuilding(tile))
-    return pieceOf(modelFor(tile, city.side[i]!, city.level[i]!, city.look[i]!));
+  if (isBuilding(tile)) {
+    const model = modelFor(tile, city.side[i]!, city.level[i]!, city.look[i]!);
+    return pieceOf(city.powered[i] ? model : darkOf(model));
+  }
   const n = Math.floor(hash(i, 3) * 1000);
   switch (tile) {
     case Tile.Trees: {
@@ -57,7 +59,10 @@ export class Town {
   waters: number[] = [];
   /** Goes up whenever anything changes. */
   version = 0;
-  private seen: Record<"tiles" | "level" | "look" | "ground" | "side", Uint8Array> | null = null;
+  private seen: Record<
+    "tiles" | "level" | "look" | "ground" | "side" | "powered",
+    Uint8Array
+  > | null = null;
   private plot = new Uint16Array(SIZE);
   private orders: { order: Uint16Array; rank: Uint16Array }[] = [];
   /** The highest anything reaches. */
@@ -80,6 +85,7 @@ export class Town {
           seen.look[i] !== city.look[i] ||
           seen.ground[i] !== city.ground[i] ||
           seen.side[i] !== city.side[i] ||
+          seen.powered[i] !== city.powered[i] ||
           this.plot[i] !== city.plot[i]
         )
           marks.add(i);
@@ -89,7 +95,7 @@ export class Town {
     this.city = city;
     this.version++;
     this.orders = [];
-    const { tiles, level, look, ground, side } = city;
+    const { tiles, level, look, ground, side, powered } = city;
     if (fresh)
       this.seen = {
         tiles: tiles.slice(),
@@ -97,6 +103,7 @@ export class Town {
         look: look.slice(),
         ground: ground.slice(),
         side: side.slice(),
+        powered: powered.slice(),
       };
     else {
       seen.tiles.set(tiles);
@@ -104,6 +111,7 @@ export class Town {
       seen.look.set(look);
       seen.ground.set(ground);
       seen.side.set(side);
+      seen.powered.set(powered);
     }
     this.plot.set(city.plot);
 
