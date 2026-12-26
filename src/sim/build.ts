@@ -143,7 +143,7 @@ function crossingProblem(city: City, tool: LineTool, { i, way }: Stop) {
     way !== 0 && !others.some((kind) => along.some((each) => CARRIES[kind](city.tiles[each]!)));
   return others.length === 0 || straight
     ? null
-    : "Roads, rails and wires can only cross straight over each other.";
+    : "Roads, rail and power lines can only cross straight over each other.";
 }
 
 /** What a line leaves on a tile: null if it needs nothing there. */

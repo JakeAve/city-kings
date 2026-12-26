@@ -45,7 +45,7 @@ screen readers only, and `dialog`. Everything else is styled in the component th
 ## Start screen
 
 `Start.svelte`: a new city on the left (`NewCity.svelte`: land with "Another", name, difficulty), saved cities on the right. The scenarios
-(`Scenarios.svelte`) are under the saved cities. Everything fits in 1280x720 without scrolling.
+(`Scenarios.svelte`) are under the new city. Everything fits in 1280x720 without scrolling.
 
 ## Game screen
 
