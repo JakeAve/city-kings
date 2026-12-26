@@ -82,6 +82,16 @@ test("a save that fails keeps the last good file, and a first one leaves nothing
   await open.save();
 });
 
+test("a city with a broken number never overwrites a good file", async () => {
+  const { files, dir } = folder();
+  const open = await addCity(dir, city("Nanton"));
+  const good = files.get("Nanton.city3");
+  open.city.funds = NaN;
+  await expect(open.save()).rejects.toThrow("broken (funds)");
+  await expect(addCity(dir, open.city)).rejects.toThrow("broken (funds)");
+  expect([...files]).toEqual([["Nanton.city3", good]]);
+});
+
 test("a file that is damaged, or that something else changed or deleted, is left alone", async () => {
   const { files, dir, put } = folder();
   put("Broken.city3", "{");
