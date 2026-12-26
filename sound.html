@@ -1,0 +1,92 @@
+<!doctype html>
+<!-- For developers: `npm run dev`, then open /sound.html. The game doesn't link to it and the build leaves it out. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>City Kings 2 sounds</title>
+    <style>
+      body {
+        font: 1rem system-ui;
+        max-width: 60rem;
+        margin: 2rem auto;
+      }
+      button {
+        font: inherit;
+        padding: 0.5rem 1rem;
+        margin: 0.25rem;
+      }
+      label {
+        display: inline-grid;
+        margin: 0.5rem;
+      }
+      td,
+      th {
+        text-align: right;
+        padding: 0.1rem 1rem;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Sounds</h1>
+    <h2>Effects</h2>
+    <div id="effects"></div>
+    <h2>Around the view</h2>
+    <div id="scene"></div>
+    <h2>Volume</h2>
+    <div id="volume"></div>
+    <h2>Levels</h2>
+    <button id="measure">Measure</button>
+    <table id="levels"></table>
+
+    <script type="module">
+      import { createSound } from "./src/sound/index.ts";
+      import { measureAll, QUIET } from "./src/sound/levels.ts";
+      import { EFFECTS } from "./src/sound/voices.ts";
+
+      const sound = createSound();
+      const scene = { ...QUIET };
+      Object.assign(window, { sound, scene, measureAll });
+      for (const type of ["pointerdown", "pointerup", "keydown"])
+        addEventListener(type, () => sound.unlock());
+      document.addEventListener("visibilitychange", () => sound.hidden(document.hidden));
+      setInterval(() => sound.ambience(scene), 250);
+
+      const add = (parent, tag, props) =>
+        document
+          .querySelector(parent)
+          .appendChild(Object.assign(document.createElement(tag), props));
+      const slider = (parent, name, value, oninput) => {
+        const label = add(parent, "label", { textContent: name });
+        const input = { type: "range", min: 0, max: 1, step: 0.01, value };
+        label.append(Object.assign(document.createElement("input"), input, { oninput }));
+      };
+      for (const name of Object.keys(EFFECTS))
+        add("#effects", "button", { textContent: name, onclick: () => sound.effect(name) });
+      for (const [name, value] of Object.entries(scene))
+        if (name !== "time") slider("#scene", name, value, (e) => (scene[name] = +e.target.value));
+      for (const time of ["day", "dusk", "night"])
+        add("#scene", "button", { textContent: time, onclick: () => (scene.time = time) });
+      for (const name of ["effects", "music"])
+        slider("#volume", name, sound.settings[name], (e) =>
+          sound.set({ [name]: +e.target.value }),
+        );
+      add("#volume", "button", {
+        textContent: "music on or off",
+        onclick: () => sound.music(!sound.settings.musicOn),
+      });
+      add("#volume", "button", {
+        textContent: "mute or unmute",
+        onclick: () => sound.set({ muted: !sound.settings.muted }),
+      });
+      document.querySelector("#measure").onclick = async () => {
+        const levels = await measureAll();
+        const row = (cells, tag) =>
+          `<tr>${cells.map((c) => `<${tag}>${c}</${tag}>`).join("")}</tr>`;
+        const show = (v) => (typeof v === "number" ? v.toFixed(3) : v);
+        document.querySelector("#levels").innerHTML =
+          row(Object.keys(levels[0]), "th") +
+          levels.map((level) => row(Object.values(level).map(show), "td")).join("");
+      };
+    </script>
+  </body>
+</html>
