@@ -240,7 +240,7 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
       drawActors(frame, city.actors, between);
       drawFires(frame, city);
       if (!layer) {
-        drawSmoke(frame, city);
+        drawSmoke(frame, city, view.zoom);
         drawHalos(frame, view.zoom);
         drawUnpowered(frame, city, view.zoom);
       }

@@ -259,24 +259,29 @@ function chimneys(model: Model) {
   return found;
 }
 
-export function drawSmoke(frame: Frame, city: City) {
+/** CSS pixels a tile from which factories smoke. Any further away their smoke is too small to see, and there are hundreds. */
+const FACTORY_SMOKE = 14;
+
+export function drawSmoke(frame: Frame, city: City, zoom: number) {
   const { stage, box, x, y } = frame;
   const { look } = stage;
   const night = look.time === "night";
   for (const i of stage.town.smoking) {
-    if (!city.powered[i] && city.tiles[i] === Tile.Works) continue;
+    if (city.tiles[i] === Tile.Works && (zoom < FACTORY_SMOKE || !city.powered[i])) continue;
     const spot = project(look, i % WIDTH, Math.floor(i / WIDTH));
     if (!isIn(spot, box, look.scale * 8)) continue;
     const steam = city.tiles[i] === Tile.Nuclear;
+    const works = city.tiles[i] === Tile.Works;
+    const coal = !steam && !works;
     const { model } = stage.town.pieces[i]!;
     chimneys(model).forEach(({ place, wide }, n) => {
       const [px, py] = project(look, ...place);
       smoke(frame, x + spot[0] + px, y + spot[1] + py, {
         color: steam ? (night ? "#76808f" : "#f2f3f4") : night ? "#4d5260" : "#5a5450",
         seed: i + n,
-        rise: steam ? 2 : 1.7,
-        wide: Math.max(0.28, wide * 0.8),
-        strength: 0.62,
+        rise: works ? 1.7 : 2.2,
+        wide: Math.max(0.28, wide * (coal ? 1.2 : 0.8)),
+        strength: coal ? 0.9 : 0.62,
       });
     });
   }
