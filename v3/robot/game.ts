@@ -5,12 +5,13 @@ import {
   Ground,
   newCity,
   type NewCity,
+  explain,
   quote,
   report,
   step,
   tileAt,
   WEEKS_A_MONTH,
-  explain,
+  withChanges,
 } from "../src/sim";
 
 /** A whole game as plain data: how it began, and what was done in which week. */
@@ -20,7 +21,7 @@ export interface Game {
   turns: [week: number, action: Action][];
 }
 
-/** What a player at the page has: the map, what things cost, and what the city says about itself. Never the city. */
+/** What a player at the page has: the rules, the map, what things cost, and what the city says about itself. Never the city. */
 export type Seat = ReturnType<typeof sit>["seat"];
 
 /** Starts a city, with a seat for a player who writes down everything they do. */
@@ -28,6 +29,7 @@ export function sit(start: NewCity) {
   const city = newCity(start);
   const game: Game = { start, weeks: 0, turns: [] };
   const seat = {
+    rules: withChanges(city.rules),
     isWater: (x: number, y: number) => city.ground[tileAt(x, y)] === Ground.Water,
     quote: (action: Action) => quote(city, action),
     act: (action: Action) => {

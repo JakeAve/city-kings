@@ -1,5 +1,5 @@
-// Lets every robot play on several maps, on all cores, and prints how it went. About two minutes for 6 maps of 15 years.
-//   npx vpx v3/robot/measure.ts [robot ...] [--years 15] [--seeds 6] [--rules '{"money":{"start":10000}}'] [--save folder]
+// Lets every robot play on several maps, on all cores, and prints how it went. About a minute for 6 maps of 10 years.
+//   npx vpx v3/robot/measure.ts [robot ...] [--years 10] [--seeds 6] [--rules '{"money":{"start":10000}}'] [--save folder]
 // `--save` writes each city as a file the page can open, and its game as a list of actions for `replay`.
 
 // @ts-expect-error The repo has no types for Node, which only scripts need.
@@ -18,7 +18,7 @@ interface Options {
 const { positionals, values }: Options = parseArgs({
   allowPositionals: true,
   options: {
-    years: { type: "string", default: "15" },
+    years: { type: "string", default: "10" },
     seeds: { type: "string", default: "6" },
     rules: { type: "string" },
     save: { type: "string" },
@@ -47,6 +47,7 @@ if (values.save) {
   });
 }
 
+const sum = (parts: Record<string, number>) => Object.values(parts).reduce((a, b) => a + b, 0);
 const mean = (all: number[]) => all.reduce((sum, n) => sum + n, 0) / (all.length || 1);
 const shortest = (n: number) =>
   Math.abs(n) >= 1_000 ? `${(n / 1_000).toFixed(1)}k` : `${Math.round(n)}`;
@@ -89,14 +90,14 @@ table((all) => ({
 console.log("What it did in a month, % of months. And the last year: $ a month, and incomes in %.");
 table((all) => {
   const share = (parts: Record<string, number>[], key: string) =>
-    `${Math.round(mean(parts.map((each) => (100 * each[key]!) / (mean(Object.values(each)) * Object.keys(each).length || 1))))}`;
+    Math.round(mean(parts.map((each) => (100 * each[key]!) / Math.max(1, sum(each)))));
   const [months, incomes] = [all.map((l) => l.months), all.map((l) => l.incomes)];
   return {
     ...Object.fromEntries(
-      Object.keys(months[0]!).map((outcome) => [outcome, share(months, outcome)]),
+      Object.keys(months[0]!).map((outcome) => [outcome, `${share(months, outcome)}`]),
     ),
-    brings: shortest(mean(all.map((l) => Object.values(l.budget.brings).reduce((a, b) => a + b)))),
-    costs: shortest(mean(all.map((l) => Object.values(l.budget.costs).reduce((a, b) => a + b)))),
+    brings: shortest(mean(all.map((l) => sum(l.budget.brings)))),
+    costs: shortest(mean(all.map((l) => sum(l.budget.costs)))),
     net: shortest(mean(all.map((l) => l.budget.net))),
     "low/middle/high": ["low", "middle", "high"].map((who) => share(incomes, who)).join("/"),
     jobless: `${Math.round(100 * mean(all.map((l) => l.years[years]!.jobless)))}%`,
@@ -123,8 +124,7 @@ table((all) =>
         mean(
           all.map(({ years: each }) => {
             const { heldBack } = each[years]!;
-            const lots = Object.values(heldBack).reduce((sum, n) => sum + n, 0);
-            return (100 * (heldBack[need] ?? 0)) / Math.max(1, lots);
+            return (100 * (heldBack[need] ?? 0)) / Math.max(1, sum(heldBack));
           }),
         ),
       )}`,

@@ -1,15 +1,7 @@
 // A simple player. It lays a grid of streets with blocks of 6 by 6 tiles between them, and fills it outward from the middle.
 // It only has a `Seat`: the map, prices, and what the city says about itself.
 
-import {
-  type Action,
-  type At,
-  type BuildingType,
-  HEIGHT,
-  type Report,
-  RULES,
-  WIDTH,
-} from "../src/sim";
+import { type Action, type At, type BuildingType, HEIGHT, type Report, WIDTH } from "../src/sim";
 import type { Seat } from "./game";
 import type { Habits, LotUse } from "./habits";
 
@@ -33,8 +25,8 @@ const [PLANT_SHARE, PLANT_AHEAD] = [0.6, 700] as const;
 const [TAX_UP, TAX_DOWN] = [0.12, 0.25] as const;
 /** Stations: from this many people, one more for so many blocks of homes that none reaches, or where one serves too many. */
 const [STATIONS_FROM, BLOCKS_UNREACHED, OVERFULL] = [2_500, 8, 1.4] as const;
-/** Police come where crime is above this: from there on it lowers land value. */
-const CRIME = RULES.crime.even;
+/** A station goes into a block for services only if that is this near to where it is needed, in blocks. */
+const NEAR = 2;
 /** What the city must still earn a month after paying for something new. */
 const STILL_EARNS = 5;
 /** A block needs this much land and this many street tiles. A side with more water than `GAP` gets no bridge. */
@@ -47,6 +39,10 @@ const STUCK = 0.25;
 /** The city must earn this many times what a bus route costs. */
 const BUS_SHARE = 10;
 const MOST_PROJECTS = 12;
+/** Blocks it adds when nothing grew for a while. */
+const WHEN_STUCK = 3;
+/** A town smaller than this is left to settle, whatever its numbers say. */
+const SETTLED = 1_000;
 
 type Use = LotUse | "service";
 interface Block {
@@ -63,6 +59,7 @@ const corner = ({ x, y }: Block): At => [EDGE + x * BLOCK, EDGE + y * BLOCK];
 
 /** Gives a function that plays one turn. Call it once a month. */
 export function robot(seat: Seat, habits: Habits): (now: Report) => Outcome {
+  const { rules } = seat;
   const used = new Map<Block, Use>();
   /** Every street tile it has laid. They are all joined. */
   const streets = new Set<number>();
@@ -203,7 +200,7 @@ export function robot(seat: Seat, habits: Habits): (now: Report) => Outcome {
     return { from: [x + 1, y + 1], to: [x + INNER, y + INNER] };
   };
   const top = (use: LotUse) => {
-    const { land } = RULES;
+    const { land } = rules;
     return land.holds[use][land[habits.density[use]].top]!;
   };
   function actionsFor(block: Block, use: Use): Action[] {
@@ -235,6 +232,7 @@ export function robot(seat: Seat, habits: Habits): (now: Report) => Outcome {
       if (!canPay(quote.price)) return null;
       pave([bridge]);
       sides = joined(sidesOf(block));
+      if (!sides.length) return null;
     }
     const actions = actionsFor(block, use);
     if (!canPay(priceOf([...sides.map(roadFor), ...actions]))) return null;
@@ -250,7 +248,7 @@ export function robot(seat: Seat, habits: Habits): (now: Report) => Outcome {
 
   /** Puts a building into a block for services, or beside the water, or into a new block. */
   function place(type: BuildingType, goal: { x: number; y: number }): boolean {
-    const { size, price } = RULES.buildings[type];
+    const { size, price } = rules.buildings[type];
     if (!canPay(price)) return false;
     const spotIn = (block: Block): At | null => {
       const [x, y] = interior(block).from;
@@ -261,8 +259,10 @@ export function robot(seat: Seat, habits: Habits): (now: Report) => Outcome {
       return null;
     };
     const near = (a: Block, b: Block) => apart(a, goal) - apart(b, goal);
+    const mustBeNear = type in rules.cover;
     const open = blocks
-      .filter((b) => used.get(b) === "service" || (!used.has(b) && !isGood(b) && type === "pump"))
+      .filter((b) => (used.has(b) ? used.get(b) === "service" : type === "pump" && !isGood(b)))
+      .filter((b) => !mustBeNear || apart(b, goal) <= NEAR)
       .sort(near);
     for (const block of open) {
       const at = spotIn(block);
@@ -271,8 +271,10 @@ export function robot(seat: Seat, habits: Habits): (now: Report) => Outcome {
     if (type === "pump" || type === "pier") {
       const shore = good.filter((b) => !used.has(b) && spotIn(b)).sort(near)[0];
       if (!shore) return false;
+      const sides = joined(sidesOf(shore));
+      if (!canPay(price + priceOf(sides.map(roadFor)))) return false;
       used.set(shore, "service");
-      pave(joined(sidesOf(shore)));
+      pave(sides);
       return act({ do: "build", type, at: spotIn(shore)! });
     }
     const block = take("service", goal);
@@ -294,8 +296,8 @@ export function robot(seat: Seat, habits: Habits): (now: Report) => Outcome {
         const plant =
           habits.plants.findLast(
             (type) =>
-              RULES.buildings[type].price < funds * PLANT_SHARE &&
-              RULES.power.makes[type as keyof typeof RULES.power.makes] <= most,
+              rules.buildings[type].price < funds * PLANT_SHARE &&
+              rules.power.makes[type as keyof typeof rules.power.makes] <= most,
           ) ?? habits.plants[0]!;
         place(plant, worksMiddle);
       }
@@ -306,11 +308,12 @@ export function robot(seat: Seat, habits: Habits): (now: Report) => Outcome {
   function stations(now: Report) {
     if (now.people < STATIONS_FROM) return;
     for (const kind of ["police", "fire"] as const) {
-      // Only tall buildings need fire cover, and the city says when it is missing.
-      const isAsked = kind === "fire" ? (now.heldBack.fire ?? 0) > LOUD : now.crime > CRIME;
+      // Only tall buildings need fire cover, and the city says when it is missing. Crime above `even` lowers land value.
+      const isAsked =
+        kind === "fire" ? (now.heldBack.fire ?? 0) > LOUD : now.crime > rules.crime.even;
       if (!habits[kind] || !isAsked) continue;
       const mine = now.stations.filter(({ building }) => building.type.startsWith(kind));
-      const upkeep = RULES.buildings[`${kind}2`].upkeep / 12;
+      const upkeep = rules.buildings[`${kind}2`].upkeep / 12;
       if (now.budget.net < upkeep + STILL_EARNS) continue;
       const homes = [...used].filter(([, use]) => use === "homes").map(([block]) => block);
       const unreached = homes.filter((block) => {
@@ -339,16 +342,16 @@ export function robot(seat: Seat, habits: Habits): (now: Report) => Outcome {
   function businesses(now: Report) {
     for (const [type, each] of Object.entries(habits.businesses) as [BuildingType, number][]) {
       const kind = type.startsWith("stadium") ? "stadium" : (type as "runway" | "pier");
-      const { serves } = RULES.business.sizes[type as keyof typeof RULES.business.sizes];
+      const { serves } = rules.business.sizes[type as keyof typeof rules.business.sizes];
       const has = now.businesses[kind].can / serves;
-      const upkeep = RULES.buildings[type].upkeep / 12;
+      const upkeep = rules.buildings[type].upkeep / 12;
       if (now.people >= each * (has + 1) && now.budget.net > upkeep + STILL_EARNS)
         place(type, kind === "stadium" ? middle : worksMiddle);
     }
   }
 
   function setTaxes(now: Report) {
-    if (month % LOOK_AT_TAXES || now.people < 1_000) return;
+    if (month % LOOK_AT_TAXES || now.people < SETTLED) return;
     const lots = Object.values(now.heldBack).reduce((sum, n) => sum + n, 0);
     const share = (now.heldBack.tax ?? 0) / Math.max(1, lots);
     const next = share < TAX_UP ? taxStep + 1 : share > TAX_DOWN ? taxStep - 1 : taxStep;
@@ -368,14 +371,9 @@ export function robot(seat: Seat, habits: Habits): (now: Report) => Outcome {
       const half = each.tiles[Math.floor(each.tiles.length / 2)]!;
       const { road } = seat.explain(half % WIDTH, Math.floor(half / WIDTH));
       if (!road || road.traffic <= road.room) continue;
-      const action: Action = {
-        do: "road",
-        kind: road.kind === "avenue" ? "highway" : "avenue",
-        from: each.from,
-        to: each.to,
-      };
       // Lots can't use a highway, so an avenue is as wide as it gets.
-      if (action.kind === "highway") continue;
+      if (road.kind === "avenue") continue;
+      const action: Action = { do: "road", kind: "avenue", from: each.from, to: each.to };
       if (canPay(seat.quote(action).price)) act(action);
     }
   }
@@ -394,21 +392,23 @@ export function robot(seat: Seat, habits: Habits): (now: Report) => Outcome {
           Math.abs(b.at - (b.down ? middle.x : middle.y)),
       )[0];
     if (!lane) return;
-    busLanes.add(`${lane.down}${lane.at}`);
     const fixed = EDGE + lane.at * BLOCK;
     const length = lane.down ? HEIGHT : WIDTH;
     const tileOf = (n: number): At => (lane.down ? [fixed, n] : [n, fixed]);
     let from = -1;
+    let isWaiting = false;
     for (let n = 0; n <= length; n++) {
       const isStreet = n < length && streets.has(key(...tileOf(n)));
       if (isStreet && from < 0) from = n;
       if (isStreet || from < 0) continue;
       const action: Action = { do: "bus", from: tileOf(from), to: tileOf(n - 1) };
       const { price, upkeep } = seat.quote(action);
-      const isWorthIt = n - from > BLOCK && now.budget.net > upkeep * BUS_SHARE;
-      if (isWorthIt && canPay(price)) act(action);
+      const isLong = n - from > BLOCK;
+      const canRun = now.budget.net > upkeep * BUS_SHARE && canPay(price);
+      if (isLong && !(canRun && act(action))) isWaiting = true;
       from = -1;
     }
+    if (!isWaiting) busLanes.add(`${lane.down}${lane.at}`);
   }
 
   /** A street straight out of the map, from the end of one it has. */
@@ -435,7 +435,7 @@ export function robot(seat: Seat, habits: Habits): (now: Report) => Outcome {
     const { mix } = habits;
     const least = (uses: LotUse[]) =>
       uses.reduce((a, b) => (holds[b] / mix[b] < holds[a] / mix[a] ? b : a));
-    if (now.people > 1_000 && now.jobless > TOO_JOBLESS) return least(["shops", "works"]);
+    if (now.people > SETTLED && now.jobless > TOO_JOBLESS) return least(["shops", "works"]);
     return least(["homes", "shops", "works"]);
   }
   const goalFor = (use: LotUse) => (use === "works" ? worksMiddle : middle);
@@ -460,13 +460,14 @@ export function robot(seat: Seat, habits: Habits): (now: Report) => Outcome {
     if (habits.road === "dirt" && (now.heldBack.pavedRoad ?? 0) > LOUD) repave();
     leaveTown();
     let outcome: Outcome = "nothing wanted";
+    isShort = false;
     const isStuck = month - bestMonth >= PATIENCE;
     if (month && isStuck) bestMonth = month;
     for (let n = 0; month && n < MOST_PROJECTS; n++) {
-      if (now.people < holds.homes * FULL && !(isStuck && n < 3)) break;
+      if (now.people < holds.homes * FULL && !(isStuck && n < WHEN_STUCK)) break;
       const use = nextUse(now);
       if (!take(use, goalFor(use))) {
-        outcome = isShort ? "no money" : "no room";
+        if (!n) outcome = isShort ? "no money" : "no room";
         break;
       }
       outcome = "built";
