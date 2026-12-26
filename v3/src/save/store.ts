@@ -185,8 +185,9 @@ export async function addCity(folder: Folder, city: City): Promise<OpenCity> {
 
 /** Gives the player a file to keep. */
 export function download(city: City) {
+  const text = pack(city);
   const link = document.createElement("a");
-  link.href = URL.createObjectURL(new Blob([pack(city)]));
+  link.href = URL.createObjectURL(new Blob([text]));
   link.download = fileName(city.name) + ENDING;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 60_000);

@@ -40,6 +40,13 @@ test("leaving never says that a failed save was fine, however many wait for it",
   expect(disk).toEqual({ full: false, fare: 60, closed: 1 });
 });
 
+test("a download of a broken city says why", () => {
+  const { game } = start();
+  game.city.funds = Infinity;
+  game.download();
+  expect(game.problem).toContain("broken (funds)");
+});
+
 test("a change during a save isn't counted as saved", async () => {
   const { game, disk } = start();
   game.act({ do: "fare", dollars: 60 });
