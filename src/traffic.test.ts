@@ -151,6 +151,17 @@ test("jobs within reach of two streets that don't join serve the Homes on both",
   }
 });
 
+test("Homes between a road to Shops and another to Works use both", () => {
+  const city = built(cityOf("S.....", "######", "HHHHHH", "HHHHHH", "######", "W....."), 3);
+  const { toShops, toWorks, minutes, usersOf } = trafficOf(city);
+  const half = (12 * HOLDS.homes[3]) / 2;
+  // Everyone goes past the first two lots of the road their trip is on, or ends there.
+  expect(toShops[6]).toBeCloseTo(half);
+  expect(toWorks[24]).toBeCloseTo(half);
+  for (const road of [6, 24]) expect(usersOf(road).reduce((sum, one) => sum + one)).toBe(12);
+  expect(minutes[17]).toBeGreaterThan(minutes[12]!);
+});
+
 test("a building with no way to jobs isn't held back by crime as well", () => {
   // A crowded town of Homes, and Shops on a road of their own.
   const city = streets(36, "H");

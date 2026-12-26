@@ -52,8 +52,12 @@ const TENTHS = 10;
 const UNREACHED = 2 ** 30;
 /** More than the slowest road takes, in tenths, and a power of 2. */
 const BUCKETS = 256;
-/** Which bit says that a joined up part of the roads has people near it, or jobs. */
-const [PEOPLE, JOBS] = [1, 2];
+/** Which bit says that a joined up part of the roads has people near it, or Shops, or Works. */
+const PEOPLE = 1;
+const JOBS = [2, 4] as const;
+
+/** What part of the people in Homes go to Shops, and to Works. */
+const PART_TO = [TO_SHOPS, 1 - TO_SHOPS] as const;
 
 /** One part of the trips to one kind of place, as they went. Roads are numbered, and `order` has those nearest to it first. */
 type Run = {
@@ -133,7 +137,7 @@ export function trafficOf(city: City): Traffic {
   if (partCount > 1)
     for (let at = 0; at < lots; at++) {
       if (!sizes[at]) continue;
-      const bit = tiles[at] === "homes" ? PEOPLE : JOBS;
+      const bit = tiles[at] === "homes" ? PEOPLE : JOBS[tiles[at] === "shops" ? 0 : 1];
       const col = at % width;
       const row = (at - col) / width;
       for (let step = 0; step < AROUND.length; step += 2) {
@@ -157,20 +161,22 @@ export function trafficOf(city: City): Traffic {
 
   // Each lot uses the nearest road, but one that leads somewhere before one that doesn't.
   const doors = new Int32Array(lots).fill(-1);
+  /** The same for Homes, for trips to Shops and to Works. These differ only where one road leads to no Shops, or no Works. */
+  const ways = [new Int32Array(lots), new Int32Array(lots)] as const;
   const reach = new Uint8Array(lots);
   const near = { homes: 0, shops: 0, works: 0 };
   /** For Shops, then Works: the trips still to be made from each road, and how many more its jobs have room for. */
   const waiting = [new Float64Array(roads), new Float64Array(roads)] as const;
   const room = [new Float64Array(roads), new Float64Array(roads)] as const;
-  /** The people, and the room at Shops and at Works, by joined up part of the roads. */
-  const people = new Float64Array(partCount);
+  /** The trips to Shops and to Works, and the room there, by joined up part of the roads. */
+  const going = [new Float64Array(partCount), new Float64Array(partCount)] as const;
   const jobs = [new Float64Array(partCount), new Float64Array(partCount)] as const;
   for (let at = 0; at < lots; at++) {
     const zone = tiles[at]!;
     if (!isZone(zone)) continue;
     const col = at % width;
     const row = (at - col) / width;
-    const other = zone === "homes" ? JOBS : PEOPLE;
+    const other = zone === "homes" ? JOBS[0] | JOBS[1] : PEOPLE;
     // If there are none in the whole city, a road isn't what is missing.
     const needs = anywhere & other;
     let door = -1;
@@ -192,9 +198,13 @@ export function trafficOf(city: City): Traffic {
     }
     const holds = HOLDS[zone][sizes[at]!]!;
     if (zone === "homes") {
-      waiting[0][door]! += holds * TO_SHOPS;
-      waiting[1][door]! += holds * (1 - TO_SHOPS);
-      people[parts[door]!]! += holds;
+      for (const kind of [0, 1] as const) {
+        const way = (needs ? doorsOf(col, row, JOBS[kind])[0] : undefined) ?? door;
+        const many = holds * PART_TO[kind];
+        ways[kind][at] = way;
+        waiting[kind][way]! += many;
+        going[kind][parts[way]!]! += many;
+      }
     } else {
       const kind = zone === "shops" ? 0 : 1;
       // Homes on every road near enough count on it, also where those roads don't join.
@@ -212,8 +222,7 @@ export function trafficOf(city: City): Traffic {
     for (let road = 0; road < roads; road++) {
       if (!spaces[road]) continue;
       const part = parts[road]!;
-      const travel = people[part]! * (kind ? 1 - TO_SHOPS : TO_SHOPS);
-      spaces[road]! *= Math.max(1, (travel / jobs[kind]![part]!) * TRIPS_SPARE);
+      spaces[road]! *= Math.max(1, (going[kind]![part]! / jobs[kind]![part]!) * TRIPS_SPARE);
       found.push(road);
     }
     return found;
@@ -305,51 +314,65 @@ export function trafficOf(city: City): Traffic {
     }
   slowDown();
 
-  // How long the trips took once everyone was on the road: added up by where they begin, then by where those to
-  // Shops and those to Works end.
-  const sums = () => [0, 1, 2].map(() => new Float64Array(roads));
-  const [count, spent, walked] = [sums(), sums(), sums()];
-  /** Where nobody lives yet: how long their trips would take, over the last parts. */
-  const [ahead, aheadSteps, kinds] = sums() as [Float64Array, Float64Array, Float64Array];
-  const [time, steps] = [new Float64Array(roads), new Float64Array(roads)];
+  // How long the trips to Shops and those to Works took once everyone was on the road: added up by where they begin, and by
+  // where they end.
+  const sums = () =>
+    [0, 1].map(() => ({
+      count: new Float64Array(roads),
+      spent: new Float64Array(roads),
+      walked: new Float64Array(roads),
+    }));
+  const [from, to] = [sums(), sums()];
+  /** The time and the steps from each road, now those of the last part to Shops and to Works. 0 where there is no way. */
+  const times = [new Float64Array(roads), new Float64Array(roads)];
+  const steps = [new Float64Array(roads), new Float64Array(roads)];
   runs.forEach(({ order, reached, next, begin }, which) => {
-    const last = which >= runs.length - 2;
-    const ending = 1 + (which % 2);
+    const kind = which % 2;
+    const [time, step] = [times[kind]!, steps[kind]!];
     for (let at = 0; at < reached; at++) {
       const road = order[at]!;
-      const to = next[road]!;
-      time[road] = slow[road]! / TENTHS + (to < 0 ? 0 : time[to]!);
-      steps[road] = 1 + (to < 0 ? 0 : steps[to]!);
-      const place = (end[road] = to < 0 ? road : end[to]!);
-      if (last) {
-        ahead[road]! += time[road]!;
-        aheadSteps[road]! += steps[road]!;
-        kinds[road]!++;
-      }
+      const on = next[road]!;
+      time[road] = slow[road]! / TENTHS + (on < 0 ? 0 : time[on]!);
+      step[road] = 1 + (on < 0 ? 0 : step[on]!);
+      const place = (end[road] = on < 0 ? road : end[on]!);
       const many = begin[road]!;
       if (!many) continue;
-      count[0]![road]! += many;
-      spent[0]![road]! += many * time[road]!;
-      walked[0]![road]! += many * steps[road]!;
-      count[ending]![place]! += many;
-      spent[ending]![place]! += many * time[road]!;
-      walked[ending]![place]! += many * steps[road]!;
+      for (const [sum, where] of [
+        [from[kind]!, road],
+        [to[kind]!, place],
+      ] as const) {
+        sum.count[where]! += many;
+        sum.spent[where]! += many * time[road]!;
+        sum.walked[where]! += many * step[road]!;
+      }
     }
   });
   const minutes = new Float64Array(lots);
   const empty = new Float64Array(lots);
   for (let at = 0; at < lots; at++) {
     if (reach[at] !== JOINED) continue;
-    const door = doors[at]!;
-    const side = tiles[at] === "homes" ? 0 : tiles[at] === "shops" ? 1 : 2;
-    const many = count[side]![door]!;
-    if (many) {
-      minutes[at] = spent[side]![door]! / many;
-      empty[at] = walked[side]![door]! / many;
-    } else if (!side && kinds[door]) {
-      minutes[at] = ahead[door]! / kinds[door]!;
-      empty[at] = aheadSteps[door]! / kinds[door]!;
+    if (tiles[at] !== "homes") {
+      const { count, spent, walked } = to[tiles[at] === "shops" ? 0 : 1]!;
+      const many = count[doors[at]!]!;
+      if (!many) continue;
+      minutes[at] = spent[doors[at]!]! / many;
+      empty[at] = walked[doors[at]!]! / many;
+      continue;
     }
+    let share = 0;
+    for (const kind of [0, 1] as const) {
+      const way = ways[kind][at]!;
+      if (!steps[kind]![way]) continue;
+      const { count, spent, walked } = from[kind]!;
+      // Where nobody lives yet, it is how long their trips would take.
+      const many = count[way]!;
+      share += PART_TO[kind];
+      minutes[at]! += PART_TO[kind] * (many ? spent[way]! / many : times[kind]![way]!);
+      empty[at]! += PART_TO[kind] * (many ? walked[way]! / many : steps[kind]![way]!);
+    }
+    if (!share) continue;
+    minutes[at]! /= share;
+    empty[at]! /= share;
   }
 
   const [toShops, toWorks, full] = [0, 0, 0].map(() => new Float64Array(lots)) as [
@@ -365,17 +388,22 @@ export function trafficOf(city: City): Traffic {
   }
 
   const usersOf = (road: number) => {
-    const used = new Uint8Array(roads);
-    for (const { order, reached, next, begin } of runs) {
+    const used = [new Uint8Array(roads), new Uint8Array(roads)] as const;
+    runs.forEach(({ order, reached, next, begin }, which) => {
       const over = new Uint8Array(roads);
       for (let at = 0; at < reached; at++) {
         const from = order[at]!;
         over[from] = places[from] === road || (next[from]! >= 0 && over[next[from]!]) ? 1 : 0;
-        if (over[from] && begin[from]) used[from] = 1;
+        if (over[from] && begin[from]) used[which % 2]![from] = 1;
       }
-    }
+    });
     return Uint8Array.from(tiles, (land, at) =>
-      land === "homes" && sizes[at] && reach[at] === JOINED && used[doors[at]!] ? 1 : 0,
+      land === "homes" &&
+      sizes[at] &&
+      reach[at] === JOINED &&
+      (used[0][ways[0][at]!] || used[1][ways[1][at]!])
+        ? 1
+        : 0,
     );
   };
   return { toShops, toWorks, full, reach, near, minutes, empty, usersOf };
