@@ -7,6 +7,7 @@
 
   let { game, map, tile }: { game: Game; map: MapState; tile: number } = $props();
 
+  // Why it is or isn't growing goes under these facts, once the simulation can say.
   const about = $derived.by(() => {
     const city = game.live;
     const what = city.tiles[tile]! as Tile;

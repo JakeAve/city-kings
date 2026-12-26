@@ -161,6 +161,11 @@ function fill(template: Raw, raw: Raw, arrays: Map<string, Packed>, path = ""): 
       if (first === null || Array.isArray(first)) return [key, value];
       if (is.object(first)) {
         if (!is.object(value)) throw damaged();
+        // Numbers by names that come up as the city goes on.
+        if (!Object.keys(first).length) {
+          if (!Object.values(value).every(is.number)) throw damaged();
+          return [key, value];
+        }
         return [key, fill(first, value, arrays, `${where}.`)];
       }
       if (typeof value !== typeof first || (typeof value === "number" && !is.number(value)))

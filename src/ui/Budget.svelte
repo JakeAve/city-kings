@@ -14,6 +14,7 @@
     if (game.budgetDue) show();
   });
 
+  // Use the simulation's own limit once it has one. Its forecast for next January goes in a column after "Last year".
   const MOST_TAX = 20;
   const SERVICES: { service: Service; name: string }[] = [
     { service: "roads", name: "Roads and rail" },
@@ -65,7 +66,6 @@
               type="range"
               min="0"
               max="100"
-              step="5"
               value={game.live.funding[service]}
               aria-valuetext="{game.live.funding[service]}%"
               oninput={(event) => game.setFunding(service, event.currentTarget.valueAsNumber)}

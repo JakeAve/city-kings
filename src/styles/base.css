@@ -160,6 +160,11 @@ h3 {
   white-space: nowrap;
 }
 
+/* What is in it has the focus ring. */
+dialog:focus-visible {
+  outline: none;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;
@@ -186,7 +191,12 @@ dialog h2 {
   font-size: var(--text-lg);
 }
 
-dialog .actions {
+dialog /* What is in it has the focus ring. */
+dialog:focus-visible {
+  outline: none;
+}
+
+.actions {
   margin-top: var(--space-5);
 }
 

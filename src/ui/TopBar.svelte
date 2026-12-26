@@ -59,6 +59,7 @@
     <strong>{dollars(game.live.funds)}</strong>
     <span class="muted">Budget</span>
   </button>
+  <!-- "People" becomes the class of city, like "Town", once the simulation can say. -->
   <div class="stat">
     <strong>{count(game.live.people)}</strong>
     <span class="muted">People</span>
