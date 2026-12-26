@@ -161,7 +161,7 @@
       <div class="corner">
         {#if map.selected !== null}<Selected {game} {map} tile={map.selected} />{/if}
         <div class="stack">
-          <MapControls {map} />
+          <MapControls {game} {map} />
           <MiniMap {game} {map} />
         </div>
       </div>

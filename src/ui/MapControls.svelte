@@ -1,12 +1,13 @@
 <script lang="ts">
   import { tooltip, COMMANDS, type CommandId } from "./commands";
+  import type { Game } from "./game.svelte";
   import Icon from "./Icon.svelte";
   import type { IconName } from "./icons";
   import Legend from "./Legend.svelte";
   import type { MapState } from "./map.svelte";
   import { LAYER_ORDER, LAYERS, TIMES } from "./text";
 
-  let { map }: { map: MapState } = $props();
+  let { game, map }: { game: Game; map: MapState } = $props();
 
   let menu = $state<HTMLElement>();
 </script>
@@ -23,7 +24,7 @@
   </button>
 {/snippet}
 
-{#if map.layer}<Legend layer={map.layer} hide={() => (map.layer = null)} />{/if}
+{#if map.layer}<Legend {game} layer={map.layer} hide={() => (map.layer = null)} />{/if}
 
 <div class="panel over bar">
   <button

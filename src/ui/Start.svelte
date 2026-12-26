@@ -132,7 +132,10 @@
   <p class="error" role="alert">{error}</p>
 
   <div class="columns">
-    <NewCity ready={!!folder && !busy} onstart={start} />
+    <div class="side">
+      <NewCity ready={!!folder && !busy} onstart={start} />
+      <Scenarios ready={!!folder && !busy} onstart={start} />
+    </div>
 
     <div class="side">
       <section class="panel" aria-labelledby="cities">
@@ -231,8 +234,6 @@
           {/if}
         </div>
       </section>
-
-      <Scenarios ready={!!folder && !busy} onstart={start} />
     </div>
   </div>
 </main>
@@ -297,6 +298,21 @@
     display: grid;
     gap: var(--space-5);
     min-width: 0;
+  }
+
+  /* All of it fits on a small laptop. */
+  @media (max-height: 48rem) {
+    main {
+      padding-block: var(--space-3);
+    }
+
+    header {
+      margin-bottom: var(--space-3);
+    }
+
+    .side {
+      gap: var(--space-3);
+    }
   }
 
   section {
