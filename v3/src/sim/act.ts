@@ -1,0 +1,119 @@
+import { type RuleChanges, type Rules, withChanges } from "../balance";
+import type { At, BuildingType, Business, City, Density, RoadKind, Taxes, TrackKind } from "./city";
+import { type ClearWhat, type LotUse, planBuilding, planClear, planLots } from "./land";
+import { free, type Plan, refuse } from "./plan";
+import { planRoad } from "./roads";
+import { planBus, planBusStop, planFerry, planStation, planTrack } from "./transit";
+import { changed, forget, layoutOf, rulesOf } from "./world";
+
+/** Everything a player can do. Plain data: it can be written to a file and played again. */
+export type Action =
+  | { do: "road"; kind: RoadKind; from: At; to: At }
+  | { do: "zone"; use: LotUse; density: Density; from: At; to: At }
+  | { do: "farm"; from: At; to: At }
+  | { do: "park"; from: At; to: At }
+  /** `at` is the top left tile. */
+  | { do: "build"; type: BuildingType; at: At }
+  | { do: "track"; kind: TrackKind; from: At; to: At }
+  | { do: "station"; at: At }
+  /** `every` is the distance between stops, 0 for none. Without it the rules decide. */
+  | { do: "bus"; from: At; to: At; every?: number }
+  | { do: "busStop"; at: At }
+  | { do: "ferry"; from: At; to: At }
+  | { do: "clear"; what: ClearWhat; from: At; to: At }
+  | { do: "taxes"; rates: Partial<Taxes> }
+  | { do: "fare"; dollars: number }
+  | { do: "price"; business: Business; share: number }
+  /** Replaces all changes to the rules. `{}` puts them back. */
+  | { do: "rules"; changes: RuleChanges };
+
+export interface Quote {
+  ok: boolean;
+  /** Dollars, once. */
+  price: number;
+  /** Change in dollars a month. */
+  upkeep: number;
+  /** Why it isn't allowed. Null when it is. */
+  why: string | null;
+}
+
+const isIn = (n: number, from: number, to: number) => Number.isFinite(n) && n >= from && n <= to;
+
+function planFor(city: City, rules: Rules, action: Action): Plan {
+  switch (action.do) {
+    case "road":
+      return planRoad(city, rules, action.kind, action.from, action.to);
+    case "zone":
+      return planLots(city, rules, action.use, action.density, action.from, action.to);
+    case "farm":
+    case "park":
+      return planLots(city, rules, action.do, null, action.from, action.to);
+    case "build":
+      return planBuilding(city, rules, action.type, action.at);
+    case "track":
+      return planTrack(city, rules, action.kind, action.from, action.to);
+    case "station":
+      return planStation(city, rules, action.at);
+    case "bus": {
+      const every = action.every ?? rules.transit.bus.every;
+      return planBus(city, rules, action.from, action.to, every);
+    }
+    case "busStop":
+      return planBusStop(city, rules, action.at);
+    case "ferry":
+      return planFerry(city, rules, action.from, action.to);
+    case "clear":
+      return planClear(city, rules, action.what, action.from, action.to);
+    case "taxes": {
+      const { mostTax } = rules.money;
+      const known = Object.entries(action.rates).every(
+        ([key, rate]) => key in city.taxes && isIn(rate, 0, mostTax),
+      );
+      if (!known) return refuse(`A tax is between 0 and ${mostTax}%`);
+      return free(() => Object.assign(city.taxes, action.rates));
+    }
+    case "fare": {
+      const { mostFare } = rules.money;
+      if (!isIn(action.dollars, 0, mostFare))
+        return refuse(`A fare is between $0 and $${mostFare}`);
+      return free(() => (city.fare = action.dollars));
+    }
+    case "price":
+      if (!isIn(action.share, 0, 1) || !(action.business in city.prices))
+        return refuse("A price is between 0 and 1");
+      return free(() => (city.prices[action.business] = action.share));
+    case "rules":
+      try {
+        withChanges(action.changes);
+      } catch (error) {
+        return refuse((error as Error).message);
+      }
+      return free(() => {
+        city.rules = structuredClone(action.changes);
+        forget(city);
+      });
+  }
+}
+
+function read(city: City, { price, upkeep, why }: Plan): Quote {
+  const short = why === null && price > 0 && price > city.funds;
+  const reason = short ? `It costs $${price} and the city has $${Math.floor(city.funds)}` : why;
+  return { ok: reason === null, price, upkeep: upkeep / 12, why: reason };
+}
+
+/** What an action would cost, and why it isn't allowed. Changes nothing. */
+export const quote = (city: City, action: Action): Quote =>
+  read(city, planFor(city, rulesOf(city), action));
+
+/** Does an action and pays for it, or says why not and changes nothing. */
+export function act(city: City, action: Action): Quote {
+  const plan = planFor(city, rulesOf(city), action);
+  const answer = read(city, plan);
+  if (!answer.ok) return answer;
+  plan.apply();
+  city.funds -= plan.price;
+  changed(city, action.do === "taxes" || action.do === "price" ? "people" : "map");
+  // These can close routes. People must notice at once, or it would matter when somebody next looks at the city.
+  if (city.work.size && ["road", "track", "clear", "rules"].includes(action.do)) layoutOf(city);
+  return answer;
+}

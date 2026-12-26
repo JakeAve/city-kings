@@ -1,0 +1,77 @@
+import { type Rules, withChanges } from "../balance";
+import { type Businesses, type Firm, findFirms, runBusinesses } from "./business";
+import type { City } from "./city";
+import { type Surroundings, surroundingsOf } from "./surroundings";
+import { buildNetwork, Links, type Network } from "./network";
+import { linkRoads, type Streets, streetsOf } from "./roads";
+import { linkTransit } from "./transit";
+import { countTrips, keepOpenRoutes, linkFeet, type Traffic } from "./trips";
+import { type Scenery, sceneryOf } from "./value";
+
+/** What the map alone decides. It is worked out again after an action changes the map. */
+export interface Layout {
+  streets: Streets;
+  scenery: Scenery;
+  firms: Firm[];
+  net: Network;
+}
+/** What the people and buildings decide. It is worked out again after each week. */
+export interface Life {
+  traffic: Traffic;
+  businesses: Businesses;
+  surroundings: Surroundings;
+}
+
+interface World {
+  rules: Rules;
+  layout?: Layout;
+  life?: Life;
+}
+// Everything here follows from the city, so it is never saved, and losing it changes nothing.
+const worlds = new WeakMap<City, World>();
+
+function worldOf(city: City): World {
+  let world = worlds.get(city);
+  if (!world) worlds.set(city, (world = { rules: withChanges(city.rules) }));
+  return world;
+}
+export const rulesOf = (city: City): Rules => worldOf(city).rules;
+
+export function layoutOf(city: City): Layout {
+  const world = worldOf(city);
+  if (world.layout) return world.layout;
+  const { rules } = world;
+  const streets = streetsOf(city, rules);
+  const links = new Links();
+  linkRoads(city, rules, links);
+  linkFeet(city, rules, links);
+  linkTransit(city, rules, links);
+  const net = buildNetwork(links, rules.trips.jam);
+  world.layout = {
+    streets,
+    net,
+    scenery: sceneryOf(city, rules),
+    firms: findFirms(city, rules),
+  };
+  keepOpenRoutes(city, world.layout);
+  return world.layout;
+}
+
+export function lifeOf(city: City): Life {
+  const world = worldOf(city);
+  if (world.life) return world.life;
+  const layout = layoutOf(city);
+  const traffic = countTrips(city, world.rules, layout);
+  const businesses = runBusinesses(city, world.rules, layout, traffic);
+  const surroundings = surroundingsOf(city, world.rules, layout, traffic);
+  return (world.life = { traffic, businesses, surroundings });
+}
+
+/** Say this after changing the map, or only the people. */
+export function changed(city: City, what: "map" | "people") {
+  const world = worldOf(city);
+  world.life = undefined;
+  if (what === "map") world.layout = undefined;
+}
+/** Forgets everything that can be worked out again, and the rules. */
+export const forget = (city: City) => worlds.delete(city);

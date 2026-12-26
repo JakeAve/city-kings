@@ -1,0 +1,162 @@
+import type { Business, City, Income } from "./city";
+import { incomeOf, Use } from "./city";
+import type { Trade } from "./business";
+import type { Station } from "./cover";
+import { checksFor, isLot, type Need, type Supply, totalsOf } from "./growth";
+import { putUpOf } from "./income";
+import { type Budget, budgetOf } from "./money";
+import { MINUTE, sizeOf } from "./trips";
+import { layoutOf, lifeOf, rulesOf } from "./world";
+
+/** The whole city in numbers. Shares are from 0 to 1. */
+export interface Report {
+  week: number;
+  funds: number;
+  /** The next month's money, if nothing changes. */
+  budget: Budget;
+  /** What the last month really brought. Null in the first month. */
+  lastMonth: number | null;
+  /** Until the money is gone. Null when the city doesn't lose money. */
+  monthsLeft: number | null;
+
+  people: number;
+  incomes: Record<Income, number>;
+  /** The highest tax rate people put up with, on average. */
+  putsUp: Record<Income, number>;
+  jobs: number;
+  filled: { shops: number; works: number; farms: number };
+  jobless: number;
+  shopless: number;
+  withoutCar: { people: number; jobless: number };
+
+  /** Minutes to work: half of the people travel less than `half`, nine in ten less than `long`. */
+  commute: { half: number; long: number };
+  /** Shares of all people. */
+  riders: { train: number; bus: number; ferry: number };
+  /** Everyone who pays a fare, a day. */
+  fares: number;
+  roads: { full: number; fullest: number };
+
+  power: Supply;
+  water: Supply;
+  /** Averages over the people. */
+  landValue: number;
+  crime: number;
+  pollution: number;
+  withoutFireCover: number;
+  stations: Station[];
+  businesses: Record<Business, Trade>;
+  boost: { homes: number; shops: number; works: number };
+
+  /** Lots by what holds them back first. `growing` has all it needs, `noStreet` is out of reach of one. */
+  heldBack: Partial<Record<Need | "growing" | "noStreet", number>>;
+  /** People by the level of their home. */
+  levels: number[];
+}
+
+function timesBelow(trips: [minutes: number, count: number][], shares: number[]): number[] {
+  trips.sort((a, b) => a[0] - b[0]);
+  const all = trips.reduce((sum, [, count]) => sum + count, 0);
+  return shares.map((share) => {
+    let passed = 0;
+    for (const [minutes, count] of trips) if ((passed += count) >= all * share) return minutes;
+    return 0;
+  });
+}
+
+export function report(city: City): Report {
+  const rules = rulesOf(city);
+  const layout = layoutOf(city);
+  const life = lifeOf(city);
+  const { traffic, surroundings, businesses } = life;
+  const { lots, door } = layout.streets;
+  const totals = totalsOf(city, rules, layout, life);
+  const budget = budgetOf(city, rules, layout, life);
+  const incomes = { low: 0, middle: 0, high: 0 };
+  const putsUp = { low: 0, middle: 0, high: 0 };
+  const filled = { shops: 0, works: 0, farms: 0 };
+  const heldBack: Report["heldBack"] = {};
+  const levels = rules.land.holds.homes.map(() => 0);
+  let [landValue, crime, pollution, bare] = [0, 0, 0, 0];
+
+  const inReach = new Set(lots);
+  city.use.forEach((use, i) => {
+    if (isLot(use) && !inReach.has(i)) heldBack.noStreet = (heldBack.noStreet ?? 0) + 1;
+  });
+  for (const i of lots) {
+    const size = sizeOf(city, rules, i);
+    const working = size * traffic.staffed[door[i]!]!;
+    const use = city.use[i];
+    if (!isLot(use)) {
+      filled.farms += working;
+      continue;
+    }
+    const limit = Object.values(putUpOf(city, rules, layout, life, i)).reduce((a, b) => a + b, 0);
+    const checks = checksFor(city, rules, layout, life, totals, i, limit);
+    const first = checks.find((check) => !check.ok)?.need ?? "growing";
+    heldBack[first] = (heldBack[first] ?? 0) + 1;
+    if (use === Use.Shops) filled.shops += working;
+    else if (use === Use.Works) filled.works += working;
+    else if (size) {
+      const income = incomeOf(city, i);
+      incomes[income] += size;
+      putsUp[income] += limit * size;
+      levels[city.level[i]!]! += size;
+      landValue += city.value[i]! * size;
+      crime += surroundings.crime[i]! * size;
+      pollution += surroundings.pollution[i]! * size;
+      if (surroundings.cover.fire[i]! < rules.growth.fireCover) bare += size;
+    }
+  }
+  for (const income of ["low", "middle", "high"] as const)
+    putsUp[income] /= Math.max(1, incomes[income]);
+
+  const trips = [...city.work.values()].flatMap((trip) =>
+    trip.routes.map(({ time, count }): [number, number] => [time / MINUTE, count]),
+  );
+  const [half, long] = timesBelow(trips, [0.5, 0.9]);
+  const roads = { full: 0, fullest: 0 };
+  city.use.forEach((use, i) => {
+    if (use !== Use.Road) return;
+    const full = layout.net.load[i]! / layout.net.room[i]!;
+    if (full > 1) roads.full++;
+    roads.fullest = Math.max(roads.fullest, full);
+  });
+
+  const people = Math.max(1, traffic.people);
+  const { train, bus, ferry } = traffic.riders;
+  const { withoutCar } = traffic;
+  return {
+    week: city.week,
+    funds: city.funds,
+    budget,
+    lastMonth: city.lastMonth,
+    monthsLeft: budget.net < 0 ? Math.max(0, city.funds / -budget.net) : null,
+    people: traffic.people,
+    incomes,
+    putsUp,
+    jobs: traffic.jobs,
+    filled,
+    jobless: traffic.joblessPeople / people,
+    shopless: traffic.shoplessPeople / Math.max(1, people * rules.trips.shoppers),
+    withoutCar: {
+      people: withoutCar.people,
+      jobless: withoutCar.jobless / Math.max(1, withoutCar.people),
+    },
+    commute: { half: half!, long: long! },
+    riders: { train: train / people, bus: bus / people, ferry: ferry / people },
+    fares: traffic.fares,
+    roads,
+    power: totals.power,
+    water: totals.water,
+    landValue: landValue / people,
+    crime: crime / people,
+    pollution: pollution / people,
+    withoutFireCover: bare / people,
+    stations: surroundings.cover.stations,
+    businesses: businesses.trade,
+    boost: businesses.boost,
+    heldBack,
+    levels,
+  };
+}

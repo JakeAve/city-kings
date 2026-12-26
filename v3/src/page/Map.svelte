@@ -1,0 +1,156 @@
+<script lang="ts">
+  import {
+    type At,
+    HEIGHT,
+    inside,
+    layers,
+    type Quote,
+    quote,
+    tileAt,
+    type Tool,
+    WIDTH,
+    withChanges,
+  } from "../sim";
+  import { draw, type Mark, paint, type View } from "./draw";
+  import type { Game } from "./game.svelte";
+
+  let {
+    game,
+    tool,
+    layer,
+    chosen = $bindable(),
+    offer = $bindable(),
+    ondone,
+  }: {
+    game: Game;
+    /** Null to look around: a click then chooses a tile. */
+    tool: Tool | null;
+    /** A key of `layers`, or empty for the city itself. */
+    layer: string;
+    chosen: number | null;
+    /** What the tool would cost where the pointer is. */
+    offer: Quote | null;
+    ondone: (answer: Quote) => void;
+  } = $props();
+
+  const [SMALLEST, BIGGEST] = [2, 48];
+  /** A pointer that moved less than this many pixels was a click. */
+  const CLICK = 4;
+
+  let canvas: HTMLCanvasElement;
+  let width = $state(0);
+  let height = $state(0);
+  let view: View = $state.raw({ zoom: 7, x: 0, y: 0 });
+  /** The tile under the pointer, and where a drag began. */
+  let at: At | null = $state.raw(null);
+  let from: At | null = $state.raw(null);
+  let pan: { x: number; y: number; view: View; moved: boolean } | null = null;
+
+  const keep = (n: number, most: number) => Math.min(most - 1, Math.max(0, n));
+  /** Outside of the map it is the nearest tile, so a drag may go over the edge. */
+  function tileUnder(event: PointerEvent): At {
+    const x = Math.floor((event.offsetX - view.x) / view.zoom);
+    const y = Math.floor((event.offsetY - view.y) / view.zoom);
+    return [keep(x, WIDTH), keep(y, HEIGHT)];
+  }
+
+  const ends = $derived.by((): [At, At] | null => {
+    if (!tool || !at) return null;
+    if (!from || tool.drag === "tile") return [at, at];
+    if (tool.drag !== "line") return [from, at];
+    const isAcross = Math.abs(at[0] - from[0]) >= Math.abs(at[1] - from[1]);
+    return [from, isAcross ? [at[0], from[1]] : [from[0], at[1]]];
+  });
+  const action = $derived(tool && ends && tool.action(...ends));
+  const answer = $derived.by(() => {
+    void game.turn;
+    return action && quote(game.city, action);
+  });
+  $effect(() => {
+    offer = answer;
+  });
+
+  const mark = $derived.by((): Mark | null => {
+    if (!ends || !action || !answer) return null;
+    const [a, b] = ends;
+    const size =
+      action.do === "build" ? withChanges(game.city.rules).buildings[action.type].size : 1;
+    return { from: a, to: [b[0] + size - 1, b[1] + size - 1], ok: answer.ok };
+  });
+  const tiles = $derived.by(() => {
+    void game.turn;
+    return paint(game.city, layer ? (layers(game.city)[layer] ?? null) : null);
+  });
+  $effect(() => {
+    // The canvas has to be painted again when its size changes.
+    void [width, height];
+    draw(canvas, game.city, tiles, view, mark, chosen);
+  });
+
+  // Only the first finger counts.
+  function down(event: PointerEvent) {
+    if (!event.isPrimary) return;
+    canvas.setPointerCapture(event.pointerId);
+    if (tool && event.button === 0) return void (from = at = tileUnder(event));
+    from = null;
+    pan = { x: event.clientX, y: event.clientY, view, moved: false };
+  }
+  function move(event: PointerEvent) {
+    if (!event.isPrimary) return;
+    at = tileUnder(event);
+    if (!pan) return;
+    const [x, y] = [event.clientX - pan.x, event.clientY - pan.y];
+    pan.moved ||= Math.hypot(x, y) > CLICK;
+    if (pan.moved) view = { ...view, x: pan.view.x + x, y: pan.view.y + y };
+  }
+  function up(event: PointerEvent) {
+    if (!event.isPrimary) return;
+    at = tileUnder(event);
+    if (pan) {
+      const [x, y] = [
+        Math.floor((event.offsetX - view.x) / view.zoom),
+        Math.floor((event.offsetY - view.y) / view.zoom),
+      ];
+      if (!pan.moved && event.button === 0) chosen = inside(x, y) ? tileAt(x, y) : null;
+      pan = null;
+    } else if (from && action) ondone(game.act(action));
+    from = null;
+  }
+  function cancel() {
+    from = pan = null;
+  }
+
+  /** Bigger or smaller, around a point of the screen. */
+  function zoomBy(factor: number, x: number, y: number) {
+    const zoom = Math.min(BIGGEST, Math.max(SMALLEST, view.zoom * factor));
+    const share = zoom / view.zoom;
+    view = { zoom, x: x - (x - view.x) * share, y: y - (y - view.y) * share };
+  }
+  function wheel(event: WheelEvent) {
+    event.preventDefault();
+    zoomBy(Math.exp(-event.deltaY / 300), event.offsetX, event.offsetY);
+    // A drag goes on from here.
+    if (pan) pan = { x: event.clientX, y: event.clientY, view, moved: true };
+  }
+</script>
+
+<svelte:window onkeydown={(event) => event.key === "Escape" && cancel()} />
+
+<div class="map" bind:clientWidth={width} bind:clientHeight={height}>
+  <canvas
+    bind:this={canvas}
+    aria-label="Map of {game.city.name}"
+    onpointerdown={down}
+    onpointermove={move}
+    onpointerup={up}
+    onpointercancel={cancel}
+    onpointerleave={() => (at = null)}
+    onwheel={wheel}
+    oncontextmenu={(event) => event.preventDefault()}
+  ></canvas>
+  <div class="zoom">
+    <button aria-label="Zoom in" onclick={() => zoomBy(1.5, width / 2, height / 2)}>+</button>
+    <button aria-label="Zoom out" onclick={() => zoomBy(1 / 1.5, width / 2, height / 2)}>−</button>
+    {#if at}{at[0]}, {at[1]}{/if}
+  </div>
+</div>
