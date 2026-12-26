@@ -1,6 +1,7 @@
 import type { City, FieldName } from "../sim/city";
 
-export type Time = "day" | "dusk" | "night";
+import type { Time } from "../art/paint";
+export type { Time };
 /** Where the player looks from. `x` and `y` are the tile in the middle of the screen. */
 export type View = {
   x: number;
