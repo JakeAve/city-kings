@@ -9,20 +9,51 @@ import type { Layer, View } from "./index";
 type Color = readonly [r: number, g: number, b: number];
 /** From little to much. */
 const RAMPS: Record<Exclude<Layer, "power" | "growth">, readonly [Color, Color, Color]> = {
-  traffic: [[255, 214, 92], [255, 130, 48], [226, 32, 60]],
-  density: [[120, 200, 255], [92, 112, 246], [128, 40, 214]],
-  pollution: [[214, 196, 92], [186, 112, 34], [120, 44, 16]],
-  landValue: [[150, 226, 190], [28, 182, 160], [0, 104, 178]],
-  crime: [[255, 170, 206], [240, 62, 142], [158, 8, 88]],
-  policeCover: [[150, 196, 255], [70, 132, 255], [24, 62, 214]],
-  fireCover: [[255, 206, 140], [255, 136, 56], [226, 62, 22]],
+  traffic: [
+    [255, 214, 92],
+    [255, 130, 48],
+    [226, 32, 60],
+  ],
+  density: [
+    [120, 200, 255],
+    [92, 112, 246],
+    [128, 40, 214],
+  ],
+  pollution: [
+    [214, 196, 92],
+    [186, 112, 34],
+    [120, 44, 16],
+  ],
+  landValue: [
+    [150, 226, 190],
+    [28, 182, 160],
+    [0, 104, 178],
+  ],
+  crime: [
+    [255, 170, 206],
+    [240, 62, 142],
+    [158, 8, 88],
+  ],
+  policeCover: [
+    [150, 196, 255],
+    [70, 132, 255],
+    [24, 62, 214],
+  ],
+  fireCover: [
+    [255, 206, 140],
+    [255, 136, 56],
+    [226, 62, 22],
+  ],
 };
 const GROWING: Color = [38, 178, 96];
 const SHRINKING: Color = [226, 60, 52];
 const STRONGEST = 0.86;
 
 /** The color of a value from 0 to 255, for a layer and its legend. Alpha is 0 to 1. */
-export function layerColor(layer: Exclude<Layer, "power">, value: number): [number, number, number, number] {
+export function layerColor(
+  layer: Exclude<Layer, "power">,
+  value: number,
+): [number, number, number, number] {
   if (layer === "growth") {
     const off = (value - 128) / 127;
     const strength = Math.min(1, Math.abs(off) * 1.6) * STRONGEST;
@@ -40,7 +71,11 @@ const POWERED: Color = [255, 208, 54];
 const UNPOWERED: Color = [232, 44, 60];
 
 /** Fills a picture one pixel a cell, and says how many tiles a cell is. */
-function fillCells(city: City, layer: Layer, make: (w: number, h: number) => ImageData): [ImageData, number] {
+function fillCells(
+  city: City,
+  layer: Layer,
+  make: (w: number, h: number) => ImageData,
+): [ImageData, number] {
   if (layer === "power") {
     const image = make(WIDTH, HEIGHT);
     for (let i = 0; i < SIZE; i++)
@@ -137,7 +172,12 @@ export function drawMiniMap(pen: CanvasRenderingContext2D, city: City, layer?: L
 }
 
 /** Outlines what the player sees, on a small map of one unit a tile. `width` and `height` are the big map's, in CSS pixels. */
-export function drawMiniView(pen: CanvasRenderingContext2D, view: View, width: number, height: number) {
+export function drawMiniView(
+  pen: CanvasRenderingContext2D,
+  view: View,
+  width: number,
+  height: number,
+) {
   const size = { width, height, density: 1 };
   pen.beginPath();
   for (const [x, y] of [
@@ -154,4 +194,3 @@ export function drawMiniView(pen: CanvasRenderingContext2D, view: View, width: n
   pen.lineWidth = 1;
   pen.stroke();
 }
-

@@ -240,7 +240,14 @@ export function stamp(pen: Pen, sprite: Sprite, x: number, y: number, scale = sp
 }
 
 /** The same, but only the part of it inside `box`. */
-export function stampPart(pen: Pen, sprite: Sprite, x: number, y: number, scale: number, box: Rect) {
+export function stampPart(
+  pen: Pen,
+  sprite: Sprite,
+  x: number,
+  y: number,
+  scale: number,
+  box: Rect,
+) {
   const grow = scale / sprite.scale;
   const { sheet } = sprite;
   if (!sheet) return;

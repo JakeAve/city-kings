@@ -69,7 +69,8 @@ function sees(
   slope: number,
 ): boolean {
   // Slide both along the line of sight onto one axis, and see whether they overlap.
-  const span = (x: number, y: number, n: number) => [x - (y + n) * slope, x + n - y * slope] as const;
+  const span = (x: number, y: number, n: number) =>
+    [x - (y + n) * slope, x + n - y * slope] as const;
   const [a, b] = [span(ax, ay, an), span(bx, by, bn)];
   return a[0] < b[1] - 1e-9 && b[0] < a[1] - 1e-9;
 }
@@ -78,7 +79,8 @@ test("crossings carry each line straight over the other", () => {
   const city = newCity("Test", 1);
   for (let x = 2; x < 12; x++) put(city, at(x, 5), Tile.Rail);
   // Two roads side by side over the same rail, and a wire over one of them.
-  for (const x of [6, 7]) for (let y = 2; y < 10; y++) put(city, at(x, y), y === 5 ? Tile.RoadRail : Tile.Road);
+  for (const x of [6, 7])
+    for (let y = 2; y < 10; y++) put(city, at(x, y), y === 5 ? Tile.RoadRail : Tile.Road);
   for (let x = 2; x < 12; x++) if (x !== 6 && x !== 7) put(city, at(x, 8), Tile.Wire);
   put(city, at(6, 8), Tile.RoadWire);
   for (const x of [6, 7]) {

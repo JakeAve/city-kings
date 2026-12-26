@@ -62,5 +62,7 @@ export const railJoins = (city: Pick<City, "tiles">, i: number) => joins(city.ti
 /** A wire that ends beside a building goes on into it. */
 export function wireJoins({ tiles }: Pick<City, "tiles">, i: number): number {
   const mask = joins(tiles, i, hasWire);
-  return tiles[i] === Tile.Wire && countJoins(mask) < 2 ? mask | around(tiles, i, isBuilding) : mask;
+  return tiles[i] === Tile.Wire && countJoins(mask) < 2
+    ? mask | around(tiles, i, isBuilding)
+    : mask;
 }

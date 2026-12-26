@@ -13,9 +13,7 @@ const WOBBLE = 0.22;
 /** Water at least this deep in, from 0 (land) to 1. One path for each block, in tiles, or null where it has none. */
 export function waterShapes(ground: Uint8Array, from: number): (Path2D | null)[] {
   const wet = (x: number, y: number) =>
-    ground[
-      Math.max(0, Math.min(HEIGHT - 1, y)) * WIDTH + Math.max(0, Math.min(WIDTH - 1, x))
-    ] === 1
+    ground[Math.max(0, Math.min(HEIGHT - 1, y)) * WIDTH + Math.max(0, Math.min(WIDTH - 1, x))] === 1
       ? 1
       : 0;
   /** Blends between the middles of tiles. */
@@ -34,7 +32,8 @@ export function waterShapes(ground: Uint8Array, from: number): (Path2D | null)[]
   for (let y = 0; y < HEIGHT; y++)
     for (let x = 0; x < WIDTH; x++) {
       let around = 0;
-      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) around += wet(x + dx, y + dy);
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++) around += wet(x + dx, y + dy);
       if (!around) continue;
       const path = (shapes[Math.floor(y / BLOCK) * cols + Math.floor(x / BLOCK)] ??= new Path2D());
       if (around === 9) path.rect(x, y, 1, 1);

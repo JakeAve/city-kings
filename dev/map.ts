@@ -87,7 +87,8 @@ function sample(): City {
       }
       const block = (Math.floor(x / 9) * 7 + Math.floor(y / 7) * 13) % 10;
       const kind = block < 5 ? Tile.Homes : block < 8 ? Tile.Shops : Tile.Works;
-      const level = roll < 0.07 ? 0 : Math.max(1, Math.min(4, Math.round(4.4 - far * 4 + random() * 1.4)));
+      const level =
+        roll < 0.07 ? 0 : Math.max(1, Math.min(4, Math.round(4.4 - far * 4 + random() * 1.4)));
       place(city, i, kind, 1, dice(256), level);
     }
   for (let i = 0; i < SIZE; i++) {
@@ -98,9 +99,20 @@ function sample(): City {
     field.data.forEach((_, i) => {
       const [x, y] = [(i % field.w) * field.cell, Math.floor(i / field.w) * field.cell];
       const wave = Math.sin(x / 11 + field.cell) * Math.cos(y / 9) * 0.5 + 0.5;
-      field.data[i] = Math.max(0, 255 * (1.05 - Math.hypot(x - 60, y - 50) / 62) * (0.45 + wave * 0.55));
+      field.data[i] = Math.max(
+        0,
+        255 * (1.05 - Math.hypot(x - 60, y - 50) / 62) * (0.45 + wave * 0.55),
+      );
     });
-  for (const [k, tile] of [Tile.Fire, Tile.Fire, Tile.Fire, Tile.Rubble, Tile.Rubble, Tile.Flood, Tile.Radiation].entries())
+  for (const [k, tile] of [
+    Tile.Fire,
+    Tile.Fire,
+    Tile.Fire,
+    Tile.Rubble,
+    Tile.Rubble,
+    Tile.Flood,
+    Tile.Radiation,
+  ].entries())
     put(city, at(50 + (k % 4), 44 + Math.floor(k / 4)), tile);
   const actors: [ActorKind, number, number, number][] = [
     ["train", 66.5, 40, 0],
@@ -111,7 +123,18 @@ function sample(): City {
     ["ship", 40, 40, 0],
   ];
   for (const [kind, x, y, z] of actors)
-    city.actors.push({ id: city.nextActor++, kind, x, y, z, fromX: x, fromY: y, heading: 0.6, age: 0, memo: [] });
+    city.actors.push({
+      id: city.nextActor++,
+      kind,
+      x,
+      y,
+      z,
+      fromX: x,
+      fromY: y,
+      heading: 0.6,
+      age: 0,
+      memo: [],
+    });
   return city;
 }
 
@@ -148,7 +171,15 @@ addEventListener("resize", fit);
 fit();
 
 /** What a timing script can change: things to do before each frame. */
-const dev = { scene, renderer, before: null as ((now: number) => void) | null, draws: [] as number[], put, place, at };
+const dev = {
+  scene,
+  renderer,
+  before: null as ((now: number) => void) | null,
+  draws: [] as number[],
+  put,
+  place,
+  at,
+};
 Object.assign(window, { dev });
 let miniAt = 0;
 const live = number("robot", 0) > 0;

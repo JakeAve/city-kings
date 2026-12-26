@@ -128,7 +128,13 @@ const DEEP = 1.1;
 function sides(pen: Pen, { town, look }: Stage, x: number, y: number) {
   const { ground } = town.city!;
   const [sin, cos] = [Math.sin(look.yaw), Math.cos(look.yaw)];
-  const quad = (a: [number, number], b: [number, number], z0: number, z1: number, color: string) => {
+  const quad = (
+    a: [number, number],
+    b: [number, number],
+    z0: number,
+    z1: number,
+    color: string,
+  ) => {
     pen.fillStyle = color;
     pen.beginPath();
     for (const [px, py] of [
@@ -140,7 +146,12 @@ function sides(pen: Pen, { town, look }: Stage, x: number, y: number) {
       pen.lineTo(x + px, y + py);
     pen.fill();
   };
-  const side = (length: number, spot: (n: number) => [number, number], tile: (n: number) => number, square: number) => {
+  const side = (
+    length: number,
+    spot: (n: number) => [number, number],
+    tile: (n: number) => number,
+    square: number,
+  ) => {
     const ink = (color: string) => lit(color, look.time, square);
     quad(spot(0), spot(length), -DEEP, 0, ink("#7a5e42"));
     quad(spot(0), spot(length), -DEEP, -0.62, ink("#5f4a38"));
@@ -155,11 +166,21 @@ function sides(pen: Pen, { town, look }: Stage, x: number, y: number) {
   };
   if (Math.abs(sin) > 0.001) {
     const edge = sin > 0 ? WIDTH : 0;
-    side(HEIGHT, (n) => [edge, n], (n) => at(sin > 0 ? WIDTH - 1 : 0, n), 0.15);
+    side(
+      HEIGHT,
+      (n) => [edge, n],
+      (n) => at(sin > 0 ? WIDTH - 1 : 0, n),
+      0.15,
+    );
   }
   if (Math.abs(cos) > 0.001) {
     const edge = cos > 0 ? HEIGHT : 0;
-    side(WIDTH, (n) => [n, edge], (n) => at(n, cos > 0 ? HEIGHT - 1 : 0), 0.4);
+    side(
+      WIDTH,
+      (n) => [n, edge],
+      (n) => at(n, cos > 0 ? HEIGHT - 1 : 0),
+      0.4,
+    );
   }
 }
 
@@ -208,7 +229,8 @@ export function cover(pen: Pen, stage: Stage, i: number, box: Rect, x: number, y
     for (let tx = x0; tx <= x1; tx++) {
       const j = ty * WIDTH + tx;
       const height = town.heights[j]!;
-      if (!height || rank[j]! <= mine || (flatWoods && town.city!.tiles[j] === Tile.Trees)) continue;
+      if (!height || rank[j]! <= mine || (flatWoods && town.city!.tiles[j] === Tile.Trees))
+        continue;
       const far = (tx - col) * dx + (ty - row) * dy;
       if (height > (far - 2) * rise) front.add(plot[j]!);
     }

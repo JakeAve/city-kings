@@ -44,7 +44,8 @@ const box = (
   color: string,
   extra: Partial<Solid> = {},
 ): Solid => ({ x, y, w, d, z0, z1, color, ...extra });
-const range = <T>(n: number, make: (i: number) => T) => Array.from({ length: n }, (_, i) => make(i));
+const range = <T>(n: number, make: (i: number) => T) =>
+  Array.from({ length: n }, (_, i) => make(i));
 
 const LEAVES = ["#44602f", "#527038", "#3a5530", "#5f7436", "#4a6734"];
 const PINES = ["#2f4a33", "#36533a", "#2b432f"];
@@ -94,7 +95,15 @@ export const RUBBLE = range(6, (n) => {
     const d = 0.09 + roll(i * 4 + 1) * 0.12;
     const x = 0.04 + (i % 4) * 0.23 + roll(i * 4 + 2) * (0.22 - w);
     const y = 0.04 + Math.floor(i / 4) * 0.23 + roll(i * 4 + 3) * (0.22 - d);
-    return box(x, y, w, d, 0, 0.03 + roll(i + 90) ** 2 * 0.17, SCRAPS[Math.floor(roll(i + 120) * 5)]!);
+    return box(
+      x,
+      y,
+      w,
+      d,
+      0,
+      0.03 + roll(i + 90) ** 2 * 0.17,
+      SCRAPS[Math.floor(roll(i + 120) * 5)]!,
+    );
   });
   return pieceOf(scene({ solids: solids.filter((_, i) => roll(i + 150) < 0.8) }));
 });
@@ -189,7 +198,9 @@ export const CARS = PAINTS.map((color) =>
   pieceOf(
     scene({
       solids: [
-        box(-HALF_LONG, -HALF_WIDE, HALF_LONG * 2, HALF_WIDE * 2, 0.012, 0.05, color, { kind: "car" }),
+        box(-HALF_LONG, -HALF_WIDE, HALF_LONG * 2, HALF_WIDE * 2, 0.012, 0.05, color, {
+          kind: "car",
+        }),
         box(-0.055, -HALF_WIDE + 0.008, 0.105, HALF_WIDE * 2 - 0.016, 0.05, 0.085, "#2c3440", {
           kind: "car",
         }),

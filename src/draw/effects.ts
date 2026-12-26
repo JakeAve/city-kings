@@ -4,7 +4,16 @@ import { actorModel } from "../art";
 import type { Model, Place } from "../art/model";
 import { LIGHT, project } from "../art/paint";
 import { WIDTH } from "../balance";
-import { type Actor, type ActorKind, at, type City, inside, isBuilding, isZone, Tile } from "../sim/city";
+import {
+  type Actor,
+  type ActorKind,
+  at,
+  type City,
+  inside,
+  isBuilding,
+  isZone,
+  Tile,
+} from "../sim/city";
 import { meet, type Rect } from "./camera";
 import { along, type Car } from "./cars";
 import { hash, type Pen, shine } from "./light";
@@ -84,7 +93,8 @@ export function drawCars(frame: Frame, cars: Car[], zoom: number) {
     for (const { place, heading, spot } of shown) {
       if (isHidden(stage, ...place)) continue;
       // White if it comes toward the viewer.
-      const toward = Math.cos(heading) * Math.sin(look.yaw) + Math.sin(heading) * Math.cos(look.yaw);
+      const toward =
+        Math.cos(heading) * Math.sin(look.yaw) + Math.sin(heading) * Math.cos(look.yaw);
       pen.globalAlpha = 0.85 * lamps;
       pen.fillStyle = toward > 0 ? HEAD : TAIL;
       pen.fillRect(x + spot[0] - size / 2, y + spot[1] - size / 2, size, size);
@@ -143,7 +153,15 @@ export function drawActors(frame: Frame, actors: Actor[], between: number) {
     const [px, py] = project(look, ...place);
     if (place[2] > 0.1) {
       // Its shadow, straight below. Fainter the higher it flies.
-      shine(pen, "#0a0c14", x + px, y + deep, look.scale * 0.6, 0.45 / (1 + place[2] * 0.3), Math.sin(look.pitch));
+      shine(
+        pen,
+        "#0a0c14",
+        x + px,
+        y + deep,
+        look.scale * 0.6,
+        0.45 / (1 + place[2] * 0.3),
+        Math.sin(look.pitch),
+      );
       pen.globalAlpha = 1;
     }
     const piece = pieceOf(actorModel(actor.kind, actor.age));
@@ -171,7 +189,14 @@ function smoke(
   { pen, stage, now }: Frame,
   px: number,
   py: number,
-  { color, seed, rise, wide, strength, puffs = 6 }: { color: string; seed: number; rise: number; wide: number; strength: number; puffs?: number },
+  {
+    color,
+    seed,
+    rise,
+    wide,
+    strength,
+    puffs = 6,
+  }: { color: string; seed: number; rise: number; wide: number; strength: number; puffs?: number },
 ) {
   const { scale } = stage.look;
   for (let n = 0; n < puffs; n++) {
@@ -179,7 +204,16 @@ function smoke(
     const sway = Math.sin(now / 1700 + n * 2.1 + seed) * 0.08;
     const cx = px + (t ** 1.4 * rise * 0.55 + sway * t) * scale;
     const cy = py - t * rise * scale * Math.max(0.35, Math.cos(stage.look.pitch));
-    shine(pen, color, cx, cy, scale * wide * (0.35 + t * 1.1), strength * Math.min(1, t * 7) * (1 - t), 1, "smoke");
+    shine(
+      pen,
+      color,
+      cx,
+      cy,
+      scale * wide * (0.35 + t * 1.1),
+      strength * Math.min(1, t * 7) * (1 - t),
+      1,
+      "smoke",
+    );
   }
   pen.globalAlpha = 1;
 }
@@ -200,7 +234,15 @@ export function drawFires(frame: Frame, city: City) {
   for (const { spot, i } of burning) {
     const beat = 0.75 + 0.25 * Math.sin(now / 90 + i) * Math.sin(now / 57 + i * 2);
     pen.globalCompositeOperation = "lighter";
-    shine(pen, "#ff6a1e", x + spot[0], y + spot[1], scale * 1.5, (0.28 + 0.4 * lamps) * beat, Math.sin(look.pitch));
+    shine(
+      pen,
+      "#ff6a1e",
+      x + spot[0],
+      y + spot[1],
+      scale * 1.5,
+      (0.28 + 0.4 * lamps) * beat,
+      Math.sin(look.pitch),
+    );
     pen.globalAlpha = 1;
     pen.globalCompositeOperation = "source-over";
   }
@@ -211,8 +253,10 @@ export function drawFires(frame: Frame, city: City) {
       const [ox, oy] = project(look, dx * 0.75, 0);
       const px = x + spot[0] + ox;
       const py = y + spot[1] + oy + dy * scale * Math.sin(look.pitch) * 0.8;
-      const beat = Math.sin(now / 110 + n * 1.9 + i) * 0.5 + Math.sin(now / 63 + n * 3.1 + i * 2) * 0.5;
-      const high = scale * (0.42 + 0.2 * hash(i, n + 9) + 0.12 * beat) * (0.45 + 0.55 * Math.cos(look.pitch));
+      const beat =
+        Math.sin(now / 110 + n * 1.9 + i) * 0.5 + Math.sin(now / 63 + n * 3.1 + i * 2) * 0.5;
+      const high =
+        scale * (0.42 + 0.2 * hash(i, n + 9) + 0.12 * beat) * (0.45 + 0.55 * Math.cos(look.pitch));
       const lean = scale * 0.07 * Math.sin(now / 170 + n + i);
       FLAMES.forEach((color, k) => {
         const [w, h] = [scale * (0.15 - k * 0.042), high * (1 - k * 0.27)];
@@ -221,7 +265,14 @@ export function drawFires(frame: Frame, city: City) {
         pen.moveTo(px + lean, py - h);
         pen.bezierCurveTo(px + w * 0.4, py - h * 0.6, px + w * 1.3, py - h * 0.3, px + w * 0.6, py);
         pen.quadraticCurveTo(px, py + w * 0.5, px - w * 0.6, py);
-        pen.bezierCurveTo(px - w * 1.3, py - h * 0.3, px - w * 0.4, py - h * 0.6, px + lean, py - h);
+        pen.bezierCurveTo(
+          px - w * 1.3,
+          py - h * 0.3,
+          px - w * 0.4,
+          py - h * 0.6,
+          px + lean,
+          py - h,
+        );
         pen.fill();
       });
     }
@@ -250,7 +301,9 @@ function chimneys(model: Model) {
       if (s.z1 < highest * 0.9) continue;
       const place: Place = [s.x + s.w / 2, s.y + s.d / 2, s.z1];
       // The parts of one stack stand on each other.
-      const same = found.find((f) => Math.hypot(f.place[0] - place[0], f.place[1] - place[1]) < 0.15);
+      const same = found.find(
+        (f) => Math.hypot(f.place[0] - place[0], f.place[1] - place[1]) < 0.15,
+      );
       if (same) same.place[2] = Math.max(same.place[2], place[2]);
       else found.push({ place, wide: s.r1 ? s.r1 * 2 : s.w });
     }
@@ -368,7 +421,11 @@ export function drawRadiation({ pen, stage, box, x, y, now }: Frame, city: City)
 
 const NEEDS_NONE: readonly number[] = [Tile.Park, Tile.Coal, Tile.Nuclear];
 /** A blinking bolt over every plot that is waiting for power. From far away, over only some of them. */
-export function drawUnpowered({ pen, stage, box, x, y, density, now }: Frame, city: City, zoom: number) {
+export function drawUnpowered(
+  { pen, stage, box, x, y, density, now }: Frame,
+  city: City,
+  zoom: number,
+) {
   if (now % 1200 > 850) return;
   const { look } = stage;
   const size = Math.max(9, Math.min(24, zoom * 0.42)) * density;
@@ -376,7 +433,8 @@ export function drawUnpowered({ pen, stage, box, x, y, density, now }: Frame, ci
   const gap = Math.max(1, Math.ceil((size * 1.3) / look.scale));
   for (let i = 0; i < city.tiles.length; i++) {
     const tile = city.tiles[i]!;
-    if (city.powered[i] || city.plot[i] !== i || !isBuilding(tile) || NEEDS_NONE.includes(tile)) continue;
+    if (city.powered[i] || city.plot[i] !== i || !isBuilding(tile) || NEEDS_NONE.includes(tile))
+      continue;
     const [col, row] = [i % WIDTH, Math.floor(i / WIDTH)];
     const side = city.side[i]!;
     if (side < 3 && (col % gap || row % gap)) continue;

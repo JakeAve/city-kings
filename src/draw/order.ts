@@ -3,8 +3,7 @@
 import { WIDTH } from "../balance";
 
 /** Which corner of the map is at the back. The order only changes when this does. */
-export const quarterOf = (yaw: number) =>
-  (Math.sin(yaw) < 0 ? 1 : 0) + (Math.cos(yaw) < 0 ? 2 : 0);
+export const quarterOf = (yaw: number) => (Math.sin(yaw) < 0 ? 1 : 0) + (Math.cos(yaw) < 0 ? 2 : 0);
 
 /**
  * Every plot (by its top left tile), back to front. A plot comes after whatever owns the tiles along its two back edges.
@@ -38,10 +37,8 @@ export function orderPlots(plot: Uint16Array, side: Uint8Array, quarter: number)
         const backX = flipX ? x + n : x - 1;
         const backY = flipY ? y + n : y - 1;
         const before = stack.length;
-        if (backX >= 0 && backX < WIDTH)
-          for (let k = 0; k < n; k++) wait((y + k) * WIDTH + backX);
-        if (backY >= 0 && backY < height)
-          for (let k = 0; k < n; k++) wait(backY * WIDTH + x + k);
+        if (backX >= 0 && backX < WIDTH) for (let k = 0; k < n; k++) wait((y + k) * WIDTH + backX);
+        if (backY >= 0 && backY < height) for (let k = 0; k < n; k++) wait(backY * WIDTH + x + k);
         if (stack.length > before) continue;
         done[p] = 1;
         out[count++] = p;

@@ -7,7 +7,16 @@
 import type { Model } from "../art/model";
 import { type Look, project, type Time } from "../art/paint";
 import { at, type City, type FieldName, inside, xOf, yOf } from "../sim/city";
-import { boxAround, groundIn, lookOf, originOf, placeAt, type Rect, type Size, tileAt } from "./camera";
+import {
+  boxAround,
+  groundIn,
+  lookOf,
+  originOf,
+  placeAt,
+  type Rect,
+  type Size,
+  tileAt,
+} from "./camera";
 import { Traffic } from "./cars";
 import {
   drawActors,
@@ -151,7 +160,11 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
     ground.prepare(look, box, 0, Infinity);
     const found = standing(draftStage, box);
     const before = performance.now();
-    const done = freshenSome(draftStage, found, before + (draftOf || otherWork ? Math.max(LEAST, FRAME - otherWork) : FIRST));
+    const done = freshenSome(
+      draftStage,
+      found,
+      before + (draftOf || otherWork ? Math.max(LEAST, FRAME - otherWork) : FIRST),
+    );
     const after = performance.now();
     paintCity(draftPen, draftStage, found, box, x, y, true);
     otherWork = performance.now() - after + before - start;
@@ -189,8 +202,7 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
         still.end();
       }
       if (now - movedAt > SETTLE) {
-        if (!still.stage)
-          still.begin({ town, ground, look, sprites: stillSprites, faded });
+        if (!still.stage) still.begin({ town, ground, look, sprites: stillSprites, faded });
         still.work(box, performance.now() + (still.covers(box) ? SPARE : HURRY));
       }
 

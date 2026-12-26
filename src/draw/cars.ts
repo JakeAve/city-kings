@@ -28,7 +28,11 @@ const JAM = 0.75;
 const TRIES = 80;
 
 /** Where a car is in its tile and which way it faces, driving on the right. */
-export function along(from: number, to: number, t: number): [x: number, y: number, heading: number] {
+export function along(
+  from: number,
+  to: number,
+  t: number,
+): [x: number, y: number, heading: number] {
   const [fx, fy] = WAYS[from]!;
   const [tx, ty] = WAYS[to]!;
   // It drives in away from the side it came by, and its right hand is a quarter turn clockwise of that.
@@ -87,7 +91,8 @@ export class Traffic {
       car.part += seconds * SPEED * (1 - JAM * load);
       if (car.part < 1) return roadJoins(city, car.tile) > 0;
       const next = beside(car.tile, car.to);
-      if (next < 0 || !joined(roadJoins(city, next), (car.to + 2) % 4) || !inView(next)) return false;
+      if (next < 0 || !joined(roadJoins(city, next), (car.to + 2) % 4) || !inView(next))
+        return false;
       // Where there are too many for the traffic, some have arrived.
       if (count[next]! > busy(next) * CROWD + 0.6 && Math.random() < 0.5) return false;
       const from = (car.to + 2) % 4;

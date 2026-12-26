@@ -120,12 +120,20 @@ export class Still {
 
   draw(pen: CanvasRenderingContext2D, box: Rect, x: number, y: number) {
     for (const { canvas, ready, col, row } of this.chunks.values()) {
-      if (ready && meet(boxOf(col, row), box)) pen.drawImage(canvas, col * CHUNK + x, row * CHUNK + y);
+      if (ready && meet(boxOf(col, row), box))
+        pen.drawImage(canvas, col * CHUNK + x, row * CHUNK + y);
     }
   }
 }
 
 function blank(): Chunk {
   const canvas = new OffscreenCanvas(CHUNK, CHUNK);
-  return { col: 0, row: 0, canvas, pen: canvas.getContext("2d", { alpha: false })!, dirty: null, ready: false };
+  return {
+    col: 0,
+    row: 0,
+    canvas,
+    pen: canvas.getContext("2d", { alpha: false })!,
+    dirty: null,
+    ready: false,
+  };
 }

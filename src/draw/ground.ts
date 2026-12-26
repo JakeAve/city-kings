@@ -55,7 +55,13 @@ const areaOf = ({ level, col, row }: Pick<Chunk, "level" | "col" | "row">): Rect
 };
 const topDown = (level: number, time: Time): Look => {
   const scale = LEVELS[level]!;
-  return { yaw: 0, pitch: Math.PI / 2, scale, time, band: scale < 48 ? "far" : scale < 160 ? "mid" : "near" };
+  return {
+    yaw: 0,
+    pitch: Math.PI / 2,
+    scale,
+    time,
+    band: scale < 48 ? "far" : scale < 160 ? "mid" : "near",
+  };
 };
 
 export class GroundMap {
@@ -231,7 +237,12 @@ export class GroundMap {
     };
     const inTiles = (each: Pen, x = 0, y = 0) =>
       each.setTransform(scale, 0, 0, scale, ox + x * scale, oy + y * scale);
-    const isShown = (s: { left: number; top: number; width: number; height: number }, x: number, y: number, k = 1) =>
+    const isShown = (
+      s: { left: number; top: number; width: number; height: number },
+      x: number,
+      y: number,
+      k = 1,
+    ) =>
       s.width > 0 &&
       ox + x * scale + s.left * k < left + width &&
       ox + x * scale + (s.left + s.width) * k > left &&
@@ -318,7 +329,13 @@ export class GroundMap {
           pen.fillStyle = lit(s.color, time, s.z0 > 0.08 ? 0.75 : 0.45);
           pen.beginPath();
           const r = (s.z0 > 0.08 ? 0.7 : 1) * (s.w / 2);
-          pen.arc(ox + (x + s.x + s.w / 2) * scale, oy + (y + s.y + s.d / 2) * scale, r * scale, 0, 7);
+          pen.arc(
+            ox + (x + s.x + s.w / 2) * scale,
+            oy + (y + s.y + s.d / 2) * scale,
+            r * scale,
+            0,
+            7,
+          );
           pen.fill();
         }
       });

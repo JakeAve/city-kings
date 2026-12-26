@@ -136,7 +136,8 @@ export class Town {
         if (tile === Tile.Coal || tile === Tile.Nuclear || (tile === Tile.Works && level[i]! > 2))
           this.smoking.push(i);
       }
-      if (tile === Tile.Road || tile === Tile.RoadRail || tile === Tile.RoadWire) this.roads.push(i);
+      if (tile === Tile.Road || tile === Tile.RoadRail || tile === Tile.RoadWire)
+        this.roads.push(i);
       if (tile === Tile.Flood || (tile === Tile.Empty && ground[i] === Ground.Water))
         this.waters.push(i);
     }

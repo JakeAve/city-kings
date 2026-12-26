@@ -80,8 +80,7 @@ export function groundIn(look: Look, box: Rect): Rect {
 export const boxAround = (look: Look, area: Rect): Rect =>
   around(corners(area).map(([x, y]) => project(look, x, y)));
 
-export const meet = (a: Rect, b: Rect) =>
-  a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+export const meet = (a: Rect, b: Rect) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
 export const union = (a: Rect | null, b: Rect): Rect =>
   a
     ? {

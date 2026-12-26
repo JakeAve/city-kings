@@ -14,7 +14,16 @@ const NOT_OK = "#ff4d5e";
 const CLEAR = "#ffb02e";
 
 /** Fills these tiles, and draws a line around the outside of them all. */
-function outline(pen: Pen, look: Look, x: number, y: number, tiles: number[], color: string, fill: number, width: number) {
+function outline(
+  pen: Pen,
+  look: Look,
+  x: number,
+  y: number,
+  tiles: number[],
+  color: string,
+  fill: number,
+  width: number,
+) {
   const all = new Set(tiles);
   const spot = (tx: number, ty: number): [number, number] => {
     const [px, py] = project(look, tx, ty);
@@ -24,7 +33,12 @@ function outline(pen: Pen, look: Look, x: number, y: number, tiles: number[], co
   const edge = new Path2D();
   for (const i of all) {
     const [col, row] = [i % WIDTH, Math.floor(i / WIDTH)];
-    const corners = [spot(col, row), spot(col + 1, row), spot(col + 1, row + 1), spot(col, row + 1)];
+    const corners = [
+      spot(col, row),
+      spot(col + 1, row),
+      spot(col + 1, row + 1),
+      spot(col, row + 1),
+    ];
     corners.forEach((c, n) => (n ? area.lineTo(...c) : area.moveTo(...c)));
     area.closePath();
     for (let way = 0; way < 4; way++) {
@@ -87,7 +101,8 @@ export function drawMarks(
       const [px, py] = project(look, first % WIDTH, Math.floor(first / WIDTH));
       ghostModel(pen, look, x + px, y + py, ghost.model);
     }
-  } else if (hover != null) outline(pen, look, x, y, plotTiles(city, hover), POINT, 0.16, line * 0.75);
+  } else if (hover != null)
+    outline(pen, look, x, y, plotTiles(city, hover), POINT, 0.16, line * 0.75);
 }
 
 function ghostModel(pen: Pen, look: Look, x: number, y: number, model: Model) {

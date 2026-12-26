@@ -49,8 +49,7 @@ function strip(pen: Pen, mask: number, half: number) {
     return;
   }
   for (let way = 0; way < 4; way++)
-    if (joined(mask, way))
-      turned(pen, way, () => pen.fillRect(0.5 - half, 0, half * 2, 0.5));
+    if (joined(mask, way)) turned(pen, way, () => pen.fillRect(0.5 - half, 0, half * 2, 0.5));
   if (countJoins(mask) > 2) pen.fillRect(0.5 - half, 0.5 - half, half * 2, half * 2);
   else if (countJoins(mask) < 2) {
     pen.beginPath();
