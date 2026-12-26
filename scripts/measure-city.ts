@@ -31,7 +31,7 @@ type Job = {
   years: number;
   habits: Habits;
   difficulty?: Difficulty;
-  /** The disasters that always come, by year, in place of the usual dice. */
+  /** Disasters that always come, by year, on top of the usual dice. */
   strikes?: Record<number, Disaster>;
 };
 type Life = {
@@ -52,19 +52,17 @@ const TRIALS: Record<string, Habits> = {
   "no police": { police: false },
   "no fire stations": { fire: false },
   "no rail": { rail: false },
-  "roads get 50%": { roads: 50 },
   "roads get 0%": { roads: 0 },
   "tax always 4%": { tax: 4 },
-  "tax always 7%": { tax: 7 },
   "tax always 12%": { tax: 12 },
 };
 const strikes = { 8: "fire", 14: "fire", 20: "earthquake", 26: "fire", 32: "fire" } as const;
 /** Only the groups that start with this are played, if it is given. */
 const ONLY = process.argv[2] ?? "";
 const JOBS: Job[] = [
-  ...seeds(6, { group: "careful, easy", years: 70, habits: CAREFUL }),
-  ...seeds(3, { group: "careful, medium", years: 70, habits: CAREFUL, difficulty: 1 }),
-  ...seeds(4, { group: "careful, hard", years: 70, habits: CAREFUL, difficulty: 2 }),
+  ...seeds(4, { group: "careful, easy", years: 70, habits: CAREFUL }),
+  ...seeds(2, { group: "careful, medium", years: 70, habits: CAREFUL, difficulty: 1 }),
+  ...seeds(3, { group: "careful, hard", years: 70, habits: CAREFUL, difficulty: 2 }),
   ...seeds(3, { group: "careless, easy", years: 40, habits: CARELESS }),
   ...seeds(3, { group: "greedy, easy", years: 40, habits: GREEDY }),
   ...Object.entries(TRIALS).flatMap(([group, change]) =>
@@ -76,7 +74,6 @@ function live({ seed, years, habits, difficulty, strikes: due }: Job): Life {
   const city = newCity("Robot", seed, difficulty);
   makeLand(city);
   wake(city);
-  if (due) city.disasters = false;
   const play = robot(city, habits);
   const people: number[] = [];
   const first: Life["first"] = {};

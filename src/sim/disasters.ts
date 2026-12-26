@@ -15,6 +15,8 @@ import {
   MELTDOWN_SPREAD,
   MONSTER,
   MONSTER_POLLUTION,
+  NEGLECT_COVER,
+  NEGLECT_FIRES,
   PLANE,
   QUAKE_BURNS,
   QUAKE_TRIES,
@@ -103,9 +105,7 @@ const STRIKES: Record<Disaster, (city: City) => boolean> = {
         tilesWhere((t) => burns(city.tiles[t]!)),
       );
     if (i === undefined) return false;
-    tell(city, `Fire has broken out in ${nameAt(city, i)}.`, "danger", i);
-    // It has spread a little by the time it is seen, or it might go out at once.
-    for (const each of [i, ...beside(i)]) burn(city, each);
+    ignite(city, i);
     return true;
   },
 
@@ -208,6 +208,12 @@ const STRIKES: Record<Disaster, (city: City) => boolean> = {
   },
 };
 
+function ignite(city: City, i: number) {
+  tell(city, `Fire has broken out in ${nameAt(city, i)}.`, "danger", i);
+  // It has spread a little by the time it is seen, or it might go out at once.
+  for (const each of [i, ...beside(i)]) burn(city, each);
+}
+
 /** A place on the map about `distance` away, in the most open of a few directions. */
 function placeNear(city: City, x: number, y: number, distance: number): [number, number] {
   let best: [number, number] = [x, y];
@@ -299,8 +305,15 @@ export function stepDisasters(city: City): void {
       if (chance(city, MELTDOWN_ODDS[city.difficulty])) meltDown(city, i);
     }
   }
-  if (!city.disasters || !chance(city, DISASTER_ODDS[city.difficulty])) return;
-  if (city.people < DISASTER_PEOPLE || !buildings(city).length) return;
+  if (!city.disasters || city.people < DISASTER_PEOPLE) return;
+  const spot = dice(city, SIZE);
+  if (
+    isBuilding(tiles[spot]!) &&
+    readField(city.fields.fireCover, xOf(spot), yOf(spot)) <= NEGLECT_COVER &&
+    chance(city, NEGLECT_FIRES)
+  )
+    ignite(city, spot);
+  if (!chance(city, DISASTER_ODDS[city.difficulty]) || !buildings(city).length) return;
   const disaster = anyDisaster(city);
   if (disaster !== "monster" || pollutionOf(city) > MONSTER_POLLUTION) strike(city, disaster);
 }

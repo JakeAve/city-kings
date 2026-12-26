@@ -45,6 +45,8 @@ export const SHOPS_CENTER = 64;
 export const SHOPS_CENTER_SLOPE = 4;
 /** Homes don't grow where pollution is above this. */
 export const HOMES_MAX_POLLUTION = 128;
+/** Homes and Shops don't grow where crime is above this. */
+export const MAX_CRIME = 150;
 /** Homes need this much density around them to go past houses. */
 export const FLATS_DENSITY = 20;
 /** Land value that Shops need to grow out of each level. */
@@ -81,7 +83,7 @@ export const CAPS = { homes: 500, shops: 100, works: 70 } as const;
 // Trips
 /** How far a lot or station can be from its road or rail, in tiles. */
 export const ROAD_REACH = 3;
-export const TRIP_MOVES = 30;
+export const TRIP_MOVES = 36;
 /** Extra moves lost at a dead end. */
 export const DEAD_END_MOVES = 3;
 /** Units on a 3x3 patch that send out a trip every step. Less sends fewer. */
@@ -124,8 +126,9 @@ export const VALUE_BASE = 28;
 export const VALUE_SLOPE = 6;
 export const MAX_DISTANCE = 32;
 export const VALUE_MAX = 250;
-export const VALUE_CRIME = 190;
-export const VALUE_CRIME_LOSS = 20;
+/** Crime above VALUE_CRIME takes this much off the land value for each point. */
+export const VALUE_CRIME = 100;
+export const VALUE_CRIME_LOSS = 0.4;
 export const CRIME_BASE = 128;
 export const CRIME_TOP = 300;
 export const CRIME_MAX = 250;

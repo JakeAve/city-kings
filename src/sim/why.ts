@@ -29,6 +29,7 @@ const LIMITS: Record<Limit, string> = {
   road: "No road or rail within 3 tiles.",
   trips: "Trips from here don't get anywhere. It needs the other zones closer by road.",
   pollution: "Too much pollution for more homes.",
+  crime: "Too much crime to grow. A police station nearby would help.",
   density: "Too few neighbors for apartments. Fill in the area around it.",
   value: "The land isn't worth enough for bigger shops.",
 };

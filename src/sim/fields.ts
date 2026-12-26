@@ -165,7 +165,7 @@ export function measureLandValue(city: City) {
       (VALUE_BASE - distanceTo(center, x, y)) * VALUE_SLOPE +
       green -
       pollution.data[n]! -
-      (crime.data[n]! > VALUE_CRIME ? VALUE_CRIME_LOSS : 0);
+      Math.max(0, crime.data[n]! - VALUE_CRIME) * VALUE_CRIME_LOSS;
     landValue.data[n] = Math.max(1, Math.min(VALUE_MAX, value));
   }
 }
