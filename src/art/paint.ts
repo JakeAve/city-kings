@@ -157,31 +157,30 @@ function poolsOf(model: Model, look: Look): Glow[] {
     }
   return glows;
 }
-function halosOf(model: Model, look: Look): Glow[] {
+/** A halo also says where its light is on the plot. */
+type Halo = Glow & { place: Place };
+function halosOf(model: Model, look: Look): Halo[] {
   const { lamps } = LIGHT[look.time];
   if (!lamps) return [];
   const solids = model.solids.filter((s) => shown(s, look.band));
-  const out: Glow[] = [];
-  const halo = (color: string, at: Point, r: number, strength: number) =>
-    out.push({ color, at, r: Math.max(look.scale * r, 7), strength: strength * lamps, squash: 1 });
+  const out: Halo[] = [];
+  const halo = (color: string, place: Place, size: number, strength: number) => {
+    const [at, r] = [project(look, ...place), Math.max(look.scale * size, 7)];
+    out.push({ color, place, at, r, strength: strength * lamps, squash: 1 });
+  };
   const yaw = look.yaw + (look.heading ?? 0);
   for (const s of solids) {
     if (!s.glow) continue;
     if (s.bowl) {
       for (const f of faces(s))
         if (f.shines && f.normal[0] * Math.sin(yaw) + f.normal[1] * Math.cos(yaw) > 0)
-          halo(s.glow, project(look, ...middle(f.points)), 0.4, 0.5);
+          halo(s.glow, middle(f.points), 0.4, 0.5);
       continue;
     }
     if (!inSight(s, solids, look)) continue;
     const [cx, cy, long] = [s.x + s.w / 2, s.y + s.d / 2, Math.max(s.w, s.d)];
     if (long < 1 || s.round) {
-      halo(
-        s.glow,
-        project(look, cx, cy, s.z1),
-        Math.min(s.round ? 1 : 0.5, s.w * 1.2),
-        long < 1 ? 1 : 0.6,
-      );
+      halo(s.glow, [cx, cy, s.z1], Math.min(s.round ? 1 : 0.5, s.w * 1.2), long < 1 ? 1 : 0.6);
       continue;
     }
     // A long lit wall glows all along, not in one ball.
@@ -195,7 +194,7 @@ function halosOf(model: Model, look: Look): Glow[] {
           ? [s.x + s.w * u, near(Math.cos(yaw), s.y, s.d)]
           : [near(Math.sin(yaw), s.x, s.w), s.y + s.d * u];
       const at: Place = [x, y, (s.z0 + s.z1) / 2];
-      if (clear(at, s, solids, look)) halo(s.glow, project(look, ...at), 0.5, 0.35);
+      if (clear(at, s, solids, look)) halo(s.glow, at, 0.5, 0.35);
     }
   }
   return out;
@@ -292,6 +291,18 @@ export function isOver(model: Model, look: Look, spot: Point): boolean {
  * added (`lighter`) under and over the bodies.
  */
 export type Part = "ground" | "shadow" | "pools" | "body" | "halos";
+
+/** The halos of only those lights that are in sight, for a plot that is partly behind another. `dim` weakens them all. */
+export function paintHalos(
+  pen: Pen,
+  model: Model,
+  look: Look,
+  isSeen: (place: Place) => boolean,
+  dim: number,
+): void {
+  for (const h of halosOf(model, look))
+    if (isSeen(h.place)) shine(pen, { ...h, strength: h.strength * dim });
+}
 
 /** Paints one part with the plot's top left at the pen's 0, 0. */
 export function paint(pen: Pen, model: Model, look: Look, part: Part): void {
