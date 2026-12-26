@@ -8,24 +8,33 @@
   import type { Game, Speed } from "./game.svelte";
   import Icon from "./Icon.svelte";
   import Logo from "./Logo.svelte";
+  import type { MapState } from "./map.svelte";
   import { count, DISASTER_NAMES, dollars, MONTHS } from "./text";
 
   let {
     game,
+    map,
     saving,
     showNotSaved,
     keepCopy,
     leave,
     showBudget,
+    showReport,
+    showGraphs,
+    showNews,
     showOptions,
     showKeys,
   }: {
     game: Game;
+    map: MapState;
     saving: Autosave["state"];
     showNotSaved: () => void;
     keepCopy: () => void;
     leave: () => void;
     showBudget: () => void;
+    showReport: () => void;
+    showGraphs: () => void;
+    showNews: () => void;
     showOptions: () => void;
     showKeys: () => void;
   } = $props();
@@ -69,22 +78,24 @@
     <strong>{MONTHS[date.month]} {date.year}</strong>
     <span class="muted">{game.speed ? "" : "Paused"}</span>
   </div>
-  <button type="button" class="stat funds" title={tooltip("budget")} onclick={showBudget}>
+  <button type="button" class="stat opens funds" title={tooltip("budget")} onclick={showBudget}>
     <strong>{dollars(game.live.funds)}</strong>
     <span class="muted">Budget</span>
   </button>
-  <div class="stat people" title="People, and what a city of that size is called">
+  <button type="button" class="stat opens people" title={tooltip("graphs")} onclick={showGraphs}>
     <strong>{count(game.live.people)} <span class="unseen">people</span></strong>
     <span class="muted">{classOf(game.live.people)}</span>
-  </div>
-  {#if game.live.report}
-    <div class="stat score">
-      <strong>{count(game.live.report.score)}</strong>
-      <span class="muted">Score</span>
-    </div>
-  {/if}
+  </button>
+  <button type="button" class="stat opens" title={tooltip("report")} onclick={showReport}>
+    <strong>{game.live.report ? count(game.live.report.score) : "–"}</strong>
+    <span class="muted">Score</span>
+  </button>
 
-  <Demand demand={{ ...game.live.demand }} />
+  <Demand
+    demand={{ ...game.live.demand }}
+    needs={{ ...game.live.needs }}
+    pick={(tool) => map.tool !== tool && map.pick(tool)}
+  />
 
   <div class="segments speed" role="group" aria-label="Speed">
     <button
@@ -149,6 +160,13 @@
     <Icon name="menu" />
   </button>
   <div class="panel over menu" id="menu" popover bind:this={menu}>
+    <button type="button" class="button small ghost" onclick={from(menu, showReport)}>
+      City report
+    </button>
+    <button type="button" class="button small ghost" onclick={from(menu, showGraphs)}>
+      Graphs
+    </button>
+    <button type="button" class="button small ghost" onclick={from(menu, showNews)}>News</button>
     <button type="button" class="button small ghost" onclick={from(menu, showOptions)}>
       Options
     </button>
@@ -224,6 +242,9 @@
 
   .funds {
     min-width: 6.5rem;
+  }
+
+  .opens {
     padding: var(--space-1) var(--space-2);
     border: var(--border-width) solid var(--color-border);
     border-radius: var(--radius-md);
@@ -234,7 +255,7 @@
     cursor: pointer;
   }
 
-  .funds:hover {
+  .opens:hover {
     background: var(--color-surface-raised);
   }
 

@@ -24,9 +24,20 @@
     },
     {
       name: "City",
-      rows: (["pause", "speed-1", "speed-2", "speed-3", "speed-4", "budget", "keys"] as const).map(
-        command,
-      ),
+      rows: (
+        [
+          "pause",
+          "speed-1",
+          "speed-2",
+          "speed-3",
+          "speed-4",
+          "budget",
+          "report",
+          "graphs",
+          "news",
+          "keys",
+        ] as const
+      ).map(command),
     },
   ];
 </script>

@@ -40,6 +40,9 @@ export const COMMANDS = {
   layer: { label: "Next map layer", keys: ["v"] },
   time: { label: "Day, dusk or night", keys: ["y"] },
   budget: { label: "Budget", keys: ["m"] },
+  report: { label: "City report", keys: ["7"] },
+  graphs: { label: "Graphs", keys: ["8"] },
+  news: { label: "News", keys: ["9"] },
   keys: { label: "Keys", keys: ["?"] },
 } satisfies Record<`tool-${Tool}`, Command> & Record<string, Command>;
 

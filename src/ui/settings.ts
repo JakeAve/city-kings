@@ -2,7 +2,7 @@
 
 import { STORAGE } from "../save/store";
 
-type Setting = "time" | "theme";
+type Setting = "time" | "theme" | "guide";
 
 export function recall(setting: Setting): string | null {
   try {

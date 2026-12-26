@@ -1,8 +1,10 @@
 import { SPEEDS, STEPS_IN_YEAR, TICKS_IN_STEP } from "../balance";
 import type { Autosave } from "../save/autosave.svelte";
-import { build, type Plan } from "../sim/build";
-import { dateOf, stepOf, tell, type City, type News, type Service } from "../sim/city";
+import { build, planBuild, type Plan } from "../sim/build";
+import { dateOf, stepOf, type City, type News, type Service } from "../sim/city";
+import { updateNeeds } from "../sim/demand";
 import { strike, type Disaster } from "../sim/disasters";
+import { spreadPower } from "../sim/power";
 import { tick } from "../sim/tick";
 import { setTheme, themeNow, type Theme } from "./settings";
 
@@ -14,6 +16,7 @@ const LONGEST_GAP = 250;
 /** How long a frame may spend on time passing, in milliseconds. A computer that can't keep up runs a slower city. */
 const BUDGET = 10;
 const MOST_TOASTS = 3;
+const NEWS_KEPT = 50;
 /** How long news that asks nothing of the player stays, in milliseconds. */
 const TOAST_LASTS = 12_000;
 
@@ -28,6 +31,8 @@ export class Game {
   /** 0 is paused. */
   speed = $state.raw<Speed>(0);
   toasts = $state.raw<Toast[]>([]);
+  /** All that happened since the city was opened, the newest first. */
+  news = $state.raw<Toast[]>([]);
   /** How many times the budget has been due since the city was opened. */
   budgetDue = $state.raw(0);
   #theme = $state.raw(themeNow());
@@ -74,23 +79,37 @@ export class Game {
 
   #takeNews() {
     if (!this.city.news.length) return;
-    let toasts = this.toasts;
-    for (const news of this.city.news.splice(0)) {
-      const toast = { ...news, id: this.#nextToast++ };
-      toasts = [...toasts.filter((each) => each.text !== toast.text), toast];
-      if (toast.severity === "info" || toast.severity === "good")
-        setTimeout(() => this.dismiss(toast.id), TOAST_LASTS);
-    }
-    this.toasts = toasts.slice(-MOST_TOASTS);
+    const fresh = this.city.news.splice(0).map((each) => this.#show(each));
+    this.news = [...fresh.reverse(), ...this.news].slice(0, NEWS_KEPT);
+  }
+  #show(news: News): Toast {
+    const toast = { ...news, id: this.#nextToast++ };
+    const others = this.toasts.filter((each) => each.text !== toast.text);
+    this.toasts = [...others, toast].slice(-MOST_TOASTS);
+    if (toast.severity === "info" || toast.severity === "good")
+      setTimeout(() => this.dismiss(toast.id), TOAST_LASTS);
+    return toast;
+  }
+  /** Answers something the player just did. It isn't news, so it isn't kept. */
+  #answer(text: string) {
+    this.#show({ step: stepOf(this.city), text, severity: "info" });
   }
   dismiss(id: number) {
     this.toasts = this.toasts.filter((each) => each.id !== id);
   }
 
   build(plan: Plan): boolean {
-    const done = build(this.city, plan);
+    // The city may have changed since the plan was made.
+    const { problem } = planBuild(this.city, plan.tool, plan.from, plan.to);
+    if (problem || !build(this.city, plan)) {
+      this.#answer(problem ?? "That can't be built here.");
+      return false;
+    }
+    // So that a paused city shows at once what the building did.
+    spreadPower(this.city);
+    updateNeeds(this.city);
     this.changed();
-    return done;
+    return true;
   }
   setTax(rate: number) {
     this.city.taxRate = rate;
@@ -105,7 +124,7 @@ export class Game {
     this.changed();
   }
   strike(disaster: Disaster) {
-    if (!strike(this.city, disaster)) tell(this.city, "There's nowhere here for that to happen.");
+    if (!strike(this.city, disaster)) this.#answer("There's nowhere here for that to happen.");
     this.changed();
   }
 
