@@ -1,16 +1,90 @@
 # City Kings
 
-A city simulator that runs in your browser and saves your cities on your own computer.
+Lay roads, power lines and land for Homes, Shops and Works, and people move in by themselves. Then keep the city going
+through crime, traffic, pollution, taxes, fires, floods and the odd monster. It runs in your browser, and there is no
+account and no server.
 
-**[Play it](https://jakeave.github.io/city-kings/)** in Chrome or Edge on a computer. Other browsers can't save cities to a folder.
+**[Play it](https://jakeave.github.io/city-kings/)**
+
+![A city of about 200,000 people by a river, by day](docs/day.webp)
+![The same city at night, with its windows and streets lit](docs/night.webp)
+
+## How to play
+
+Start a new city, or pick a scenario: a town in trouble and a goal to reach. In a new city:
+
+1. Build a power plant. Coal costs less, but it pollutes, so keep it away from where people will live.
+2. Mark land for Homes, Shops and Works.
+3. Join them with roads. Every lot needs a road or rail close by.
+4. Run a power line from the plant. Buildings and lots that touch pass the power on.
+5. Press Space to start time.
+
+The bars at the top show what the city wants more of.
+
+| Key                     | What it does                           |
+| ----------------------- | -------------------------------------- |
+| Drag, `W` `A` `S` `D`   | Move the map                           |
+| Scroll, `+` `-` `0`     | Zoom in, out, and to the whole map     |
+| `Q` `E`, Shift and drag | Turn the map. Dragging tilts it too    |
+| `Space`, `1` to `4`     | Pause, and how fast time runs          |
+| `R` `J` `H` `P` `K`     | Road, power line, Homes, Shops, Works  |
+| `B`, `Esc`              | Bulldoze, put the tool down            |
+| `V`, `Y`                | Next map layer, and day, dusk or night |
+| `M` `7` `8` `9`         | Budget, city report, graphs, news      |
+| `?`                     | Every key                              |
+
+Cities are saved as you play, in your browser. Clearing the browser's data deletes them, so download the ones you want to
+keep. Chrome and Edge on a computer can save to a folder of yours instead.
+
+## Work on it
 
 ```bash
 npm install
 npm run dev
 ```
 
-`npm run check` checks formatting, lint and types, `npm test` runs the tests, and `npm run build` makes the
-site. Merging to `main` publishes it.
+| Script            | What it does                            |
+| ----------------- | --------------------------------------- |
+| `npm run dev`     | Runs the game and the development pages |
+| `npm run check`   | Checks formatting, lint and types       |
+| `npm run fix`     | Fixes formatting and what lint can fix  |
+| `npm test`        | Runs the tests                          |
+| `npm run build`   | Builds the site into `dist/`            |
+| `npm run preview` | Serves what was built                   |
 
-Each major version has its own address, `/city-kings/v1/` and `/city-kings/v2/`, and stays online when the next one starts, so
-cities made in it keep working.
+`npx vpx scripts/measure-city.ts` has simple robot players grow cities, to check the balance.
+`npx vpx scripts/measure-scenarios.ts` does the same for the scenarios.
+
+### Where things are
+
+| Folder        | What is in it                                                                        |
+| ------------- | ------------------------------------------------------------------------------------ |
+| `src/sim`     | The city and its rules. No page and no drawing, so it also runs in tests and scripts |
+| `src/balance` | Every number that decides how the game plays                                         |
+| `src/art`     | What each building looks like, as data, and how to paint it                          |
+| `src/draw`    | The map on a 2D canvas, from any angle                                               |
+| `src/ui`      | Everything over the map, in Svelte                                                   |
+| `src/save`    | City files, and where they are kept                                                  |
+| `src/sound`   | Music and effects, all made in code                                                  |
+
+### Development pages
+
+`npm run dev` serves these. The built site leaves them out.
+
+- `/art.html` shows every design at once.
+- `/sound.html` plays every sound.
+- `/dev/map.html` shows the map alone, full of buildings. Add `?time=night`, or `?robot=600` for a city that a robot player
+  has built over 600 months.
+
+### Releases
+
+Merging to `main` publishes the site. Version 2 is on `main` and version 1 is on the `v1` branch. A deploy replaces the
+whole site, so each one builds both, to [`/v2/`](https://jakeave.github.io/city-kings/v2/) and
+[`/v1/`](https://jakeave.github.io/city-kings/v1/). The front address goes to version 2.
+
+## Credits
+
+The rules are inspired by the classic city builders of 1989, and by reading how the open source
+[Micropolis](https://github.com/SimHacker/micropolis) behaves. No code, art or text was taken from any of them.
+
+The typeface is [Lexend](https://www.lexend.com), under the SIL Open Font License.
