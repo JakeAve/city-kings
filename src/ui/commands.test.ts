@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vite-plus/test";
-import { combo, COMMANDS, keyLabel, runKey, tooltip } from "./commands";
+import { combo, COMMANDS, keyLabel, runKey, tooltip, typesCommand } from "./commands";
 
 const press = (key: string, more: object = {}) => ({
   key,
@@ -53,6 +53,13 @@ test("a key that goes by its place works whatever it types, but not with Cmd", (
   runKey(event("q", { code: "KeyQ", metaKey: true }).pressed, { "turn-left": turn }, true);
   expect(turn).toHaveBeenCalledOnce();
   expect(keyLabel("KeyQ")).toBe("Q");
+});
+
+test("a letter counts for its command wherever it is, and a place on the keyboard doesn't", () => {
+  expect(typesCommand(press("r", { code: "KeyS" }))).toBe(true);
+  expect(typesCommand(press("O", { code: "KeyS", shiftKey: true }))).toBe(true);
+  for (const key of ["w", "a", "s", "d", "z", "q", "ы", "ArrowUp"])
+    expect(typesCommand(press(key, { code: "KeyQ" })), key).toBe(false);
 });
 
 test("a command's key runs its action and is kept from the browser", () => {

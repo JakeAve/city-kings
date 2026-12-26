@@ -36,8 +36,12 @@ export async function browserFolder(): Promise<Folder> {
     folder = await folder.getDirectoryHandle(name, { create: true });
   return folder;
 }
-/** Asks the browser not to clear its storage when the disk fills up. Nothing to do if it says no. */
-export const keepStorage = () => navigator.storage.persist?.().catch(() => false);
+/** Whether the browser has promised not to clear its storage by itself. */
+export const isKept = async (): Promise<boolean> =>
+  (await navigator.storage.persisted?.().catch(() => false)) ?? false;
+/** Asks it to promise. Some browsers ask the player, so only call it when they start or open something. */
+export const keepStorage = async (): Promise<boolean> =>
+  (await navigator.storage.persist?.().catch(() => false)) ?? false;
 
 export const canPickFolder = () => "showDirectoryPicker" in globalThis;
 export const pickFolder = () =>
