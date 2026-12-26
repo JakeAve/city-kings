@@ -4,6 +4,7 @@
   import { drawMiniMap } from "../draw";
   import { newCity, type City, type Difficulty } from "../sim/city";
   import { makeLand } from "../sim/terrain";
+  import { wake } from "../sim/tick";
   import { DIFFICULTIES, dollars } from "./text";
 
   let { ready, onstart }: { ready: boolean; onstart: (city: City) => void } = $props();
@@ -18,6 +19,7 @@
   function found(called: string): City {
     const city = newCity(called, seed, difficulty);
     makeLand(city);
+    wake(city);
     return city;
   }
   const preview = $derived(found(""));

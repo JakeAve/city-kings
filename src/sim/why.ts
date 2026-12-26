@@ -29,6 +29,7 @@ const LIMITS: Record<Limit, string> = {
   road: "No road or rail within 3 tiles.",
   trips: "Trips from here don't get anywhere. It needs the other zones closer by road.",
   pollution: "Too much pollution for more homes.",
+  crime: "Too much crime to grow. A police station nearby would help.",
   density: "Too few neighbors for apartments. Fill in the area around it.",
   value: "The land isn't worth enough for bigger shops.",
 };
@@ -90,7 +91,9 @@ function zoneReasons(city: City, i: number): Reason[] {
   const spot = placeScore(city, i);
   if (zone === "homes" && spot > SCORE_SURE) reasons.push(good("A nice place to live."));
   if (zone === "homes" && spot < -SCORE_SURE)
-    reasons.push(bad("Not a nice place to live. Less pollution, or parks and trees, would help."));
+    reasons.push(
+      bad("Not a nice place to live. Less pollution, less crime or a park nearby would help."),
+    );
   if (reasons.every((r) => r.good) && scoreOf(city, i) < SCORE_SURE)
     reasons.push(good("Steady. It may grow or shrink a little."));
   return reasons;
@@ -108,7 +111,8 @@ function civicReasons(city: City, i: number): Reason[] {
       reasons.push(bad("It doesn't get all the money it needs."));
     if (!reasons.length) reasons.push(good("Working at full strength."));
   }
-  if ((tile === Tile.Coal || tile === Tile.Nuclear) && city.power.used >= city.power.made)
+  const { made, used, unpowered } = city.power;
+  if ((tile === Tile.Coal || tile === Tile.Nuclear) && used >= made && unpowered)
     reasons.push(bad("The power plants can't make enough for the whole city."));
   return reasons;
 }

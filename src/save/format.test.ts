@@ -1,8 +1,10 @@
 import { expect, test } from "vite-plus/test";
+import { DISASTER_PEOPLE } from "../balance";
 import { at, Ground, newCity, place, put, roll, tell, Tile, type City } from "../sim/city";
 import { build, planBuild, type Tool } from "../sim/build";
 import { DISASTERS, strike } from "../sim/disasters";
 import { makeLand } from "../sim/terrain";
+import { robot } from "../sim/robot";
 import { SCENARIOS, startScenario } from "../sim/scenarios";
 import { tick, wake } from "../sim/tick";
 import { pack, readHead, Refused, unpack } from "./format";
@@ -155,6 +157,27 @@ test("a real city can always be saved, whatever disasters leave of it", async ()
       tick(city);
       if (i % 80 === 0) expect((await unpack(await pack(city))).tiles).toEqual(city.tiles);
     }
+  }
+});
+
+test("an opened city goes on exactly as if it had never been closed", async () => {
+  const city = newCity("Test", 4);
+  makeLand(city);
+  city.funds = 100_000;
+  wake(city);
+  const play = robot(city);
+  play(5 * 12);
+  city.people = DISASTER_PEOPLE;
+  strike(city, "monster");
+  // From many days of the month, and through a few of its ends.
+  for (let n = 0; n < 24; n++) {
+    const opened = await unpack(await pack(city));
+    for (let i = 0; i < 71; i++) {
+      tick(city);
+      tick(opened);
+    }
+    expect(opened.dice).toBe(city.dice);
+    expect(opened).toEqual(city);
   }
 });
 
