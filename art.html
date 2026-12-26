@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Contact sheet</title>
+    <style>
+      body {
+        margin: 0;
+        font: 12px system-ui;
+        background: #222;
+        color: #eee;
+      }
+      form {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        display: flex;
+        gap: 1rem;
+        align-items: center;
+        padding: 0.4rem;
+        background: #222;
+      }
+      main {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px;
+      }
+      figure {
+        margin: 0;
+      }
+      canvas {
+        display: block;
+      }
+    </style>
+  </head>
+  <body>
+    <form></form>
+    <main></main>
+    <script type="module" src="/src/art/sheet.ts"></script>
+  </body>
+</html>
