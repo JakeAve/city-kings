@@ -67,6 +67,10 @@ export function combo(event: Press, mac = onMac): string | null {
   return (mod ? (event.shiftKey ? "mod+shift+" : "mod+") : "") + key;
 }
 
+const KEYS = new Set<string>(Object.values(COMMANDS).flatMap(({ keys }) => keys));
+/** Whether this types a command's character. A place on the keyboard doesn't count. */
+export const typesCommand = (event: Press) => KEYS.has(combo(event) ?? "");
+
 const FIELDS = "input, textarea, select, [contenteditable]";
 
 /**

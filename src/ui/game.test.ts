@@ -22,6 +22,7 @@ test("time goes at the chosen speed, and not at all when paused", () => {
   expect(Math.abs(city.tick - SPEEDS[3])).toBeLessThanOrEqual(1);
   game.pause();
   expect(autosave.changed).toHaveBeenCalledOnce();
+  expect(autosave.aged).toHaveBeenCalled();
   const { tick } = city;
   game.pass(100);
   expect(city.tick).toBe(tick);

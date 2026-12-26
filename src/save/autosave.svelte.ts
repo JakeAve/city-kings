@@ -1,10 +1,12 @@
-const WAIT = 1000;
-/** The most often a running city saves, because at full speed a month goes by in under half a second. */
-const WAIT_AGED = 5000;
+/** How soon everything new is saved, and how often a running city saves. */
+const WAIT = 500;
 
-/** Saves soon after a change, one save at a time. */
+/** Saves one city soon after a change, one save at a time. */
 export class Autosave {
-  /** About what the player did: "saving" from the first change on. Time passing doesn't count as unsaved. */
+  /**
+   * "saving" from the player's first change on, and when saves can't keep up with a running city. "saved" can still be
+   * up to about `WAIT` of passing time behind.
+   */
   state = $state.raw<"saved" | "saving" | "failed">("saved");
   /** Why the last save failed. */
   error = $state.raw<unknown>(null);
@@ -14,7 +16,6 @@ export class Autosave {
   /** Whether time has passed since the last save began. */
   #aged = false;
   #timer: ReturnType<typeof setTimeout> | undefined;
-  #agedTimer: ReturnType<typeof setTimeout> | undefined;
   #running: Promise<void> | null = null;
 
   constructor(write: () => Promise<void>) {
@@ -23,32 +24,40 @@ export class Autosave {
 
   /** Call this after every change to the city. */
   changed() {
-    this.#changed = true;
-    if (this.state === "saved") this.state = "saving";
-    this.#timer ??= setTimeout(() => this.now(), WAIT);
+    this.#mustSave();
+    this.#soon();
   }
 
   /** Call this when time has passed in the city and nothing else has changed. */
   aged() {
     this.#aged = true;
-    this.#agedTimer ??= setTimeout(() => this.now(), WAIT_AGED);
+    this.#soon();
   }
 
-  /** Drops what isn't saved, for when its city is closed. */
-  forget() {
+  #mustSave() {
+    this.#changed = true;
+    if (this.state === "saved") this.state = "saving";
+  }
+  #soon() {
+    this.#timer ??= setTimeout(() => this.now(), WAIT);
+  }
+  #stopTimer() {
     clearTimeout(this.#timer);
-    clearTimeout(this.#agedTimer);
-    this.#timer = this.#agedTimer = undefined;
+    this.#timer = undefined;
+  }
+
+  /** Drops what isn't saved, for when its city is closed. Done when nothing is being written any more. */
+  async forget() {
+    this.#stopTimer();
     this.#changed = this.#aged = false;
-    this.state = "saved";
-    this.error = null;
+    await this.#running;
   }
 
   /** Saves without waiting. Done when everything is saved, or a save has failed. */
   now(): Promise<void> {
-    clearTimeout(this.#timer);
-    clearTimeout(this.#agedTimer);
-    this.#timer = this.#agedTimer = undefined;
+    this.#stopTimer();
+    // The save being written began before this time passed.
+    if (this.#running && this.#aged) this.#mustSave();
     this.#running ??= this.#run().finally(() => (this.#running = null));
     return this.#running;
   }

@@ -2,16 +2,27 @@
 // Inside, four bytes say how long its JSON is, then comes the JSON, then every typed array one after another.
 // No DOM and no files here.
 
-import { HEIGHT, STEPS_IN_YEAR, WIDTH } from "../balance";
+import {
+  HEIGHT,
+  MONTHS_KEPT,
+  PLOT_BONUS,
+  SIDES,
+  STEPS_IN_YEAR,
+  TOP_LEVEL,
+  WIDTH,
+} from "../balance";
 import {
   ACTORS,
+  CIVIC_TILES,
   Ground,
-  isBuilding,
+  isZone,
   newCity,
   SIZE,
   stepOf,
   Tile,
+  type ActorKind,
   type City,
+  type Civic,
   type News,
   type Reading,
 } from "../sim/city";
@@ -23,6 +34,13 @@ const VERSION = 2;
 /** Far more than any city needs. Stops a file made to fill the memory. */
 const MOST_BYTES = 32 * 2 ** 20;
 const MOST_HEAD = 4096;
+// These also stop a save, so each is far more than play can reach.
+/** Bigger numbers stop counting up by one, and then nothing that adds to them ends. */
+const MOST = 1e12;
+/** Over a million years. */
+const MOST_TICKS = 1e9;
+/** Each one costs time at every tick. Only the player's own disasters can make more than about 20. */
+const MOST_ACTORS = 1000;
 export const LONGEST_NAME = 40;
 
 /** Why a file can't be used, in words for the player. */
@@ -41,13 +59,16 @@ type Bytes = Uint8Array<ArrayBuffer>;
 
 const is = {
   text: (v: unknown): v is string => typeof v === "string" && v.length <= 2000,
-  number: (v: unknown): v is number => typeof v === "number" && Number.isFinite(v),
-  whole: (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0,
+  number: (v: unknown): v is number => typeof v === "number" && Math.abs(v) <= MOST,
+  whole: (v: unknown): v is number => is.number(v) && Number.isInteger(v) && v >= 0,
   within: (v: unknown, low: number, high: number) => is.number(v) && v >= low && v <= high,
   tile: (v: unknown) => is.whole(v) && v < SIZE,
   object: (v: unknown): v is Raw => typeof v === "object" && v !== null && !Array.isArray(v),
 };
-const listOf = (each: (v: unknown) => boolean) => (v: unknown) => Array.isArray(v) && v.every(each);
+const listOf =
+  (each: (v: unknown) => boolean, most = Infinity) =>
+  (v: unknown) =>
+    Array.isArray(v) && v.length <= most && v.every(each);
 const numbers = (keys: string[]) => (v: unknown) =>
   is.object(v) && keys.every((key) => is.number(v[key]));
 
@@ -69,10 +90,26 @@ const news = (v: unknown) =>
   is.text(v.text) &&
   (["info", "good", "warn", "danger"] satisfies News["severity"][]).includes(v.severity as never) &&
   (v.at === undefined || is.tile(v.at));
+/** Planes come and go over the edges. */
+const nearMap = (v: unknown) => is.within(v, -WIDTH, 2 * WIDTH);
+/** What each kind needs to remember. Without it, its next move would break the city. */
+const route = (memo: number[]) => is.tile(memo[0]) && memo.length >= 8 && memo.length % 2 === 0;
+const MEMOS: Record<ActorKind, (memo: number[]) => boolean> = {
+  train: ([tile, came, leaves]) => is.tile(tile) && isWay(came) && isWay(leaves),
+  ship: (memo) => route(memo) && memo.length >= 10,
+  plane: (memo) => (memo[0] === -1 ? memo.length === 4 : route(memo)),
+  helicopter: route,
+  monster: (memo) => memo.length === 5,
+  tornado: (memo) => memo.length === 4,
+  explosion: () => true,
+};
+const isWay = (v: unknown) => is.whole(v) && v < 4;
 const actor = (v: unknown) =>
   numbers(["id", "x", "y", "z", "fromX", "fromY", "heading", "age"])(v) &&
+  ["x", "y", "fromX", "fromY"].every((key) => nearMap((v as Raw)[key])) &&
   ACTORS.includes((v as Raw).kind as never) &&
-  listOf(is.number)((v as Raw).memo);
+  listOf(is.number)((v as Raw).memo) &&
+  MEMOS[(v as Raw).kind as ActorKind]((v as Raw).memo as number[]);
 const report = (v: unknown) =>
   numbers(["score", "scoreChange", "approval", "assessed"])(v) &&
   listOf((p) => is.object(p) && is.text(p.problem) && is.number(p.share))((v as Raw).problems);
@@ -86,10 +123,10 @@ const SHAPES: Record<Empty, (v: unknown) => boolean> = {
   outcome: (v) => v === null || v === "won" || v === "lost",
   lastBudget: (v) => v === null || numbers(["tax", "roads", "police", "fire"])(v),
   report: (v) => v === null || report(v),
-  months: listOf(reading),
+  months: listOf(reading, MONTHS_KEPT),
   years: listOf(reading),
   news: listOf(news),
-  actors: listOf(actor),
+  actors: listOf(actor, MOST_ACTORS),
 };
 
 const RULES: Partial<Record<keyof City, (v: never) => boolean>> = {
@@ -97,7 +134,7 @@ const RULES: Partial<Record<keyof City, (v: never) => boolean>> = {
   seed: is.whole,
   dice: (v: number) => is.whole(v) && v < 2 ** 32,
   difficulty: (v: number) => v === 0 || v === 1 || v === 2,
-  tick: is.whole,
+  tick: (v: number) => is.whole(v) && v <= MOST_TICKS,
   startYear: is.whole,
   nextActor: is.whole,
   taxRate: (v: number) => is.within(v, 0, 100),
@@ -105,10 +142,17 @@ const RULES: Partial<Record<keyof City, (v: never) => boolean>> = {
   effect: (v: City["effect"]) => Object.values(v).every((each) => is.within(each, 0, 1)),
   ground: (v: Uint8Array) => v.every((each) => each === Ground.Land || each === Ground.Water),
   tiles: (v: Uint8Array) => v.every((each) => TILES.has(each)),
+  level: (v: Uint8Array) => v.every((each) => each <= TOP_LEVEL),
 };
 const TILES = new Set<number>(Object.values(Tile));
 
-/** Every tile must be in exactly one plot that is a whole square of one thing, or drawing and clearing would go wrong. */
+const CIVIC_SIDES = new Map<number, number>(
+  Object.entries(CIVIC_TILES).map(([civic, tile]) => [tile, SIDES[civic as Civic]]),
+);
+const mayBeWide = (tile: number, side: number) =>
+  isZone(tile) ? side < PLOT_BONUS.length : side === (CIVIC_SIDES.get(tile) ?? 1);
+
+/** Every tile must be in exactly one plot that is a whole square of one thing, of a size it comes in, or drawing and clearing would go wrong. */
 function plotsFit({ tiles, plot, side }: City): boolean {
   let covered = 0;
   for (let first = 0; first < SIZE; first++) {
@@ -116,7 +160,7 @@ function plotsFit({ tiles, plot, side }: City): boolean {
     const wide = side[first]!;
     if (!wide || (first % WIDTH) + wide > WIDTH || first + (wide - 1) * WIDTH >= WIDTH * HEIGHT)
       return false;
-    if (wide > 1 && !isBuilding(tiles[first]!)) return false;
+    if (!mayBeWide(tiles[first]!, wide)) return false;
     for (let dy = 0; dy < wide; dy++)
       for (let dx = 0; dx < wide; dx++) {
         const each = first + dy * WIDTH + dx;
@@ -184,6 +228,8 @@ function isSound(city: City): boolean {
       const field = city.fields[name as keyof City["fields"]];
       return field.cell === cell && field.w === w && field.h === h;
     }) &&
+    // One is added each January.
+    city.years.length <= stepOf(city) / STEPS_IN_YEAR &&
     plotsFit(city)
   );
 }
@@ -212,7 +258,7 @@ export async function pack(city: City): Promise<Blob> {
     },
     (_, value: unknown) => {
       if (isPacked(value)) return undefined;
-      if (typeof value === "number" && !Number.isFinite(value)) throw wrong();
+      if (typeof value === "number" && !is.number(value)) throw wrong();
       return value;
     },
   );

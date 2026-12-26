@@ -41,6 +41,8 @@
 
   const SPEEDS: Speed[] = [1, 2, 3, 4];
   const date = $derived(dateOf(game.live));
+  /** A running city is never quite saved, so it doesn't say that it is. */
+  const saved = $derived(saving === "saving" ? "Saving…" : game.speed ? "Autosaving" : "Saved");
 
   let menu = $state<HTMLElement>();
   let choosing = $state(false);
@@ -70,7 +72,7 @@
     {#if saving === "failed"}
       <button type="button" class="failed" onclick={showNotSaved}>Not saved</button>
     {:else}
-      <span class="muted">{saving === "saved" ? "Saved" : "Saving…"}</span>
+      <span class="muted">{saved}</span>
     {/if}
   </div>
 

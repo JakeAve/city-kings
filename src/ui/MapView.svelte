@@ -8,6 +8,12 @@
 
   let { game, map }: { game: Game; map: MapState } = $props();
 
+  let canvas = $state<HTMLCanvasElement>();
+  /** Takes the keyboard from whatever button has it. If none has, the keys come here anyway. */
+  export function takeKeys() {
+    if (document.activeElement !== document.body) canvas?.focus();
+  }
+
   function live(canvas: HTMLCanvasElement) {
     const renderer = createRenderer(canvas);
     map.renderer = renderer;
@@ -99,6 +105,8 @@
   function move(event: PointerEvent) {
     const at = pointOf(event);
     const last = down.get(event.pointerId);
+    // Always kept up to date, because a second finger can make a pinch of anything.
+    if (last) down.set(event.pointerId, at);
     if (!last || !act) {
       map.byKeys = false;
       map.pointer = at;
@@ -110,10 +118,10 @@
       return;
     }
     if (!moved && pressed && Math.hypot(at.x - pressed.x, at.y - pressed.y) <= SLIP) return;
+    const from = moved || !pressed ? last : pressed;
     moved = true;
     map.pointer = null;
-    down.set(event.pointerId, at);
-    const [x, y] = [at.x - last.x, at.y - last.y];
+    const [x, y] = [at.x - from.x, at.y - from.y];
     if (act === "steer") map.steer(x * TURN, y * TILT);
     else map.pan(-x, -y);
   }
@@ -127,11 +135,16 @@
     const [from, to] = [middle(last), middle(at)];
     map.pan(from.x - to.x, from.y - to.y);
     map.zoom(wide(at) / wide(last), to);
-    down.set(id, at);
   }
 
   function lift(event: PointerEvent) {
-    if (!down.delete(event.pointerId) || down.size) return;
+    if (!down.delete(event.pointerId)) return;
+    if (down.size) {
+      // The finger that is left of a pinch moves the map on.
+      if (down.size === 1) act = "move";
+      moved = true;
+      return;
+    }
     const at = pointOf(event);
     if (act === "build") {
       map.pointer = at;
@@ -178,10 +191,21 @@
   });
 </script>
 
+<!-- The game reads the keys itself, which is what this role tells a screen reader. -->
+<!-- svelte-ignore a11y_no_interactive_element_to_noninteractive_role -->
 <canvas
+  bind:this={canvas}
+  tabindex="0"
+  role="application"
+  aria-label="Map of {game.city.name}"
   class={{ steady: map.tool && !map.space, moving: moved }}
   {@attach live}
   onpointerdown={press}
+  onmousedown={(event) => {
+    // Takes the focus off a button without a ring around the whole map.
+    event.preventDefault();
+    (document.activeElement as HTMLElement | null)?.blur();
+  }}
   onpointermove={move}
   onpointerup={lift}
   onpointercancel={lose}
@@ -189,9 +213,7 @@
   onpointerleave={() => (map.pointer = null)}
   oncontextmenu={(event) => event.preventDefault()}
   onwheel={wheel}
->
-  Map of {game.city.name}
-</canvas>
+></canvas>
 <p class="unseen" aria-live="polite">{spoken}</p>
 
 {#if map.aim && map.plan}
@@ -218,6 +240,11 @@
     height: 100%;
     cursor: grab;
     touch-action: none;
+  }
+
+  /* Inside, because the map reaches every edge of the window. */
+  canvas:focus-visible {
+    outline-offset: -3px;
   }
 
   .steady {
