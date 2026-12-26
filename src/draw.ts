@@ -5,6 +5,7 @@ import {
   bigIn,
   isBig,
   isIn,
+  isRoad,
   isStation,
   ZONES,
   type Area,
@@ -28,6 +29,7 @@ const COLORS = {
   highlight: "--color-highlight",
   danger: "--color-danger",
   road: "--color-map-road",
+  main: "--color-map-main",
   lane: "--color-map-lane",
   current: "--color-map-current",
   homes: "--color-map-homes",
@@ -89,6 +91,8 @@ export type Scene = {
 const GRID_FROM = 6;
 /** Below this many, lane marks would crowd out the road. */
 const DETAIL_FROM = 16;
+/** How far in from its edges a main road's two lines are, as a part of a tile. */
+const MAIN_LANES = 0.26;
 /** How strong a zone's color is, and the red over what a bulldoze will clear. */
 const ZONE_TINT = 0.2;
 const GOING_TINT = 0.45;
@@ -252,6 +256,7 @@ function smallTiles(scene: Scene): OffscreenCanvas {
   const usual: Record<Land, number[][]> = {
     empty: [land],
     road: [rgb(colors.road)],
+    main: [rgb(colors.main)],
     homes: zone(colors.homes),
     shops: zone(colors.shops),
     works: zone(colors.works),
@@ -277,7 +282,7 @@ function smallTiles(scene: Scene): OffscreenCanvas {
       const color =
         lit && !clearing
           ? rgb(isBig(on) ? colors[BIG_COLORS[on]] : colors.current)
-          : shades && on !== "road" && !clearing
+          : shades && !isRoad(on) && !clearing
             ? shades[layer.grades[at / 4]!]!
             : (clearing ? going : usual)[on][sizeAt(scene, col, row)]!;
       image.data.set(color, at);
@@ -345,8 +350,10 @@ function drawTiles(
   for (let row = Math.max(1, firstRow); row <= lastRow; row++)
     ctx.fillRect(left, y(row), right - left, line);
 
-  ctx.fillStyle = colors.road;
-  fill("road");
+  for (const kind of ["road", "main"] as const) {
+    ctx.fillStyle = colors[kind];
+    fill(kind);
+  }
   const carries = (col: number, row: number) => !!layer?.carries?.[row * city.width + col];
   const close = view.scale >= DETAIL_FROM;
   if (close || layer?.carries) {
@@ -356,8 +363,8 @@ function drawTiles(
       row >= 0 &&
       col < city.width &&
       row < city.height &&
-      landAt(scene, col, row) === "road";
-    each("road", (col, row) => {
+      isRoad(landAt(scene, col, row));
+    const lane = (col: number, row: number) => {
       // A road that carries power has an unbroken line, so it doesn't take color to tell.
       const lit = carries(col, row);
       if (!lit && !close) return;
@@ -371,6 +378,24 @@ function drawTiles(
       if (joins(col + 1, row)) ctx.fillRect(r - gap - right, midY, right, wide!);
       if (joins(col, row - 1)) ctx.fillRect(midX, t + gap, wide!, down);
       if (joins(col, row + 1)) ctx.fillRect(midX, b - gap - below, wide!, below);
+    };
+    each("road", lane);
+    each("main", (col, row) => {
+      if (carries(col, row)) lane(col, row);
+      if (!close) return;
+      // Two unbroken lines on each side that joins, so it can be told from a road without its color.
+      ctx.fillStyle = colors.lane;
+      const [l, t, r, b] = [x(col), y(row), x(col + 1), y(row + 1)];
+      const apart = Math.round(MAIN_LANES * tile);
+      const [from, to] = [apart, r - l - apart - wide!];
+      const [left, right] = [joins(col - 1, row), joins(col + 1, row)];
+      const [up, down] = [joins(col, row - 1), joins(col, row + 1)];
+      const [first, last] = [left ? l : l + from, right ? r : l + to + wide!];
+      const [high, low] = [up ? t : t + from, down ? b : t + to + wide!];
+      if (left || right || (!up && !down))
+        for (const line of [from, to]) ctx.fillRect(first, t + line, last - first, wide!);
+      if (up || down)
+        for (const line of [from, to]) ctx.fillRect(l + line, high, wide!, low - high);
     });
   }
 
@@ -459,7 +484,7 @@ function drawTiles(
     for (let row = firstRow; row <= lastRow; row++)
       for (let col = firstCol; col <= lastCol; col++) {
         const land = landAt(scene, col, row);
-        if (land === "road" || (isBig(land) && isAbout(layer, land))) continue;
+        if (isRoad(land) || (isBig(land) && isAbout(layer, land))) continue;
         const dots = gradeAt(col, row) + layer.dots;
         const from = (x(col) + line + x(col + 1) - (dots - 1) * apart - size) / 2;
         for (let dot = 0; dot < dots; dot++)

@@ -13,6 +13,7 @@ export const COMMANDS = {
   "select-up": { label: "Select the lot above", keys: ["ArrowUp"] },
   "select-down": { label: "Select the lot below", keys: ["ArrowDown"] },
   "tool-road": { label: "Draw roads", keys: ["r"] },
+  "tool-main": { label: "Draw main roads", keys: ["n"] },
   "tool-homes": { label: "Mark land for Homes", keys: ["h"] },
   "tool-shops": { label: "Mark land for Shops", keys: ["p"] },
   "tool-works": { label: "Mark land for Works", keys: ["k"] },

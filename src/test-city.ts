@@ -4,6 +4,7 @@ import { isZone, newCity, noBuildings, STATIONS, type City } from "./city";
 const LANDS = {
   ".": "empty",
   "#": "road",
+  M: "main",
   H: "homes",
   S: "shops",
   W: "works",

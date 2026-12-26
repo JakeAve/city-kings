@@ -45,6 +45,7 @@
   --color-map-water: light-dark(#a7d3f2, #0b3157);
   --color-map-trees: light-dark(#b9d8cc, #10302b);
   --color-map-road: light-dark(#6b7890, #3a475f);
+  --color-map-main: light-dark(#465168, #55668a);
   --color-map-lane: light-dark(#ffffff, #8d9ab4);
   --color-map-homes: light-dark(#0f8f72, #2fd3a8);
   --color-map-shops: light-dark(#6a45e0, #a78bff);

@@ -166,6 +166,7 @@ export const START_FUNDS = 7500;
  */
 export const PRICES = {
   road: 20,
+  main: 60,
   homes: 30,
   shops: 30,
   works: 30,
@@ -178,6 +179,8 @@ export const PRICES = {
 } as const;
 /** For each lot of road, each month. */
 export const ROAD_UPKEEP = 2;
+/** A main road carries as many trips as this many roads, and costs as much to keep. */
+export const MAIN_ROAD = 3;
 /** For each park, each month. This is what makes too many of them a waste. */
 export const PARK_UPKEEP = 40;
 /** What every city gets each month. Without it, an empty city in debt could never build again. */

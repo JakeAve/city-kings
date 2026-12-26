@@ -33,6 +33,8 @@
         <svg class={each} viewBox="0 0 24 24" aria-hidden="true">
           {#if each === "road"}
             <path d="M8 3 5 21M16 3l3 18M12 5v2M12 11v2M12 17v2" />
+          {:else if each === "main"}
+            <path d="M6 3 3 21M18 3l3 18M10.5 4v16M13.5 4v16" />
           {:else if each === "homes"}
             <circle cx="12" cy="12" r="7" />
           {:else if each === "shops"}

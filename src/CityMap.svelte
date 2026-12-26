@@ -15,6 +15,7 @@
   import {
     CRIME_GRADES,
     HOLDS,
+    MAIN_ROAD,
     LAND_GRADES,
     LAND_VALUE,
     PARK_REACH,
@@ -24,6 +25,7 @@
     POLLUTION_GRADES,
     POLLUTION_REACH,
     ROAD_REACH,
+    ROAD_UPKEEP,
     STATION_REACH,
     STATION_UPKEEP,
   } from "./balance";
@@ -382,6 +384,7 @@
 
   const everywhere: Actions = {
     "tool-road": () => pick("road"),
+    "tool-main": () => pick("main"),
     "tool-homes": () => pick("homes"),
     "tool-shops": () => pick("shops"),
     "tool-works": () => pick("works"),
@@ -636,6 +639,11 @@
               Then {dollars((result?.changed ?? 0) * PARK_UPKEEP)} a month.
               {start.by === "mouse" ? "Let go" : `Press ${key("build")}`} to build.
             </span>
+          {:else if start && tool === "main"}
+            <span>
+              Then {dollars((result?.changed ?? 0) * MAIN_ROAD * ROAD_UPKEEP)} a month.
+              {start.by === "mouse" ? "Let go" : `Press ${key("build")}`} to build.
+            </span>
           {:else if start}
             <span>
               {start.by === "mouse" ? "Let go" : `Press ${key("build")}`} to
@@ -643,6 +651,8 @@
             </span>
           {:else if tool === "park"}
             <span>Lifts the land up to {PARK_REACH} lots away. {key("cancel")} puts it down.</span>
+          {:else if tool === "main"}
+            <span>Carries {MAIN_ROAD} times as much as a road. {key("cancel")} puts it down.</span>
           {:else}
             <span>Drag on the map or press {key("build")}. {key("cancel")} puts it down.</span>
           {/if}

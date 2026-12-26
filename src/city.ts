@@ -3,13 +3,17 @@
 import { PLANTS, SIDES, START_FUNDS, STATION_UPKEEP, USUAL_TAX } from "./balance";
 
 /** What is on a tile, always exactly one of these. */
-export type Land = "empty" | "road" | "homes" | "shops" | "works" | "park" | Big;
+export type Land = "empty" | Road | "homes" | "shops" | "works" | "park" | Big;
 
 /** Land that buildings grow on. */
 export const ZONES = ["homes", "shops", "works"] as const;
 export type Zone = (typeof ZONES)[number];
 export const isZone = (land: Land): land is Zone =>
   land === "homes" || land === "shops" || land === "works";
+
+/** What joins lots up. A main road does all that a road does, and carries more. */
+export type Road = "road" | "main";
+export const isRoad = (land: string): land is Road => land === "road" || land === "main";
 
 /** Buildings that cover several lots. */
 export type Big = keyof typeof SIDES;
@@ -28,7 +32,7 @@ export type Counts = {
   homes: number;
   shops: number;
   works: number;
-  /** Every day's lots of road, added up. */
+  /** Every day's lots of road, added up. Each lot of main road counts as `MAIN_ROAD` of them. */
   roads: number;
   /** The same for parks. */
   parks: number;
@@ -115,7 +119,7 @@ export function bigBuildings({
   for (let at = 0; at < tiles.length; at++) {
     const kind = tiles[at]!;
     // Most lots are one of these, and asking about them first saves a big map a lot of time.
-    if (kind === "road" || kind === "empty" || isZone(kind)) continue;
+    if (isRoad(kind) || kind === "empty" || isZone(kind)) continue;
     if (!isBig(kind) || taken.has(at)) continue;
     const left = at % width;
     const top = (at - left) / width;

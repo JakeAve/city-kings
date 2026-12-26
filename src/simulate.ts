@@ -25,7 +25,7 @@ import {
   USUAL_TAX,
   WORKS_JOBS_PER_PERSON,
 } from "./balance";
-import { isZone, ZONES, type City, type Zone } from "./city";
+import { isRoad, isZone, ZONES, type City, type Zone } from "./city";
 import { chance } from "./chance";
 import { burn } from "./fire";
 import { biggest, landOf, type LandValue } from "./land";
@@ -71,7 +71,7 @@ export function nearRoad({ width, height, tiles }: City, at: number): boolean {
   const [left, right] = [Math.max(0, col - ROAD_REACH), Math.min(width - 1, col + ROAD_REACH)];
   const bottom = Math.min(height - 1, row + ROAD_REACH);
   for (let r = Math.max(0, row - ROAD_REACH); r <= bottom; r++)
-    for (let c = left; c <= right; c++) if (tiles[r * width + c] === "road") return true;
+    for (let c = left; c <= right; c++) if (isRoad(tiles[r * width + c]!)) return true;
   return false;
 }
 
