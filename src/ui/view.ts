@@ -3,7 +3,7 @@
 
 import { HEIGHT, WIDTH } from "../balance";
 import type { Renderer, View } from "../draw";
-import { Tile, xOf, yOf, type City } from "../sim/city";
+import { Ground, Tile, xOf, yOf, type City } from "../sim/city";
 
 export type Point = { x: number; y: number };
 export type Size = { width: number; height: number };
@@ -19,7 +19,32 @@ export const QUARTER = Math.PI / 2;
 
 const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
 
-/** Over the middle of what is built, or of the map. */
+/** As many tiles of clear land, each way, as a new city needs to begin on. More is no better. */
+const ROOM = 30;
+/** How many tiles farther from the middle of the map one more tile of land is worth. */
+const WORTH_GOING = 4;
+
+/** The middle of the biggest square of land that is near the middle of the map. */
+export function bestLand({ ground }: City): Point {
+  let best = { x: WIDTH / 2, y: HEIGHT / 2 };
+  let most = -Infinity;
+  /** The side of the biggest square of land that has this tile at its bottom right. */
+  const sides = new Uint8Array(ground.length);
+  ground.forEach((under, i) => {
+    if (under === Ground.Water) return;
+    const [x, y] = [xOf(i), yOf(i)];
+    const near = x && y ? Math.min(sides[i - 1]!, sides[i - WIDTH]!, sides[i - WIDTH - 1]!) : 0;
+    const side = (sides[i] = Math.min(ROOM, near + 1));
+    const middle = { x: x + 1 - side / 2, y: y + 1 - side / 2 };
+    const score = side - Math.hypot(middle.x - WIDTH / 2, middle.y - HEIGHT / 2) / WORTH_GOING;
+    if (score <= most) return;
+    most = score;
+    best = middle;
+  });
+  return best;
+}
+
+/** Over the middle of what is built, or over good land to begin on. */
 export function openView(city: City): View {
   let [x, y, many] = [0, 0, 0];
   city.tiles.forEach((tile, i) => {
@@ -28,7 +53,7 @@ export function openView(city: City): View {
     y += yOf(i);
     many++;
   });
-  const middle = many ? { x: x / many, y: y / many } : { x: WIDTH / 2, y: HEIGHT / 2 };
+  const middle = many ? { x: x / many, y: y / many } : bestLand(city);
   return { ...middle, zoom: OPENING, yaw: QUARTER / 2, pitch: 0.62 };
 }
 

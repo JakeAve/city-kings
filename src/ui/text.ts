@@ -1,6 +1,6 @@
 // The words and number formats that more than one part of the screen uses.
 
-import { START_FUNDS } from "../balance";
+import { GRADES, START_FUNDS, STEPS_IN_MONTH, STEPS_IN_YEAR } from "../balance";
 import type { Layer, Time } from "../draw";
 import type { Tool } from "../sim/build";
 import { Tile, type Difficulty } from "../sim/city";
@@ -28,6 +28,14 @@ export const MONTHS = [
   "Nov",
   "Dec",
 ];
+
+/** "Mar 1912", for a step of a city that began in `startYear`. */
+export const monthOf = (startYear: number, step: number) =>
+  `${MONTHS[Math.floor((step % STEPS_IN_YEAR) / STEPS_IN_MONTH)]} ${startYear + Math.floor(step / STEPS_IN_YEAR)}`;
+
+/** Something measured from 0 to 255, in the words that a selected place uses. */
+export const gradeOf = (value: number) =>
+  ["None", "Low", "Medium", "High", "Very high"][GRADES.filter((from) => value >= from).length]!;
 
 export const toolName = (tool: Tool) => COMMANDS[`tool-${tool}`].label;
 
@@ -59,7 +67,7 @@ export const TILE_NAMES: Record<Tile, string> = {
   [Tile.Airport]: "Airport",
 };
 
-export const LAYERS: Record<Layer, { name: string; low: string; high: string }> = {
+export const LAYERS: Record<Layer, { name: string; low: string; middle?: string; high: string }> = {
   power: { name: "Power", low: "Without power", high: "Powered" },
   traffic: { name: "Traffic", low: "Quiet", high: "Jammed" },
   density: { name: "Crowding", low: "Empty", high: "Crowded" },
@@ -68,7 +76,7 @@ export const LAYERS: Record<Layer, { name: string; low: string; high: string }> 
   crime: { name: "Crime", low: "Safe", high: "Dangerous" },
   policeCover: { name: "Police cover", low: "None", high: "Full" },
   fireCover: { name: "Fire cover", low: "None", high: "Full" },
-  growth: { name: "Growth", low: "Shrinking", high: "Growing" },
+  growth: { name: "Growth", low: "Shrinking", middle: "Steady", high: "Growing" },
 };
 export const LAYER_ORDER = Object.keys(LAYERS) as Layer[];
 

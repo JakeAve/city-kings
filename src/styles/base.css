@@ -150,6 +150,27 @@ h3 {
   }
 }
 
+/* How serious a piece of news is. */
+.dot {
+  flex: none;
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: 50%;
+  background: var(--color-highlight);
+}
+
+.dot.good {
+  background: var(--color-ok);
+}
+
+.dot.warn {
+  background: var(--color-warn);
+}
+
+.dot.danger {
+  background: var(--color-danger);
+}
+
 /* For screen readers only. */
 .unseen {
   position: absolute;

@@ -2,12 +2,12 @@
   import { tooltip, COMMANDS, type CommandId } from "./commands";
   import Icon from "./Icon.svelte";
   import type { IconName } from "./icons";
+  import Legend from "./Legend.svelte";
   import type { MapState } from "./map.svelte";
   import { LAYER_ORDER, LAYERS, TIMES } from "./text";
 
   let { map }: { map: MapState } = $props();
 
-  const shown = $derived(map.layer && LAYERS[map.layer]);
   let menu = $state<HTMLElement>();
 </script>
 
@@ -23,20 +23,7 @@
   </button>
 {/snippet}
 
-{#if shown}
-  <section class="panel over layer" aria-label="Map layer">
-    <strong>{shown.name}</strong>
-    <span class="muted">{shown.low} to {shown.high.toLowerCase()}</span>
-    <button
-      type="button"
-      class="button small icon ghost"
-      aria-label="Hide {shown.name.toLowerCase()}"
-      onclick={() => (map.layer = null)}
-    >
-      <Icon name="close" />
-    </button>
-  </section>
-{/if}
+{#if map.layer}<Legend layer={map.layer} hide={() => (map.layer = null)} />{/if}
 
 <div class="panel over bar">
   <button
@@ -86,17 +73,10 @@
 </div>
 
 <style>
-  .bar,
-  .layer {
+  .bar {
     display: flex;
     align-items: center;
     gap: var(--space-1);
     padding: var(--space-1);
-  }
-
-  .layer {
-    gap: var(--space-3);
-    padding-left: var(--space-3);
-    font-size: var(--text-sm);
   }
 </style>
