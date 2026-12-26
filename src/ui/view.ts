@@ -3,6 +3,7 @@
 
 import { HEIGHT, WIDTH } from "../balance";
 import type { Renderer, View } from "../draw";
+import { Tile, xOf, yOf, type City } from "../sim/city";
 
 export type Point = { x: number; y: number };
 export type Size = { width: number; height: number };
@@ -18,13 +19,18 @@ export const QUARTER = Math.PI / 2;
 
 const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
 
-export const openView = (): View => ({
-  x: WIDTH / 2,
-  y: HEIGHT / 2,
-  zoom: OPENING,
-  yaw: QUARTER / 2,
-  pitch: 0.62,
-});
+/** Over the middle of what is built, or of the map. */
+export function openView(city: City): View {
+  let [x, y, many] = [0, 0, 0];
+  city.tiles.forEach((tile, i) => {
+    if (tile < Tile.Road) return;
+    x += xOf(i);
+    y += yOf(i);
+    many++;
+  });
+  const middle = many ? { x: x / many, y: y / many } : { x: WIDTH / 2, y: HEIGHT / 2 };
+  return { ...middle, zoom: OPENING, yaw: QUARTER / 2, pitch: 0.62 };
+}
 
 /** The zoom that shows the whole map. The same whichever way it is turned, so that turning never zooms. */
 export function farthest(view: View, screen: Size): number {
