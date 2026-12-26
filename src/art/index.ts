@@ -1,3 +1,4 @@
+import type { ActorKind } from "../sim/city";
 import type { Model } from "./model";
 
 /**
@@ -22,3 +23,8 @@ export function modelFor(tile: number, side: number, level: number, look: number
   return model;
 }
 const plain = new Map<string, Model>();
+
+/** Something that moves, centered on 0, 0 and facing east. `frame` counts up as it moves, for legs and rotors. */
+export function actorModel(_kind: ActorKind, _frame: number): Model {
+  return modelFor(0, 1, 1, 0);
+}
