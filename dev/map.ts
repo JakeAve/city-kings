@@ -15,7 +15,7 @@ import {
   SIZE,
   Tile,
 } from "../src/sim/city";
-import { createRenderer, drawMiniMap, drawMiniView, type Layer, type Scene } from "../src/draw";
+import { createRenderer, drawMiniMap, type Layer, type Scene } from "../src/draw";
 import { robot } from "../src/sim/robot";
 import { makeLand } from "../src/sim/terrain";
 import { tick } from "../src/sim/tick";
@@ -208,7 +208,6 @@ function frame(now: number) {
     miniAt = now;
     const pen = mini.getContext("2d")!;
     drawMiniMap(pen, scene.city, scene.layer);
-    drawMiniView(pen, scene.view, innerWidth, innerHeight);
   }
   requestAnimationFrame(frame);
 }

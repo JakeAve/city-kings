@@ -1,8 +1,9 @@
 <script lang="ts">
   import { LONGEST_NAME } from "../save/format";
+  import { HEIGHT, WIDTH } from "../balance";
+  import { drawMiniMap } from "../draw";
   import { newCity, type City, type Difficulty } from "../sim/city";
   import { makeLand } from "../sim/terrain";
-  import { drawMini } from "./mini";
   import { DIFFICULTIES, dollars } from "./text";
 
   let { ready, onstart }: { ready: boolean; onstart: (city: City) => void } = $props();
@@ -31,7 +32,11 @@
   <h2 id="new">New city</h2>
 
   <div class="preview">
-    <canvas {@attach (canvas) => drawMini(canvas, preview)}>
+    <canvas
+      width={WIDTH}
+      height={HEIGHT}
+      {@attach (canvas) => drawMiniMap(canvas.getContext("2d")!, preview)}
+    >
       The land your city would start on
     </canvas>
     <button type="button" class="button small" onclick={() => (seed = newSeed())}>Another</button>

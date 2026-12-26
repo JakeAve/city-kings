@@ -12,7 +12,7 @@
       <span class={["dot", toast.severity]}></span>
       <p>{toast.text}</p>
       {#if toast.at !== undefined}
-        <button type="button" class="button small ghost show" onclick={() => map.show(toast.at!)}>
+        <button type="button" class="button small ghost show" onclick={() => map.show(toast)}>
           Show
         </button>
       {/if}

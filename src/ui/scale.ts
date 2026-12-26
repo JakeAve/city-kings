@@ -1,14 +1,6 @@
 // The colors of a map layer, for its legend.
 
-import type { Layer } from "../draw";
-
-/** The color of a value from 0 to 255. Alpha is 0 to 1. */
-// ponytail: stands in for `layerColor` of src/draw, with the same shape. Use that one once it is there.
-function layerColor(layer: Exclude<Layer, "power">, value: number) {
-  if (layer !== "growth") return [40, 110, 230, (value / 255) * 0.86] as const;
-  const off = (value - 128) / 127;
-  return off > 0 ? ([38, 178, 96, off * 0.86] as const) : ([226, 60, 52, -off * 0.86] as const);
-}
+import { type Layer, layerColor } from "../draw";
 
 const STOPS = 12;
 /** A CSS gradient from the lowest value to the highest. */
