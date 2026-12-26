@@ -1,4 +1,4 @@
-import { BLAST_BURNS, MONSTER, PLANE, TORNADO } from "../balance";
+import { ARRIVED, BLAST_BURNS, MONSTER, PLANE, TORNADO } from "../balance";
 import { type Actor, chance, type City, inside, isBuilding, roll, tell } from "./city";
 import { advance, burn, explode, face, flatten, tileAt } from "./motion";
 
@@ -13,7 +13,7 @@ function trample(city: City, { x, y }: Actor, radius: number, burning: number) {
     }
 }
 
-const near = (actor: Actor, x: number, y: number, range = 1.5) =>
+const near = (actor: Actor, x: number, y: number, range: number = ARRIVED) =>
   Math.hypot(x - actor.x, y - actor.y) < range;
 const toward = (actor: Actor, x: number, y: number) => Math.atan2(y - actor.y, x - actor.x);
 
@@ -46,7 +46,7 @@ export function moveMonster(city: City, actor: Actor): boolean {
     memo[4] = 1;
   }
   const sway = Math.sin(actor.age * MONSTER.swing) * MONSTER.sway;
-  face(actor, toward(actor, x, y) + (near(actor, x, y, 4) ? 0 : sway), MONSTER.turn);
+  face(actor, toward(actor, x, y) + (near(actor, x, y, MONSTER.aim) ? 0 : sway), MONSTER.turn);
   advance(actor, MONSTER.speed);
   trample(city, actor, MONSTER.radius, MONSTER.burns);
   return true;

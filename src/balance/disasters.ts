@@ -54,6 +54,9 @@ export const HIT_RANGE = 1.2;
 /** Anything higher is out of the monster's reach. */
 export const MONSTER_HEIGHT = 2;
 
+/** The monster or a tornado has reached a place when it is this close. */
+export const ARRIVED = 1.5;
+
 export const TORNADO = {
   speed: 0.08,
   radius: 0.9,
@@ -74,6 +77,8 @@ export const MONSTER = {
   /** How far it sways from side to side, in radians, and how fast. */
   sway: 0.35,
   swing: 0.05,
+  /** It walks straight once it is this close. */
+  aim: 4,
   /** It comes out of the water about this far from where it is going. */
   walk: 22,
   burns: 1 / 6,
@@ -97,6 +102,8 @@ export const SHIP = {
   smooth: 3,
 } as const;
 export const PLANE = {
+  /** The runway in the airport's plot: along x, this far down. */
+  runway: { y: 5.1, from: 0.5, to: 5.5 },
   speed: 0.2,
   turn: 0.15,
   most: 4,
@@ -113,6 +120,8 @@ export const PLANE = {
   fall: 18,
 } as const;
 export const HELICOPTER = {
+  /** Where it lands in the airport's plot. */
+  pad: [4.4, 3],
   speed: 0.12,
   turn: 0.08,
   odds: 1 / 12,

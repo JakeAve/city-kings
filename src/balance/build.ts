@@ -39,3 +39,6 @@ export const SIDES = {
   seaport: 4,
   airport: 6,
 } as const;
+
+/** Added for each tree, rubble, wire or empty lot that is cleared to build something else. */
+export const CLEARING_PRICE = 1;

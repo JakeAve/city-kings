@@ -230,8 +230,7 @@ function addShip(city: City, port: number) {
 
 // Planes
 
-/** The runway in the airport's plot: along x, this far down. */
-const RUNWAY = { y: 5.1, from: 0.5, to: 5.5 };
+const RUNWAY = PLANE.runway;
 
 export function movePlane(city: City, actor: Actor): boolean {
   const { memo } = actor;
@@ -312,7 +311,10 @@ export function moveHelicopter(city: City, actor: Actor): boolean {
   return true;
 }
 
-const helipad = (airport: number): Point => [xOf(airport) + 4.4, yOf(airport) + 3];
+const helipad = (airport: number): Point => [
+  xOf(airport) + HELICOPTER.pad[0],
+  yOf(airport) + HELICOPTER.pad[1],
+];
 
 function addHelicopter(city: City, airport: number) {
   const to = busiest(city);
