@@ -88,12 +88,14 @@ const lotsNear = (city: City, zone: Zone) =>
 /** How much more power a lot would use one size bigger. */
 const moreFor = (zone: Zone, size: number) => POWER_USE[zone][size + 1]! - POWER_USE[zone][size]!;
 
-/** Moves the city on by one day. Says whether any building changed. */
-export function tick(city: City): boolean {
+/**
+ * Moves the city on by one day. Says whether any building changed. If none did, and nothing was built since, the traffic is still
+ * what it was, so whoever has it can pass it on.
+ */
+export function tick(city: City, traffic = trafficOf(city)): boolean {
   const { seed, day, tiles, sizes } = city;
   // Everything is decided from the city as the day began, so no lot can matter to a later one.
   const today = demand(city);
-  const traffic = trafficOf(city);
   const { near, reach } = traffic;
   const grow = { homes: 0, shops: 0, works: 0 };
   const shrink = { homes: 0, shops: 0, works: 0 };

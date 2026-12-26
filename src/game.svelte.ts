@@ -17,7 +17,7 @@ import {
   type Jams,
   type Lack,
 } from "./simulate";
-import { trafficOf } from "./traffic";
+import { trafficOf, type Traffic } from "./traffic";
 
 export type Speed = 0 | 1 | 2 | 3;
 
@@ -50,6 +50,12 @@ export class Game {
   /** How many times funds have dropped below $0 while playing. The city pauses each time. */
   ranOut = $state.raw(0);
 
+  /** Worked out once for each change, and only if something asks, because it takes the most time of all on a big map. */
+  #traffic: Traffic | null = null;
+  get traffic(): Traffic {
+    return (this.#traffic ??= trafficOf(this.city));
+  }
+
   #autosave: Pick<Autosave, "changed" | "aged">;
   /** The speed to carry on at after a pause. */
   #last: Speed = 1;
@@ -75,6 +81,7 @@ export class Game {
   }
 
   #edited() {
+    this.#traffic = null;
     this.edits++;
     this.#look();
   }
@@ -100,10 +107,9 @@ export class Game {
   /** On a big map this takes too long to do every time something grows. */
   #notice() {
     this.lacks = lacking(this.city, this.demand, this.power);
-    const traffic = trafficOf(this.city);
-    const land = landOf(this.city, traffic);
+    const land = landOf(this.city, this.traffic);
     this.crime = crimeIn(this.city, land);
-    this.jams = jamsIn(this.city, land, traffic);
+    this.jams = jamsIn(this.city, land, this.traffic);
   }
 
   #count() {
@@ -141,7 +147,10 @@ export class Game {
     for (; this.#part >= 1 && !ranOut && !alarm; this.#part--) {
       const had = this.city.money.funds;
       const alight = burning(this.city);
-      grew = tick(this.city) || grew;
+      if (tick(this.city, this.traffic)) {
+        this.#traffic = null;
+        grew = true;
+      }
       ranOut = had >= 0 && this.city.money.funds < 0;
       if (this.fire?.bare && !this.city.fire)
         this.burned = alight.filter((at) => !this.city.sizes[at]).length;

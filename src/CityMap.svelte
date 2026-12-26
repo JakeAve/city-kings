@@ -39,7 +39,6 @@
   import { roadsNear } from "./power";
   import { outlook } from "./simulate";
   import Tools from "./Tools.svelte";
-  import { trafficOf } from "./traffic";
   import {
     CLOSEST,
     farthest,
@@ -87,12 +86,11 @@
   });
   /** How many more dollars the player needs for what the tool would build, or 0. */
   const short = $derived(result?.cost ? Math.max(0, result.cost - game.money.funds) : 0);
-  /** How full the roads are. Like `land`, only made while something shows it. */
   const traffic = $derived.by(() => {
     void game.edits;
-    return trafficOf(city);
+    return game.traffic;
   });
-  /** Says how good a lot's land is. */
+  /** Says how good a lot's land is. Only made while something shows it. */
   const land = $derived(landOf(city, traffic));
   const LAYERS = {
     value: { name: "Land value", grades: LAND_GRADES, dots: 1 },
