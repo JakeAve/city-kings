@@ -1,5 +1,6 @@
 import {
   act,
+  type Action,
   type Business,
   type City,
   report,
@@ -34,12 +35,16 @@ export interface Row {
 
 /** The tax of every test city, unless `money.tax` is tried: the table in the plans was made with it. */
 const TAX = 9;
-/** A city is measured in blocks of weeks. It has settled when its people change this little, `CALM` blocks in a row. */
+/**
+ * A city is measured in blocks of weeks. It has settled when its people change by less than `SHARE` or `FEW`, `CALM`
+ * blocks in a row. Small cities look calm early and still creep on, so all grow for `LEAST` weeks.
+ */
 const BLOCK = 10;
 const LOOKS = 5;
 const CALM = 2;
 const SHARE = 0.005;
-const FEW = 50;
+const FEW = 20;
+const LEAST = 100;
 const MOST = 200;
 
 export function withTries(rules: RuleChanges, tries: Tries): RuleChanges {
@@ -58,17 +63,21 @@ function open({ text, seed, tries }: Job): City {
   const saved = unpack(text!);
   // A new object, because the engine remembers the rules of the old one. Other dice give another future.
   const city: City = { ...saved, dice: seed, rules: withTries(saved.rules, tries) };
+  const set = (action: Action) => {
+    const { ok, why } = act(city, action);
+    if (!ok) throw new Error(why ?? "The game doesn't allow this");
+  };
   // These rules are only what a new city begins with.
   const { "money.tax": tax, "money.fare": fare, "business.price": share } = tries;
   if (typeof tax === "number")
-    act(city, {
+    set({
       do: "taxes",
       rates: { low: tax, middle: tax, high: tax, shops: tax, works: tax },
     });
-  if (typeof fare === "number") act(city, { do: "fare", dollars: fare });
+  if (typeof fare === "number") set({ do: "fare", dollars: fare });
   if (typeof share === "number")
     for (const business of Object.keys(city.prices) as Business[])
-      act(city, { do: "price", business, share });
+      set({ do: "price", business, share });
   return city;
 }
 
@@ -89,7 +98,7 @@ export function grow(job: Job): Row {
     : build(plan!.name, plan!.draw, job.seed, withTries({ money: { tax: TAX } }, job.tries));
   let numbers: Record<string, number> = {};
   let [before, calm, weeks] = [0, 0, 0];
-  while (calm < CALM && weeks < MOST) {
+  while (weeks < LEAST || (calm < CALM && weeks < MOST)) {
     numbers = {};
     for (let week = 1; week <= BLOCK; week++) {
       step(city);

@@ -6,7 +6,7 @@ const HELP = `Grows every kind of city on the real rules and prints how each one
   ... crime.base=30 growth.needs.shops=0/5/20/50/70/90   both at once; a list has slashes
   ... against=origin/main                          compares your files with a commit (its result is made once, then kept)
   ... save=now.json, and later against=now.json    the same with a file
-  ... city=my-city.json                            a city saved from the page. It keeps its own taxes
+  ... city=my-city.city3                           a city saved from the page. It keeps its own taxes
   ... show=riders.train,heldBack.jobs              more numbers of report()`;
 
 // @ts-expect-error The repo has no types for Node, which only scripts need.
@@ -19,7 +19,7 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 // @ts-expect-error The same.
 import process from "node:process";
-import { withChanges } from "../src/sim/index";
+import { unpack, withChanges } from "../src/sim/index";
 import { CITIES } from "./cities";
 import { onAllCores } from "./cores";
 import { type Job, type Row, type Tries, withTries } from "./grow";
@@ -30,7 +30,7 @@ interface Saved {
   rows: Row[];
 }
 const OPTIONS = ["cities", "seeds", "against", "save", "city", "show"];
-const list = (text: string | undefined) => text?.split(",").filter(Boolean) ?? [];
+const list = (text: string | undefined) => [...new Set(text?.split(",").filter(Boolean))];
 
 function read(args: readonly string[]) {
   const options: Record<string, string> = {};
@@ -61,7 +61,7 @@ function read(args: readonly string[]) {
 }
 
 /** The result of a file, or of a commit: then that commit's own bench grows its cities, once. */
-function savedResult(from: string, cities: readonly string[], seeds: number): Saved {
+async function savedResult(from: string, cities: readonly string[], seeds: number): Promise<Saved> {
   if (existsSync(from)) return JSON.parse(readFileSync(from, "utf8"));
   const git = (...args: string[]): string =>
     execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
@@ -84,7 +84,11 @@ function savedResult(from: string, cities: readonly string[], seeds: number): Sa
       throw new Error(`There is no bench in ${from} yet`);
     }
     execFileSync("tar", ["-xf", archive, "-C", folder]);
-    const args = [`cities=${cities.join(",")}`, `seeds=${seeds}`, `save=${file}`];
+    // Your files may have a city that the commit doesn't know yet.
+    const theirs: { CITIES: { id: string }[] } = await import(join(folder, "v3/bench/cities.ts"));
+    const both = cities.filter((id) => theirs.CITIES.some((each) => each.id === id));
+    if (!both.length) throw new Error(`${from} has none of these cities`);
+    const args = [`cities=${both.join(",")}`, `seeds=${seeds}`, `save=${file}`];
     const script = join(folder, "v3/bench/bench.ts");
     execFileSync(process.execPath, [...process.execArgv, script, ...args], {
       stdio: ["ignore", "ignore", "inherit"],
@@ -98,12 +102,17 @@ async function main() {
   const { against, save, city } = options;
   if (city && against && !existsSync(against))
     throw new Error("A saved city can only be compared with a saved result: against=file.json");
-  const saved = against ? savedResult(against, cities, seeds) : null;
+  if (save && tries.length)
+    throw new Error("save= keeps only the rules as they are, so use it without numbers to try");
+  // A damaged file stops here, before any work.
+  const text: string | undefined = city && readFileSync(city, "utf8");
+  if (text) unpack(text);
+  const saved = against ? await savedResult(against, cities, seeds) : null;
   if (saved && saved.seeds !== seeds)
     throw new Error(`${against} has ${saved.seeds} seeds, so run this with seeds=${saved.seeds}`);
 
   const starts = cities.map((id): Pick<Job, "id" | "text"> => ({ id }));
-  if (city) starts.push({ id: basename(city), text: readFileSync(city, "utf8") });
+  if (city) starts.push({ id: basename(city), text });
   // The big cities are last in the list and take longest, so they start first.
   const jobs = [{}, ...tries].flatMap((each) =>
     starts.flatMap((start) =>
@@ -138,8 +147,13 @@ async function main() {
     console.log(table(own, { before: normal, show }));
   });
   if (saved || tries.length)
-    console.log(`\n(+1) is a real change, "~" is no more than chance between seeds.`);
-  if (seeds < 6) console.log(`Only ${seeds} of 6 seeds: good for a look, not for a decision.`);
+    console.log(
+      `\n(+1) is a change, "~" can be chance between seeds. Chance alone gives about one (+1) in 100 cells.`,
+    );
+  if (seeds < 6)
+    console.log(
+      `Only ${seeds} of 6 seeds: good for a look, not for a decision. Small changes hide behind "~".`,
+    );
   if (city)
     console.log(
       `${city} was already grown. A rule about how big things grow needs a city that starts empty.`,
