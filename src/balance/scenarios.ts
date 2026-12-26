@@ -29,7 +29,7 @@ export const SCENARIO_RULES = {
     taxRate: 7,
     years: 30,
     from: 1,
-    goals: [{ measure: "people", atLeast: 30_000 }],
+    goals: [{ measure: "people", atLeast: 27_000 }],
     strikes: [],
   },
   shaleRidge: {
@@ -49,7 +49,7 @@ export const SCENARIO_RULES = {
     taxRate: 7,
     years: 8,
     from: 3,
-    goals: [{ measure: "people", atLeast: 40_000 }],
+    goals: [{ measure: "people", atLeast: 38_000 }],
     strikes: [MONTH, 6 * MONTH, 11 * MONTH, 17 * MONTH, 23 * MONTH],
   },
   cartwheel: {
@@ -72,7 +72,7 @@ export const SCENARIO_RULES = {
     taxRate: 7,
     years: 5,
     from: 3,
-    goals: [{ measure: "score", atLeast: 500 }],
+    goals: [{ measure: "score", atLeast: 450 }],
     strikes: [2, 7 * MONTH, 15 * MONTH],
   },
   boltham: {
@@ -95,7 +95,7 @@ export const SCENARIO_RULES = {
     taxRate: 5,
     years: 5,
     from: 2,
-    goals: [{ measure: "score", atLeast: 450 }],
+    goals: [{ measure: "score", atLeast: 400 }],
     strikes: [2],
   },
   pennywhistle: {

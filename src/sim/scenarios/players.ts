@@ -220,6 +220,8 @@ export const PLAYERS: Record<ScenarioId, () => Player> = {
         [20, 65],
         [44, 75],
         [20, 80],
+        [38, 80],
+        [40, 65],
       ] as const)
         replace(city, "police", x, y);
     if (month === 1) nearest(city, "seaport", 56, 80);
