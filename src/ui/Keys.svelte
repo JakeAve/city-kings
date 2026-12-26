@@ -35,6 +35,7 @@
           "report",
           "graphs",
           "news",
+          "mute",
           "keys",
         ] as const
       ).map(command),

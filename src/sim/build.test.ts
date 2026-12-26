@@ -114,6 +114,9 @@ test("buildings need dry, clear land, and a seaport needs a shore", () => {
   expect(drag(city, "fire", [9, 20])).toBe(false);
   expect(plan(city, "seaport", [40, 20]).problem).toMatch(/touch water/);
   expect(drag(city, "seaport", [7, 20])).toBe(true);
+  expect(city.look[at(6, 19)]! % 4).toBe(3);
+  expect(drag(city, "seaport", [15, 20])).toBe(true);
+  expect(city.look[at(14, 19)]! % 4).toBe(1);
   expect(plan(city, "airport", [WIDTH - 1, HEIGHT - 1])).toMatchObject({ problem: null });
   city.autoBulldoze = false;
   put(city, at(40, 40), Tile.Trees);

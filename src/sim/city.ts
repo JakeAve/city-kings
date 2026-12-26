@@ -124,8 +124,8 @@ export type Actor = {
 };
 
 export type Severity = "info" | "good" | "warn" | "danger";
-/** News for the player. `at` is a tile to show, if it is about a place. */
-export type News = { step: number; text: string; severity: Severity; at?: number };
+/** News for the player. `at` is a tile to show, if it is about a place. `actor` is what to show instead while it is around. */
+export type News = { step: number; text: string; severity: Severity; at?: number; actor?: number };
 
 export type Difficulty = 0 | 1 | 2;
 export type Service = "roads" | "police" | "fire";
@@ -300,12 +300,19 @@ export const chance = (city: City, odds: number) => roll(city) < odds;
 /** A whole number from 0 up to but not including `n`. */
 export const dice = (city: City, n: number) => Math.floor(roll(city) * n);
 
-export function tell(city: City, text: string, severity: Severity = "info", where?: number) {
+export function tell(
+  city: City,
+  text: string,
+  severity: Severity = "info",
+  where?: number,
+  actor?: number,
+) {
   city.news.push({
     step: stepOf(city),
     text,
     severity,
     ...(where === undefined ? {} : { at: where }),
+    ...(actor === undefined ? {} : { actor }),
   });
 }
 

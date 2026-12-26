@@ -131,11 +131,11 @@ const STRIKES: Record<Disaster, (city: City) => boolean> = {
     const i = pick(city, buildings(city)) ?? dice(city, SIZE);
     const [x, y] = middle(city, i);
     const [fromX, fromY] = placeNear(city, x, y, TORNADO.start);
-    addActor(city, "tornado", fromX, fromY, {
+    const { id } = addActor(city, "tornado", fromX, fromY, {
       heading: Math.atan2(y - fromY, x - fromX),
       memo: [x, y, 0, 0],
     });
-    tell(city, "A tornado has touched down.", "danger", tileAt(fromX, fromY));
+    tell(city, "A tornado has touched down.", "danger", tileAt(fromX, fromY), id);
     return true;
   },
 
@@ -177,11 +177,11 @@ const STRIKES: Record<Disaster, (city: City) => boolean> = {
       off(i) < off(best) ? i : best,
     );
     const [fromX, fromY] = [xOf(from) + 0.5, yOf(from) + 0.5];
-    addActor(city, "monster", fromX, fromY, {
+    const { id } = addActor(city, "monster", fromX, fromY, {
       heading: Math.atan2(y - fromY, x - fromX),
       memo: [x, y, fromX, fromY, 0],
     });
-    tell(city, "A giant catfish is walking out of the water!", "danger", from);
+    tell(city, "A giant catfish is walking out of the water!", "danger", from, id);
     return true;
   },
 

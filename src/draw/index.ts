@@ -38,7 +38,7 @@ import { Still } from "./still";
 import { type Change, Town } from "./town";
 
 export type { Time };
-export { drawMiniMap, drawMiniView, layerColor } from "./layers";
+export { drawMiniMap, layerColor } from "./layers";
 
 /** Where the player looks from. `x` and `y` are the tile in the middle of the screen. */
 export type View = {

@@ -24,6 +24,8 @@
   import Icon from "./Icon.svelte";
   import Logo from "./Logo.svelte";
   import NewCity from "./NewCity.svelte";
+  import Scenarios from "./Scenarios.svelte";
+  import SoundControl from "./SoundControl.svelte";
   import { count, dollars } from "./text";
 
   let {
@@ -124,6 +126,7 @@
     <Logo --size="3rem" />
     <h1>City Kings</h1>
     <a href="../v1/">Version 1</a>
+    <SoundControl />
   </header>
 
   <p class="error" role="alert">{error}</p>
@@ -229,7 +232,7 @@
         </div>
       </section>
 
-      <!-- Scenarios go here, as another <section class="panel">. -->
+      <Scenarios ready={!!folder && !busy} onstart={start} />
     </div>
   </div>
 </main>

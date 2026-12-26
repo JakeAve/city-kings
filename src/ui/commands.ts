@@ -43,6 +43,7 @@ export const COMMANDS = {
   report: { label: "City report", keys: ["7"] },
   graphs: { label: "Graphs", keys: ["8"] },
   news: { label: "News", keys: ["9"] },
+  mute: { label: "Mute or unmute", keys: ["x"] },
   keys: { label: "Keys", keys: ["?"] },
 } satisfies Record<`tool-${Tool}`, Command> & Record<string, Command>;
 
