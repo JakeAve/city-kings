@@ -17,11 +17,14 @@ export const fire: Design = ({ add, flat, pool, cornice, tree }) => {
   cornice(0.1, 0.25, 2.8, 1.7, 0.8);
   for (const x of [0.1, 1.07, 2.04]) {
     add(x, 0.22, 0.86, 1.76, 0.84, 1.35, TINROOF, { ridge: 1.35, turned: true });
-    add(x + 0.26, 1.99, 0.34, 0.05, 0.9, 1.08, "#33414d", {
-      glow: RED,
-      ring: true,
-      lantern: "#ff6a48",
-    });
+    // The back has them too, or at night nobody could tell what it is from there.
+    for (const y of [1.99, 0.16])
+      add(x + 0.26, y, 0.34, 0.05, 0.9, 1.08, "#33414d", {
+        glow: RED,
+        ring: true,
+        lantern: "#ff6a48",
+      });
+    pool(x + 0.43, 0.1, 0.6, RED, 0.35);
     pool(x + 0.43, 2.2, 0.8, RED, 0.6);
   }
   for (const [x, y] of [

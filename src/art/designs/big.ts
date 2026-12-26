@@ -59,7 +59,7 @@ const HOMES2: Designs = {
         );
     for (const y of [a + 0.04, b + 0.04]) block(add, a + w, y, b - a - w, w - 0.08, 8, BRICK);
     for (const x of [a + 0.04, b + 0.04]) block(add, x, a + w, w - 0.08, b - a - w, 8, BRICK);
-    trees([0.6, 0.6], [1.2, 0.62], [0.62, 1.22], [1.22, 1.2], [0.78, 0.75], [1.06, 0.76]);
+    trees([0.6, 0.6], [1.2, 0.62], [0.62, 1.22], [1.22, 1.2], [0.78, 0.75]);
   },
   // Two stepped stone shafts on one low base with a roof garden.
   "Twin towers": (k) => {

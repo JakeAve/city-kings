@@ -175,20 +175,27 @@ function halosOf(model: Model, look: Look): Glow[] {
     }
     if (!inSight(s, solids, look)) continue;
     const [cx, cy, long] = [s.x + s.w / 2, s.y + s.d / 2, Math.max(s.w, s.d)];
-    if (long < 1) {
-      halo(s.glow, project(look, cx, cy, s.z1), Math.min(0.5, s.w * 1.2), 1);
+    if (long < 1 || s.round) {
+      halo(
+        s.glow,
+        project(look, cx, cy, s.z1),
+        Math.min(s.round ? 1 : 0.5, s.w * 1.2),
+        long < 1 ? 1 : 0.6,
+      );
       continue;
     }
     // A long lit wall glows all along, not in one ball.
     const n = Math.round(long / 0.5);
-    const near = (toward: number, low: number, size: number) => (toward > 0 ? low + size : low);
+    const near = (toward: number, low: number, size: number) =>
+      toward > 0 ? low + size + 0.002 : low - 0.002;
     for (let i = 0; i < n; i++) {
       const u = (i + 0.5) / n;
       const [x, y] =
         s.w >= s.d
           ? [s.x + s.w * u, near(Math.cos(yaw), s.y, s.d)]
           : [near(Math.sin(yaw), s.x, s.w), s.y + s.d * u];
-      halo(s.glow, project(look, x, y, (s.z0 + s.z1) / 2), 0.5, 0.35);
+      const at: Place = [x, y, (s.z0 + s.z1) / 2];
+      if (clear(at, s, solids, look)) halo(s.glow, project(look, ...at), 0.5, 0.35);
     }
   }
   return out;
@@ -196,16 +203,21 @@ function halosOf(model: Model, look: Look): Glow[] {
 /** Halos go over everything, so one behind a building has to be left out. */
 function inSight(s: Solid, solids: Solid[], look: Look): boolean {
   const yaw = look.yaw + (look.heading ?? 0);
-  const tall = Math.cos(look.pitch);
-  const ray: Place = [Math.sin(yaw) * tall, Math.cos(yaw) * tall, Math.sin(look.pitch)];
   const [cx, cy, cz] = [s.x + s.w / 2, s.y + s.d / 2, (s.z0 + s.z1) / 2];
   const out = 0.002;
   const starts: Place[] = [
-    [ray[0] > 0 ? s.x + s.w + out : s.x - out, cy, cz],
-    [cx, ray[1] > 0 ? s.y + s.d + out : s.y - out, cz],
+    [Math.sin(yaw) > 0 ? s.x + s.w + out : s.x - out, cy, cz],
+    [cx, Math.cos(yaw) > 0 ? s.y + s.d + out : s.y - out, cz],
     [cx, cy, s.z1 + out],
   ];
-  return starts.some((from) => !solids.some((o) => o !== s && !o.bowl && hits(from, ray, o)));
+  return starts.some((from) => clear(from, s, solids, look));
+}
+/** Whether nothing but `s` itself stands between this place and the player. */
+function clear(from: Place, s: Solid, solids: Solid[], look: Look): boolean {
+  const yaw = look.yaw + (look.heading ?? 0);
+  const tall = Math.cos(look.pitch);
+  const ray: Place = [Math.sin(yaw) * tall, Math.cos(yaw) * tall, Math.sin(look.pitch)];
+  return !solids.some((o) => o !== s && !o.bowl && hits(from, ray, o));
 }
 function hits(from: Place, ray: Place, o: Solid): boolean {
   let enter = 0;
@@ -365,8 +377,7 @@ function paintBody(pen: Pen, model: Model, look: Look) {
         f.points.map((q) => project(look, ...q)),
         color,
       );
-      if (wall && !s.round && !s.bowl && !s.loft && (band !== "far" || night))
-        openings(pen, s, f, look, square);
+      if (wall && !s.round && !s.bowl && !s.loft) openings(pen, s, f, look, square);
     }
   }
 }

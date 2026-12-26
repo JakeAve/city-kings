@@ -35,7 +35,7 @@ export const plant = ({ add, loft, pool }: Kit) => {
     add(x, y, w, w, 0.12, h - 0.1, color, { round: true, r0: w / 2, r1: w * 0.38 });
     add(x + w * 0.08, y + w * 0.08, w * 0.84, w * 0.84, h - 0.1, h, IRON, {
       round: true,
-      ...(h > 1 && { glow: "#ff4a3d" }),
+      ...(h > 1.75 && { glow: "#ff4a3d" }),
     });
   };
   /** A round bin with a shallow cone for a lid. */

@@ -60,7 +60,10 @@ const SETS: Record<string, () => Entry[]> = {
   empty: () => ZONES.flatMap((t) => [1, 2, 3].flatMap((side) => wear(t, side, 0))),
   actors: () =>
     ACTORS.flatMap((kind) =>
-      [0, 2, 4, 6].map((frame) => ({ name: `${kind} ${frame}`, model: actorModel(kind, frame) })),
+      (kind === "explosion" ? [1, 8, 18, 30] : [0, 2, 4, 6]).map((frame) => ({
+        name: `${kind} ${frame}`,
+        model: actorModel(kind, frame),
+      })),
     ),
 };
 

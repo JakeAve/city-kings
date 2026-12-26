@@ -185,7 +185,7 @@ const TIER1: Designs = {
     gable(add, 0.18, 0.18, 0.64, 0.42, z, SLATE, 0.2, false, 0.035);
     porch(add, 0.2, 0.64, 0.6, 0.14, z - 0.03, SLATE);
     chimney(add, 0.075, 0.3, 0.42);
-    trees([0.04, 0.8], [0.84, 0.0]);
+    trees([0.04, 0.8], [0.84, -0.01]);
   },
   // A tall plain cube, hip roof, full-width porch.
   Foursquare: ({ add, flat, trees }) => {
