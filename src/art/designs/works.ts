@@ -40,7 +40,9 @@ export const plant = ({ add, loft, pool }: Kit) => {
   };
   /** A round bin with a shallow cone for a lid. */
   const silo = (x: number, y: number, w: number, h: number, color = SILO, lid = TIN) => {
-    add(x, y, w, w, 0, h, color, { round: true });
+    add(x, y, w, w, 0, h - 0.03, color, { round: true });
+    // Lamps under the lid, or it would be lost in the dark.
+    add(x, y, w, w, h - 0.03, h, color, { round: true, ring: true, lantern: HAZE });
     add(x, y, w, w, h, h + w * 0.2, lid, { round: true, r0: w / 2, r1: w * 0.08 });
   };
   /** Rows of glass that face east and glow at night. */

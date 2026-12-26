@@ -71,7 +71,7 @@ const models = new Map<string, Model>();
  */
 export function actorModel(kind: ActorKind, frame: number): Model {
   const { frames, once, draw } = MOVERS[kind];
-  const at = once ? Math.min(frame, frames - 1) : frame % frames;
+  const at = Math.floor(once ? Math.min(frame, frames - 1) : frame % frames);
   const key = `${kind} ${at}`;
   let model = models.get(key);
   if (!model) models.set(key, (model = lot(1, (k) => draw(k, at))));
