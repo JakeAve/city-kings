@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>City Kings 3 (beta, unstable)</title>
+    <script>
+      // A browser may keep this page for a while after an update, when the files it asks for are gone. Loading it again gets the
+      // new page. Not twice in a minute, in case that isn't what is wrong.
+      addEventListener(
+        "error",
+        ({ target }) => {
+          if (!(target instanceof HTMLScriptElement || target instanceof HTMLLinkElement)) return;
+          if (Date.now() - Number(sessionStorage.getItem("city-kings/3/reloaded")) < 60_000) return;
+          sessionStorage.setItem("city-kings/3/reloaded", String(Date.now()));
+          location.reload();
+        },
+        true,
+      );
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
