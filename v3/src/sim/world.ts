@@ -73,5 +73,5 @@ export function changed(city: City, what: "map" | "people") {
   world.life = undefined;
   if (what === "map") world.layout = undefined;
 }
-/** Forgets everything that can be worked out again. For tests. */
+/** Forgets everything that can be worked out again, and the rules. */
 export const forget = (city: City) => worlds.delete(city);
