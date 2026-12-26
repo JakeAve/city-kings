@@ -57,7 +57,7 @@ export class Town {
   waters: number[] = [];
   /** Goes up whenever anything changes. */
   version = 0;
-  private seen: Record<"tiles" | "level" | "look" | "ground", Uint8Array> | null = null;
+  private seen: Record<"tiles" | "level" | "look" | "ground" | "side", Uint8Array> | null = null;
   private plot = new Uint16Array(SIZE);
   private orders: { order: Uint16Array; rank: Uint16Array }[] = [];
   /** The highest anything reaches. */
@@ -79,6 +79,7 @@ export class Town {
           seen.level[i] !== city.level[i] ||
           seen.look[i] !== city.look[i] ||
           seen.ground[i] !== city.ground[i] ||
+          seen.side[i] !== city.side[i] ||
           this.plot[i] !== city.plot[i]
         )
           marks.add(i);
@@ -88,19 +89,21 @@ export class Town {
     this.city = city;
     this.version++;
     this.orders = [];
-    const { tiles, level, look, ground } = city;
+    const { tiles, level, look, ground, side } = city;
     if (fresh)
       this.seen = {
         tiles: tiles.slice(),
         level: level.slice(),
         look: look.slice(),
         ground: ground.slice(),
+        side: side.slice(),
       };
     else {
       seen.tiles.set(tiles);
       seen.level.set(level);
       seen.look.set(look);
       seen.ground.set(ground);
+      seen.side.set(side);
     }
     this.plot.set(city.plot);
 

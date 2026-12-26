@@ -27,8 +27,8 @@ const EDGE = 2;
 const MOST_CHUNKS = 110;
 /** Shadows and pools have soft or simple edges, so they can be painted smaller and stretched. */
 const SOFT = 64;
-/** Tiles that a shadow or a pool can reach. */
-const REACH = 5;
+/** Tiles from a plot's top left one that its shadow or pools can reach: the widest plot is 6, and shadows go 4 further. */
+const REACH = 10;
 
 /** Bank, foam, shallows and deep water: how far into the water each starts, and its color. */
 const WATER = [

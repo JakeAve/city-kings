@@ -5,6 +5,7 @@ import { at, newCity, place, put, SIZE, Tile } from "../sim/city";
 import { lookOf, originOf, placeAt, tileAt, unproject } from "./camera";
 import { EAST_WEST, NORTH_SOUTH, railJoins, roadJoins, wireJoins } from "./net";
 import { orderPlots, quarterOf } from "./order";
+import { Town } from "./town";
 
 const size = { width: 1440, height: 900, density: 2 };
 
@@ -92,4 +93,17 @@ test("crossings carry each line straight over the other", () => {
   expect(wireJoins(city, at(6, 8))).toBe(EAST_WEST);
   expect(wireJoins(city, at(5, 8))).toBe(EAST_WEST);
   expect(city.plot.length).toBe(SIZE);
+});
+
+test("a plot that only changes its size is drawn again", () => {
+  const city = newCity("Test", 1);
+  const i = at(5, 5);
+  put(city, i, Tile.Homes);
+  city.level[i] = 4;
+  const town = new Town();
+  town.sync(city);
+  expect(town.sync(city)).toEqual([]);
+  city.side[i] = 3;
+  town.sync(city);
+  expect(town.pieces[i]!.model.side).toBe(3);
 });

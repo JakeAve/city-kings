@@ -237,8 +237,10 @@ export function cover(pen: Pen, stage: Stage, i: number, box: Rect, x: number, y
   if (!front.size) return;
   for (const j of [...front].sort((a, b) => rank[a]! - rank[b]!)) {
     const [px, py] = project(look, j % WIDTH, Math.floor(j / WIDTH));
-    const s = sprites.find(town.pieces[j]!, "body");
+    let s = sprites.find(town.pieces[j]!, "body");
     if (!meet(boxOf(s, px, py, look.scale), box)) continue;
+    // The still city keeps its chunks when its pictures are dropped to save memory, so this one can be gone.
+    if (s.width && !s.sheet) s = sprites.get(town.pieces[j]!, "body");
     const moved = { x0: box.x0 + x, y0: box.y0 + y, x1: box.x1 + x, y1: box.y1 + y };
     stampPart(pen, s, x + px, y + py, look.scale, moved);
   }

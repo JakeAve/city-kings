@@ -176,6 +176,12 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
       const { city, view, between = 0 } = scene;
       const { width, height, density } = size;
       if (!width || !height) return;
+      // Not in `resize`, because a new size wipes the canvas, and it would stay black until the next frame.
+      if (draft.width !== width || draft.height !== height) {
+        canvas.width = draft.width = width;
+        canvas.height = draft.height = height;
+        draftOf = "";
+      }
       const look = lookOf(view, density, scene.time);
       const faded = Boolean(scene.layer);
       const [x, y] = originOf(look, view, size);
@@ -267,12 +273,7 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
     },
 
     resize(width, height, density) {
-      if (canvas.width !== width) canvas.width = width;
-      if (canvas.height !== height) canvas.height = height;
       Object.assign(size, { width, height, density });
-      draft.width = width;
-      draft.height = height;
-      draftOf = "";
     },
     tileAt: (view, x, y) => tileAt(view, size, x, y),
     pickAt(view, x, y) {
