@@ -272,6 +272,17 @@ test("the first fire no station reaches pauses the city, later ones don't, and t
   expect(new Game(fromFiles(toFiles(game.city), "Test"), quiet).speed).toBe(0);
 });
 
+test("a city that opens short of power during a fire pauses once for both", () => {
+  const city = built(["HHH", "###"]);
+  const game = new Game(lit(city, 1), { changed: () => {}, aged: () => {} });
+  expect(game.power.short).toBe(true);
+  expect(game.speed).toBe(0);
+  game.pause();
+  for (let frame = 0; frame < 10; frame++) game.pass(250);
+  expect(game.day).toBeGreaterThan(0);
+  expect(game.speed).toBe(1);
+});
+
 test("in a city that stations cover, fires hardly matter", () => {
   const city = guarded(town());
   let fires = 0;

@@ -49,8 +49,9 @@ export class Game {
     this.#look();
     this.#notice();
     this.#autosave = autosave;
-    // The player may not know yet that it needs a plant, as in a city from before there was power.
-    if (this.power.short || this.#alarm()) this.speed = 0;
+    // The player may not know yet that it needs a plant, as in a city from before there was power. The fire is asked about
+    // first, so that one pause is enough for both.
+    if (this.#alarm() || this.power.short) this.speed = 0;
   }
 
   /** Call this after every change the player makes to the city. */

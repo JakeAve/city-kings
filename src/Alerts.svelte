@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import { CRIME_NOTICE, FIRE_NEWS, FIRES_FROM, FIRES_NOTICE } from "./balance";
   import type { Layer } from "./draw";
   import type { Game } from "./game.svelte";
@@ -24,6 +25,10 @@
     if (id === "burned") game.burned = null;
     else closed = [...closed, id];
   }
+  // The next fire may begin on the same lot.
+  $effect(() => {
+    if (!game.fire) closed = untrack(() => closed.filter((id) => !id.startsWith("fire ")));
+  });
 
   const buildings = (many: number) => `${many.toLocaleString()} building${many === 1 ? "" : "s"}`;
   /** Everything there is to say, the most urgent first. Only the first is shown. */
