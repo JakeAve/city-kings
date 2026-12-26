@@ -140,8 +140,10 @@
       <Toasts {game} {map} />
       <div class="corner">
         {#if map.selected !== null}<Selected {game} {map} tile={map.selected} />{/if}
-        <MapControls {map} />
-        <MiniMap {game} {map} />
+        <div class="stack">
+          <MapControls {map} />
+          <MiniMap {game} {map} />
+        </div>
       </div>
     </div>
   </div>
@@ -192,10 +194,18 @@
     min-height: 0;
   }
 
-  .corner {
+  .corner,
+  .stack {
     display: flex;
     flex-direction: column;
     align-items: end;
     gap: var(--space-2);
+  }
+
+  /* Side by side, so that a long story about a place leaves the news and the small map in sight. */
+  @media (min-width: 64rem) {
+    .corner {
+      flex-direction: row;
+    }
   }
 </style>

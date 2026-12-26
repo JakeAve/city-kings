@@ -29,7 +29,7 @@ export function firstSteps(city: City): Step[] {
     },
     {
       text: "Join them with roads",
-      hint: `Every lot needs a road within ${ROAD_REACH} tiles.`,
+      hint: `Every lot needs a road or rail within ${ROAD_REACH} tiles.`,
       tool: "road",
       done: all((i) => nearestRoad(city, i) !== -1),
     },

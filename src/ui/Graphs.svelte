@@ -52,8 +52,8 @@
       return { measure, scale, path: pathOf(readings, measure, scale) };
     });
   });
-  const columns = $derived(Math.min(3, graphs.length));
-  const rows = $derived(Math.ceil(graphs.length / 3));
+  const columns = $derived(graphs.length === 4 ? 2 : Math.min(3, graphs.length));
+  const rows = $derived(Math.ceil(graphs.length / columns));
 
   function point(event: PointerEvent & { currentTarget: Element }) {
     const { left, width } = event.currentTarget.getBoundingClientRect();

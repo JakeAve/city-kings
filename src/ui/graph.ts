@@ -7,13 +7,14 @@ import { count, dollars, gradeOf } from "./text";
 /** Measurements over the map, and their averages, go up to about this. */
 const FIELD_TOP = 255;
 
-type Kind = "people" | "jobs" | "money" | "grade";
+type Kind = "people" | "residents" | "jobs" | "money" | "grade";
 export type Measure = { key: Exclude<keyof Reading, "step">; name: string; kind: Kind };
+/** People are residents and jobs together, as everywhere in the game. */
 export const MEASURES: Measure[] = [
   { key: "people", name: "People", kind: "people" },
   { key: "funds", name: "Funds", kind: "money" },
   { key: "landValue", name: "Land value", kind: "grade" },
-  { key: "homes", name: "Homes", kind: "people" },
+  { key: "homes", name: "Homes", kind: "residents" },
   { key: "shops", name: "Shops", kind: "jobs" },
   { key: "works", name: "Works", kind: "jobs" },
   { key: "crime", name: "Crime", kind: "grade" },
