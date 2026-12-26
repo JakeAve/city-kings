@@ -41,7 +41,8 @@ buttons, `.muted`, `.error`, and `dialog`. Everything else is styled in the comp
 ## Game screen
 
 Header (logo, city name and save state, funds, people, power, date, speed, sound, settings), tool rail on the
-left with each tool's price and key, and the Wanted bars under it, map filling the rest. A bar fills to the right for
+left with each tool's price and key, and the Wanted bars under it, map filling the rest. In a window under 53rem tall the tools are
+2.25rem, and scroll if they still don't fit, so the Wanted bars are always in sight. A bar fills to the right for
 "More" and to the left for "Too many", and is empty for "Enough". When more is wanted but power is what is missing, it says
 "Needs power" in `--color-warn` instead of "More". Over the map: lot details bottom right (what is there, its land value and why, how it is doing),
 zoom and layers bottom left, toasts beside them.

@@ -1,6 +1,8 @@
 # City Kings
 
-A city simulator that runs in your browser and saves your cities on your own computer. Under construction.
+A city simulator that runs in your browser and saves your cities on your own computer.
+
+**[Play it](https://jakeave.github.io/city-kings/)** in Chrome or Edge on a computer. Other browsers can't save cities to a folder.
 
 ```bash
 npm install
