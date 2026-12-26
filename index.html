@@ -4,6 +4,20 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>City Kings</title>
+    <script>
+      // A browser may keep this page for a while after an update, when the files it asks for are gone. Loading it again gets the
+      // new page. Not twice in a minute, in case that isn't what is wrong.
+      addEventListener(
+        "error",
+        ({ target }) => {
+          if (!(target instanceof HTMLScriptElement || target instanceof HTMLLinkElement)) return;
+          if (Date.now() - Number(sessionStorage.getItem("reloaded")) < 60_000) return;
+          sessionStorage.setItem("reloaded", String(Date.now()));
+          location.reload();
+        },
+        true,
+      );
+    </script>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="theme-color" content="#eef2f8" media="(prefers-color-scheme: light)" />
