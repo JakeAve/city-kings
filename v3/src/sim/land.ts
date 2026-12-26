@@ -13,9 +13,9 @@ import {
   Track,
   Use,
 } from "./city";
-import { area, type Plan, refuse, wipe } from "./plan";
+import { area, fieldUpkeep, type Plan, refuse, wipe } from "./plan";
 import { isRoad, roadUpkeep } from "./roads";
-import { busUpkeep, ferryUpkeep, trackUpkeep } from "./transit";
+import { busUpkeep, ferryTiles, ferryUpkeep, trackUpkeep } from "./transit";
 
 export type LotUse = "homes" | "shops" | "works";
 const LOT = { homes: Use.Homes, shops: Use.Shops, works: Use.Works } as const;
@@ -39,15 +39,17 @@ export function planLots(
   if (!all) return refuse("That is off the map");
   const becomes = use === "farm" ? Use.Farm : use === "park" ? Use.Park : LOT[use];
   const kind = level ? DENSITIES.indexOf(level) + 1 : 0;
+  // A building too big for a lower density stays as it is.
+  const top = level ? rules.land[level].top : Infinity;
   const tiles = all.filter((i) =>
-    city.use[i] === becomes ? city.kind[i] !== kind : isFree(city, i),
+    city.use[i] === becomes ? city.kind[i] !== kind && city.level[i]! <= top : isFree(city, i),
   );
   if (!tiles.length) return refuse("There is no free land here");
   const price = level ? rules.land[level].price : rules.land[use as "farm" | "park"].price;
   const upkeep = level ? 0 : rules.land[use as "farm" | "park"].upkeep;
   return {
     price: price * tiles.length,
-    upkeep: upkeep * tiles.length,
+    upkeep: tiles.reduce((sum, i) => sum + upkeep - fieldUpkeep(city, rules, i), 0),
     why: null,
     apply: () => {
       for (const i of tiles) {
@@ -80,6 +82,8 @@ export function planBuilding(city: City, rules: Rules, type: BuildingType, at: A
   if (type === "hydro") {
     if (!tiles.every((i) => isWater(city, i) && city.use[i] === Use.Empty))
       return refuse("A dam stands in open water");
+    if (city.ferries.some((ferry) => ferryTiles(ferry).some((i) => tiles.includes(i))))
+      return refuse("A ferry sails here");
   } else if (!tiles.every((i) => isFree(city, i)))
     return refuse(`It needs ${size} by ${size} tiles of free land`);
   if (needsShore(type)) {
@@ -92,7 +96,7 @@ export function planBuilding(city: City, rules: Rules, type: BuildingType, at: A
   }
   return {
     price,
-    upkeep,
+    upkeep: tiles.reduce((sum, i) => sum - fieldUpkeep(city, rules, i), upkeep),
     why: null,
     apply: () => {
       for (const i of tiles) {

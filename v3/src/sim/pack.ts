@@ -1,9 +1,9 @@
 import { type City, type Route, SIZE, type Trip } from "./city";
 import { newCity } from "./new";
-import { rulesOf } from "./world";
+import { forget, rulesOf } from "./world";
 
 /** Goes up whenever older files can't be read any more. There are no migrations. */
-export const FORMAT = "city-kings-3/1";
+export const FORMAT = "city-kings-3/2";
 
 const BYTES = [
   "ground",
@@ -22,6 +22,7 @@ const PLAIN = [
   "dice",
   "week",
   "funds",
+  "monthSoFar",
   "lastMonth",
   "rules",
   "taxes",
@@ -144,6 +145,8 @@ export function unpack(text: string): City {
   city.shop = unpackTrips(body.shop as string);
   if ([...BYTES, "value" as const].some((key) => city[key].length !== SIZE))
     throw new Error("This file is damaged");
+  // The empty city it began as had the usual rules.
+  forget(city);
   rulesOf(city);
   return city;
 }

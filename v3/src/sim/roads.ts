@@ -16,7 +16,7 @@ import {
   yOf,
 } from "./city";
 import { Layer, type Links, node } from "./network";
-import { line, type Plan, refuse, wipe } from "./plan";
+import { fieldUpkeep, line, type Plan, refuse, wipe } from "./plan";
 
 export const isRoad = (city: City, i: number) => city.use[i] === Use.Road;
 /** A road that lots, stops and people on foot can use. */
@@ -81,7 +81,10 @@ export function linkRoads(city: City, rules: Rules, links: Links) {
       // A street that ends at a highway is a ramp. One that goes on at the other side passes under it.
       if (here !== there) {
         const beyond = here ? after : before;
-        if (beyond >= 0 && isStreet(city, beyond)) continue;
+        if (beyond >= 0 && isStreet(city, beyond)) {
+          if (here) links.join(node(Layer.Car, i), node(Layer.Car, beyond), time);
+          continue;
+        }
       }
       links.join(node(Layer.Car, i), node(Layer.Car, j));
     }
@@ -122,6 +125,9 @@ export function planRoad(city: City, rules: Rules, kind: RoadKind, from: At, to:
       return refuse(`A building is in the way at ${xOf(i)}, ${yOf(i)}`);
     else if (city.use[i] === Use.Building || city.use[i] === Use.Park)
       return refuse(`Something is in the way at ${xOf(i)}, ${yOf(i)}`);
+    if (city.ferries.some((ferry) => ferry.from === i || ferry.to === i))
+      return refuse(`A ferry dock is in the way at ${xOf(i)}, ${yOf(i)}`);
+    if (!isRoad(city, i)) plan.upkeep -= fieldUpkeep(city, rules, i);
     const times = isWater(city, i) ? rules.roads.bridge : 1;
     plan.price += price * times;
     plan.upkeep += upkeep * times;
