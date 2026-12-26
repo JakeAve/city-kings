@@ -127,7 +127,7 @@ export function heldBackBy(city: City, i: number): Limit | null {
   const [x, y, zone, level] = [xOf(i), yOf(i), zoneOf(city.tiles[i]!), city.level[i]!];
   if (nearestRoad(city, i) === -1) return "road";
   if (city.since[i]! >= LOST_TRIPS) return "trips";
-  if (zone !== "works" && readField(city.fields.crime, x, y) > MAX_CRIME) return "crime";
+  if (level && zone !== "works" && readField(city.fields.crime, x, y) > MAX_CRIME) return "crime";
   if (zone === "homes") {
     if (readField(city.fields.pollution, x, y) > HOMES_MAX_POLLUTION) return "pollution";
     if (level === 1 && readField(city.fields.density, x, y) <= FLATS_DENSITY) return "density";

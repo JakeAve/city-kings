@@ -45,7 +45,7 @@ export const SHOPS_CENTER = 64;
 export const SHOPS_CENTER_SLOPE = 4;
 /** Homes don't grow where pollution is above this. */
 export const HOMES_MAX_POLLUTION = 128;
-/** Homes and Shops don't grow where crime is above this. */
+/** Homes and Shops don't grow past their first level where crime is above this. */
 export const MAX_CRIME = 130;
 /** Homes need this much density around them to go past houses. */
 export const FLATS_DENSITY = 20;

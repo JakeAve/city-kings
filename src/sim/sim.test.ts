@@ -110,6 +110,10 @@ test("too much crime holds homes back", () => {
   put(city, at(10, 10), Tile.Homes);
   put(city, at(11, 10), Tile.Road);
   city.fields.crime.data.fill(MAX_CRIME + 1);
+  // First houses come anyway, or a new block in a rough part of town would stay bare.
+  expect(heldBackBy(city, at(10, 10))).toBeNull();
+  city.level[at(10, 10)] = 1;
+  city.fields.density.data.fill(255);
   expect(heldBackBy(city, at(10, 10))).toBe("crime");
   city.fields.crime.data.fill(MAX_CRIME);
   expect(heldBackBy(city, at(10, 10))).toBeNull();
@@ -188,16 +192,23 @@ test("a steady rate is forecast as itself on every day of the year", () => {
 });
 
 test("a lot whose trips get nowhere isn't joined by its neighbors", () => {
-  const city = newCity("Test", 1);
-  for (let i = 0; i < 4; i++) place(city, at(10 + (i % 2), 10 + (i >> 1)), Tile.Works, 1, 0, 4);
-  for (let x = 9; x < 14; x++) put(city, at(x, 9), Tile.Road);
-  city.powered.fill(1);
-  city.demand.works = 1;
-  for (let n = 0; n < 200; n++) {
-    city.since[at(11, 11)] = LOST_TRIPS;
-    stepZones(city, at(10, 10) % 8, 8);
-  }
-  expect(city.side[at(10, 10)]).toBe(1);
+  const joins = (lost: number) => {
+    const city = newCity("Test", 1);
+    for (let i = 0; i < 4; i++) place(city, at(10 + (i % 2), 10 + (i >> 1)), Tile.Works, 1, 0, 4);
+    for (let x = 9; x < 14; x++) put(city, at(x, 9), Tile.Road);
+    put(city, at(9, 8), Tile.Homes);
+    city.powered.fill(1);
+    city.demand.works = 1;
+    for (let n = 0; n < 3000; n++) {
+      city.since[at(11, 11)] = lost;
+      // The left two, which have nothing in their way.
+      stepZones(city, at(10, 10) % 8, 8);
+      if (city.side[at(10, 10)] === 2) return true;
+    }
+    return false;
+  };
+  expect(joins(0)).toBe(true);
+  expect(joins(LOST_TRIPS)).toBe(false);
 });
 
 test("a city with nobody and nothing gets one new start", () => {

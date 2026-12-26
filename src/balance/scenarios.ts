@@ -49,7 +49,7 @@ export const SCENARIO_RULES = {
     taxRate: 7,
     years: 8,
     from: 3,
-    goals: [{ measure: "people", atLeast: 38_000 }],
+    goals: [{ measure: "people", atLeast: 45_000 }],
     strikes: [MONTH, 6 * MONTH, 11 * MONTH, 17 * MONTH, 23 * MONTH],
   },
   cartwheel: {
