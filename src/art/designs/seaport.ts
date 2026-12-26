@@ -6,7 +6,7 @@ const CRANE = "#b4ab93";
 const BOXES = ["#8a5345", "#5f7180", "#a39a7c", "#6f7a62", "#77716b"];
 
 /** Rows of freight boxes with cyan lanes, two small cranes and a barge. */
-const seaport: Design = ({ add, flat, pool, pick, rnd }) => {
+const seaport: Design = ({ add, loft, flat, pool, pick, rnd }) => {
   flat(0, 0, 4, 4, "concrete");
   flat(0, 2.95, 4, 1.05, "water");
   add(0, 2.85, 4, 0.1, 0, 0.09, "#b9b5a8");
@@ -50,7 +50,7 @@ const seaport: Design = ({ add, flat, pool, pick, rnd }) => {
     [3, 3.8, z],
     [0.5, 3.8, z],
   ];
-  add(0.5, 3.3, 2.9, 0.5, 0, 0.14, "#7a463c", { loft: [hull(0), hull(0.14)] });
+  loft(hull(0), hull(0.14), "#7a463c");
   add(0.6, 3.38, 2.4, 0.34, 0.14, 0.25, "#77716b", { hip: true });
 };
 

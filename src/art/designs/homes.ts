@@ -185,7 +185,7 @@ const TIER1: Designs = {
     gable(add, 0.18, 0.18, 0.64, 0.42, z, SLATE, 0.2, false, 0.035);
     porch(add, 0.2, 0.64, 0.6, 0.14, z - 0.03, SLATE);
     chimney(add, 0.075, 0.3, 0.42);
-    trees([0.04, 0.8], [0.8, 0.01]);
+    trees([0.04, 0.8], [0.84, 0.0]);
   },
   // A tall plain cube, hip roof, full-width porch.
   Foursquare: ({ add, flat, trees }) => {
@@ -385,7 +385,7 @@ const TIER2: Designs = {
         true,
         0,
       );
-    tree(0.425, 0.82);
+    tree(0.425, 0.845);
   },
   // A brick end against a glass wing.
   "Brick and glass": ({ add, flat, trees }) => {
@@ -445,8 +445,8 @@ const TIER3: Designs = {
   // Two striped bars with a gap between.
   "Balcony pair": ({ add, flat, trees }) => {
     lawn(flat);
-    balconies(add, 0.08, 0.09, 0.84, 0.34, 7, PANEL);
-    balconies(add, 0.08, 0.59, 0.84, 0.32, 7, PANEL);
+    balconies(add, 0.08, 0.06, 0.84, 0.34, 7, PANEL);
+    balconies(add, 0.08, 0.63, 0.84, 0.32, 7, PANEL);
     trees([0.16, 0.44], [0.62, 0.44]);
   },
   // A closed ring under orange roofs.
@@ -516,7 +516,7 @@ const TIER4: Designs = {
       0.24,
       true,
     );
-    trees([0.64, 0.12], [0.76, 0.24], [0.14, 0.64], [0.28, 0.78]);
+    trees([0.64, 0.12], [0.8, 0.2], [0.14, 0.64], [0.3, 0.8]);
   },
   // Pale stone stepping in three times.
   "Limestone setbacks": ({ add, flat, trees }) => {

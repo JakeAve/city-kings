@@ -71,7 +71,6 @@ export const airport: Design = ({ add, flat, pool }) => {
 
   plane(add, 1.1, 2.3, { dir: "-y" });
   plane(add, 2.9, 2.3, { dir: "-y", tail: "#8a4b42" });
-  plane(add, 3.9, 5.1, { dir: "x", size: 1.1 });
   pool(4.95, 1, 2.2 * k, VIOLET, 0.7);
   for (const x of [1.1, 2.9]) pool(x, 1.75, 0.9, VIOLET, 0.65);
 };

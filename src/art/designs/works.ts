@@ -29,7 +29,7 @@ const TANKLID = "#b5b2a8";
 const FLARE = "#ffe2b0";
 
 /** What factories are made of. */
-export const plant = ({ add, pool }: Kit) => {
+export const plant = ({ add, loft, pool }: Kit) => {
   const smokestack = (x: number, y: number, w: number, h: number, color = BRICK) => {
     add(x - 0.02, y - 0.02, w + 0.04, w + 0.04, 0, 0.12, STONE);
     add(x, y, w, w, 0.12, h - 0.1, color, { round: true, r0: w / 2, r1: w * 0.38 });
@@ -89,11 +89,7 @@ export const plant = ({ add, pool }: Kit) => {
           [-w / 2, thick],
         ] as const
       ).map(([u, v]) => (alongX ? [x, y + u, z + v] : [x + u, y, z + v]));
-    const loft: [Place[], Place[]] = [end(from), end(to)];
-    const all = loft.flat();
-    const low = (k: 0 | 1 | 2) => Math.min(...all.map((q) => q[k]));
-    const high = (k: 0 | 1 | 2) => Math.max(...all.map((q) => q[k]));
-    add(low(0), low(1), high(0) - low(0), high(1) - low(1), low(2), high(2), color, { loft });
+    loft(end(from), end(to), color);
   };
   /** A wooden tank on legs. */
   const waterTower = (x: number, y: number, h: number, w = 0.24) => {
@@ -199,7 +195,7 @@ const SIZE1: Designs = {
     crates(0.7, 0.6, 2);
     yardLight(0.4, 0.88);
   }),
-  "Boat shed": yard("gravel", ({ add, shed, yardLight }) => {
+  "Boat shed": yard("gravel", ({ add, loft, shed, yardLight }) => {
     shed([0.08, 0.1, 0.44, 0.62], 0.24, 0.16, "#7d8f93", RUST, { turned: true });
     // A river boat, keel up, on two trestles.
     for (const y of [0.24, 0.6]) add(0.63, y, 0.26, 0.04, 0, 0.08, TIMBER);
@@ -210,8 +206,8 @@ const SIZE1: Designs = {
       [0.76 - w * 0.45, y, 0.23],
     ];
     const hull = "#4d6b5f";
-    add(0.63, 0.14, 0.26, 0.16, 0.08, 0.23, hull, { loft: [slice(0.14, 0.08), slice(0.3, 0.13)] });
-    add(0.63, 0.3, 0.26, 0.5, 0.08, 0.23, hull, { loft: [slice(0.3, 0.13), slice(0.8, 0.03)] });
+    loft(slice(0.14, 0.08), slice(0.3, 0.13), hull);
+    loft(slice(0.3, 0.13), slice(0.8, 0.03), hull);
     yardLight(0.6, 0.85);
   }),
   "Scrap yard": yard("dirt", ({ add, heap, beam, yardLight }) => {

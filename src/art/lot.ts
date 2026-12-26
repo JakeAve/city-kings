@@ -1,6 +1,6 @@
 // What the designs are made with: materials, and the parts that turn up in many of them.
 
-import type { Flat, Model, Point, Solid } from "./model";
+import type { Flat, Model, Place, Point, Solid } from "./model";
 import { random } from "./paint";
 
 export const BRICK = "#93584a";
@@ -89,6 +89,14 @@ function kit(model: Model, seed: number) {
     color: string,
     extra?: Extra,
   ) => void solids.push({ x, y, w, d, z0, z1, color, ...extra });
+  /** A bulging shape between two outlines with as many points each. */
+  const loft = (from: Place[], to: Place[], color: string, extra?: Extra) => {
+    const all = [...from, ...to];
+    const low = ([0, 1, 2] as const).map((k) => Math.min(...all.map((q) => q[k])));
+    const high = ([0, 1, 2] as const).map((k) => Math.max(...all.map((q) => q[k])));
+    const [x, y, z] = low as Place;
+    add(x, y, high[0]! - x, high[1]! - y, z, high[2]!, color, { loft: [from, to], ...extra });
+  };
   /** `color` is one of `GROUND`, or its own. */
   const flat = (x: number, y: number, w: number, d: number, color: string, extra?: Partial<Flat>) =>
     void flats.push({ x, y, w, d, color: GROUND[color as keyof typeof GROUND] ?? color, ...extra });
@@ -122,6 +130,6 @@ function kit(model: Model, seed: number) {
     add(x - 0.03, y - 0.03, 0.06, 0.06, h, h + 0.05, "#8d8f92", { glow: color, kind: "clutter" });
     pool(x, y, 0.55, color === "#ffd9a0" ? "#ffb35c" : color, 0.45);
   };
-  return { model, add, flat, pool, car, tree, trees, cornice, junk, lamp, pick, rnd };
+  return { model, add, loft, flat, pool, car, tree, trees, cornice, junk, lamp, pick, rnd };
 }
 const LEAVES = ["#4c6b30", "#5b7a34", "#3f5c2e", "#71813a"];

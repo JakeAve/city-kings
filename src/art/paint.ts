@@ -1,7 +1,7 @@
 // Paints one model by itself, seen from any side. The map stamps what this makes.
 
 import type { Flat, Model, Place, Point, Solid } from "./model";
-import { type Face, faces, farFirst, hull, order } from "./shapes";
+import { type Face, faces, farFirst, hull, middle, order } from "./shapes";
 
 export type Time = "day" | "dusk" | "night";
 /** How much is drawn, by how wide a tile is on the screen: under 40 pixels, under 100, or more. */
@@ -161,15 +161,37 @@ function halosOf(model: Model, look: Look): Glow[] {
   const { lamps } = LIGHT[look.time];
   if (!lamps) return [];
   const solids = model.solids.filter((s) => shown(s, look.band));
-  return solids
-    .filter((s) => s.glow && inSight(s, solids, look))
-    .map((s) => ({
-      color: s.glow!,
-      at: project(look, s.x + s.w / 2, s.y + s.d / 2, s.z1),
-      r: Math.max(look.scale * Math.min(0.5, s.w * 1.2), 7),
-      strength: lamps,
-      squash: 1,
-    }));
+  const out: Glow[] = [];
+  const halo = (color: string, at: Point, r: number, strength: number) =>
+    out.push({ color, at, r: Math.max(look.scale * r, 7), strength: strength * lamps, squash: 1 });
+  const yaw = look.yaw + (look.heading ?? 0);
+  for (const s of solids) {
+    if (!s.glow) continue;
+    if (s.bowl) {
+      for (const f of faces(s))
+        if (f.shines && f.normal[0] * Math.sin(yaw) + f.normal[1] * Math.cos(yaw) > 0)
+          halo(s.glow, project(look, ...middle(f.points)), 0.4, 0.5);
+      continue;
+    }
+    if (!inSight(s, solids, look)) continue;
+    const [cx, cy, long] = [s.x + s.w / 2, s.y + s.d / 2, Math.max(s.w, s.d)];
+    if (long < 1) {
+      halo(s.glow, project(look, cx, cy, s.z1), Math.min(0.5, s.w * 1.2), 1);
+      continue;
+    }
+    // A long lit wall glows all along, not in one ball.
+    const n = Math.round(long / 0.5);
+    const near = (toward: number, low: number, size: number) => (toward > 0 ? low + size : low);
+    for (let i = 0; i < n; i++) {
+      const u = (i + 0.5) / n;
+      const [x, y] =
+        s.w >= s.d
+          ? [s.x + s.w * u, near(Math.cos(yaw), s.y, s.d)]
+          : [near(Math.sin(yaw), s.x, s.w), s.y + s.d * u];
+      halo(s.glow, project(look, x, y, (s.z0 + s.z1) / 2), 0.5, 0.35);
+    }
+  }
+  return out;
 }
 /** Halos go over everything, so one behind a building has to be left out. */
 function inSight(s: Solid, solids: Solid[], look: Look): boolean {
@@ -375,17 +397,18 @@ function openings(pen: Pen, s: Solid, f: Face, look: Look, square: number) {
   const tone = () =>
     dice() < night * (s.busy ?? 1) ? lights[(dice() * lights.length) | 0]! : glass;
 
+  const floors = s.floors ?? 0;
+  const step = high / floors;
+  // Doors for trucks take up the ground floor.
+  const tallDoor = floors > 1 ? step * 0.85 : high * (s.bayLight ? 0.8 : 0.7);
+  const halfDoor = s.door && front ? Math.min(0.1 / width, 0.13) : 0;
   if (s.bays && front && (s.bayLight || band !== "far"))
     for (let i = 0; i < s.bays; i++) {
       const color = night ? (s.bayLight ?? "#ffe0a0") : lit(s.bayColor ?? "#d9d3c4", time, square);
-      pane((i + 0.12) / s.bays, 0.76 / s.bays, 0.005, high * (s.bayLight ? 0.8 : 0.7), color);
+      pane((i + 0.12) / s.bays, 0.76 / s.bays, s.z0 + 0.005, tallDoor, color);
     }
-  if (s.door && front && band !== "far") {
-    const half = Math.min(0.1 / width, 0.13);
-    pane(0.5 - half, half * 2, 0.005, Math.min(0.18, high), lit(DOOR, time, square));
-  }
-  const floors = s.floors ?? 0;
-  const step = high / floors;
+  if (halfDoor && band !== "far")
+    pane(0.5 - halfDoor, halfDoor * 2, s.z0 + 0.005, Math.min(0.18, high), lit(DOOR, time, square));
   if (s.style === "home") {
     // Homes light up window by window from any distance: that is how they are told from shops.
     const n = Math.max(1, Math.round(width * 6));
@@ -393,12 +416,15 @@ function openings(pen: Pen, s: Solid, f: Face, look: Look, square: number) {
     for (let f = 0; f < floors; f++)
       for (let i = 0; i < n; i++) {
         const color = dice() < odds ? WARM[(dice() * 3) | 0]! : glass;
+        const inDoor = f === 0 && halfDoor && Math.abs((i + 0.5) / n - 0.5) < halfDoor + 0.28 / n;
+        if (inDoor && band !== "far") continue;
         pane((i + 0.22) / n, 0.56 / n, s.z0 + f * step + step * 0.22, step * 0.56, color);
       }
   } else {
     const across = Math.max(2, Math.round(width * (s.style === "tall" ? 5 : 7)));
     for (let f = 0; f < floors; f++) {
       const z = s.z0 + f * step + step * 0.28;
+      if (f === 0 && s.bays && front) continue;
       if (s.shop && f === 0) {
         pane(0.08, 0.84, s.z0 + 0.01, step * 0.7, night ? s.shop : glass);
       } else if (s.office) {

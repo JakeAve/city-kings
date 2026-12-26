@@ -164,7 +164,7 @@ function shape(s: Solid): Face[] {
   ];
 }
 
-const middle = (points: Place[]): Place =>
+export const middle = (points: Place[]): Place =>
   [0, 1, 2].map((k) => points.reduce((sum, q) => sum + q[k]!, 0) / points.length) as Place;
 
 function loft(from: Place[], to: Place[]): Face[] {

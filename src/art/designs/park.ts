@@ -38,15 +38,15 @@ export const PARKS: Designs = {
   "Shade trees": (k) => {
     garden(k);
     for (const [x, y] of CORNERS) {
-      k.tree(x - 0.03, y - 0.03);
-      k.tree(x + 0.1, y + 0.1);
+      k.tree(x - 0.04, y - 0.04);
+      k.tree(x + 0.12, y + 0.12);
     }
   },
   "Hedges and trees": (k) => {
     garden(k);
     CORNERS.forEach(([x, y], i) => {
       if (i === 0 || i === 3) k.add(x, y, 0.22, 0.22, 0, 0.1, HEDGE);
-      else k.trees([x, y], [x + 0.09, y + 0.09]);
+      else k.trees([x - 0.04, y - 0.04], [x + 0.12, y + 0.12]);
     });
   },
 };

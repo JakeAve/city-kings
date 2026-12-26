@@ -21,6 +21,7 @@ export const stadium: Design = ({ add, flat, pool }) => {
     closed: true,
     rim: "crown",
     lantern: WHITE,
+    glow: WHITE,
   });
   pool(2, 2, 1.4, WHITE, 0.35);
 };

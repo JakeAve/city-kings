@@ -1,5 +1,6 @@
 import { SIDES } from "../balance";
 import { type ActorKind, isZone, Tile } from "../sim/city";
+import { MOVERS } from "./designs/actors";
 import { airport } from "./designs/airport";
 import { BIG_HOMES, BIG_SHOPS, BIG_WORKS } from "./designs/big";
 import { church } from "./designs/church";
@@ -64,7 +65,15 @@ export function modelFor(tile: number, side: number, level: number, look: number
 }
 const models = new Map<string, Model>();
 
-/** Something that moves, centered on 0, 0 and facing east. `frame` counts up as it moves, for legs and rotors. */
-export function actorModel(_kind: ActorKind, _frame: number): Model {
-  return modelFor(Tile.Park, 1, 1, 0);
+/**
+ * Something that moves, centered on 0, 0 and facing east. `frame` counts up as it moves, for legs and rotors. For an explosion it
+ * is its age in ticks.
+ */
+export function actorModel(kind: ActorKind, frame: number): Model {
+  const { frames, once, draw } = MOVERS[kind];
+  const at = once ? Math.min(frame, frames - 1) : frame % frames;
+  const key = `${kind} ${at}`;
+  let model = models.get(key);
+  if (!model) models.set(key, (model = lot(1, (k) => draw(k, at))));
+  return model;
 }

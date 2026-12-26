@@ -13,9 +13,12 @@ export const church: Design = ({ add, flat, pool, trees }) => {
   add(0.95, 0.3, 1.1, 1.7, 0, 0.12, STONE);
   add(0.97, 0.32, 1.06, 1.68, 0.12, 0.72, WALL);
   add(0.9, 0.25, 1.2, 1.75, 0.72, 1.5, SLATE, { ridge: 1.5, turned: true });
-  for (const x of [0.42, 2.05]) {
+  for (const [x, roof] of [
+    [0.42, 0.4],
+    [2.05, 2.1],
+  ] as const) {
     add(x, 0.75, 0.53, 0.6, 0, 0.6, WALL);
-    add(x - 0.02, 0.71, 0.55, 0.68, 0.6, 1.02, SLATE, { ridge: 1.02 });
+    add(roof, 0.71, 0.5, 0.68, 0.6, 1.02, SLATE, { ridge: 1.02 });
   }
   let color = 0;
   const pane = (x: number, y: number, w: number, d: number, z0 = 0.22, z1 = 0.6) => {
