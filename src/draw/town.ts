@@ -4,7 +4,7 @@ import { modelFor } from "../art";
 import { HEIGHT, WIDTH } from "../balance";
 import { type City, Ground, isBuilding, isZone, SIZE, Tile, xOf, yOf } from "../sim/city";
 import { hash, noise } from "./light";
-import { countJoins, EAST_WEST, isStraight, roadJoins, wireJoins } from "./net";
+import { EAST_WEST, isStraight, roadJoins, wireJoins } from "./net";
 import { orderPlots } from "./order";
 import { CINDERS, LAMPS, type Piece, pieceOf, poleFor, RUBBLE, WOODS } from "./props";
 
@@ -61,7 +61,13 @@ export class Town {
   version = 0;
   private seen: Record<"tiles" | "level" | "look" | "ground", Uint8Array> | null = null;
   private plot = new Uint16Array(SIZE);
-  private orders: (Uint16Array | null)[] = [];
+  private orders: { order: Uint16Array; rank: Uint16Array }[] = [];
+  /** The highest anything reaches. */
+  tallest = 0;
+  /** Plots with lamps or lit signs. */
+  glowing: number[] = [];
+  /** Plots with chimneys in use. */
+  smoking: number[] = [];
 
   /** Looks at the city again. Says what changed, or "all" for another city. */
   sync(city: City): Change[] | "all" {
@@ -120,8 +126,18 @@ export class Town {
     for (const { i } of changes) this.heights[i] = this.pieces[city.plot[i]!]?.height ?? 0;
     this.roads = [];
     this.waters = [];
+    this.glowing = [];
+    this.smoking = [];
+    this.tallest = 0;
     for (let i = 0; i < SIZE; i++) {
       const tile = tiles[i]!;
+      const piece = this.pieces[i];
+      if (piece) {
+        this.tallest = Math.max(this.tallest, piece.height);
+        if (piece.glows) this.glowing.push(i);
+        if (tile === Tile.Coal || tile === Tile.Nuclear || (tile === Tile.Works && level[i]! > 2))
+          this.smoking.push(i);
+      }
       if (tile === Tile.Road || tile === Tile.RoadRail || tile === Tile.RoadWire) this.roads.push(i);
       if (tile === Tile.Flood || (tile === Tile.Empty && ground[i] === Ground.Water))
         this.waters.push(i);
@@ -129,10 +145,17 @@ export class Town {
     return fresh ? "all" : changes;
   }
 
-  /** Every plot, back to front for this way of looking. */
-  order(quarter: number): Uint16Array {
-    const { city } = this;
-    return (this.orders[quarter] ??= orderPlots(city!.plot, city!.side, quarter));
+  /** Every plot, back to front for this way of looking, and the place of each tile's plot in that order. */
+  order(quarter: number) {
+    let found = this.orders[quarter];
+    if (!found) {
+      const { plot, side } = this.city!;
+      const order = orderPlots(plot, side, quarter);
+      const places = new Uint16Array(SIZE);
+      order.forEach((i, n) => (places[i] = n));
+      found = { order, rank: plot.map((first) => places[first]!) };
+      this.orders[quarter] = found;
+    }
+    return found;
   }
 }
-export const isJunction = (mask: number) => countJoins(mask) > 2;

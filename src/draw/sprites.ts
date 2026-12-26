@@ -1,6 +1,7 @@
 // Paints each design once for one way of looking, and keeps the pictures to stamp.
 
 import { bounds, type Look, type Part, paint, project } from "../art/paint";
+import type { Rect } from "./camera";
 import type { Pen } from "./light";
 import type { Piece } from "./props";
 
@@ -41,8 +42,12 @@ export class Sprites {
   private row = 0;
   private pixels = 0;
 
+  private readonly limit: number;
+
   /** `limit` is the most pixels to keep. */
-  constructor(private readonly limit: number) {}
+  constructor(limit: number) {
+    this.limit = limit;
+  }
 
   /** Starts again for another way of looking. The pages are used again. */
   begin(look: Look) {
@@ -172,4 +177,19 @@ export function stamp(pen: Pen, sprite: Sprite, x: number, y: number, grow = 1) 
       width * grow,
       height * grow,
     );
+}
+
+/** The same, but only the part of it inside `box`. */
+export function stampPart(pen: Pen, sprite: Sprite, x: number, y: number, grow: number, box: Rect) {
+  const { sheet } = sprite;
+  if (!sheet) return;
+  if (grow === 1) [x, y] = [Math.round(x), Math.round(y)];
+  const [left, top] = [x + sprite.left * grow, y + sprite.top * grow];
+  const x0 = Math.max(left, Math.floor(box.x0));
+  const y0 = Math.max(top, Math.floor(box.y0));
+  const width = Math.min(left + sprite.width * grow, Math.ceil(box.x1)) - x0;
+  const height = Math.min(top + sprite.height * grow, Math.ceil(box.y1)) - y0;
+  if (width <= 0 || height <= 0) return;
+  const [sx, sy] = [sprite.x + (x0 - left) / grow, sprite.y + (y0 - top) / grow];
+  pen.drawImage(sheet.canvas, sx, sy, width / grow, height / grow, x0, y0, width, height);
 }

@@ -11,6 +11,7 @@ export type Piece = {
   wires?: Place[][];
   /** How high it reaches, in tiles. */
   height: number;
+  glows: boolean;
 };
 
 let pieces = 0;
@@ -20,7 +21,8 @@ export function pieceOf(model: Model, wires?: Place[][]): Piece {
   let piece = made.get(model);
   if (!piece) {
     const height = Math.max(0, ...model.solids.map((s) => s.ridge ?? s.z1));
-    piece = { id: pieces++, model, height, ...(wires && { wires }) };
+    const glows = model.solids.some((s) => s.glow);
+    piece = { id: pieces++, model, height, glows, ...(wires && { wires }) };
     made.set(model, piece);
   }
   return piece;
