@@ -2,16 +2,21 @@
 // is on the map each time and never saved, so it can't disagree with it.
 
 import {
+  CRIME_FREE,
+  CRIME_REACH,
+  CRIME_STEP,
   HOLDS,
   LAND_GRADES,
   LAND_VALUE,
   PARK_REACH,
   PARK_STEP,
   PLANTS,
+  POLICE_CUT,
   POLLUTION_REACH,
   POLLUTION_STEP,
 } from "./balance";
 import { isPlant, type City, type Zone } from "./city";
+import { coverOf } from "./stations";
 
 /** One lot's land, in whole points. */
 export type LandValue = {
@@ -19,8 +24,14 @@ export type LandValue = {
   parks: number;
   /** What Works and coal plants nearby take off. */
   pollution: number;
+  /** What crime takes off, after what police do about it. */
+  crime: number;
+  /** Whether a police station reaches it. */
+  policed: boolean;
   /** What that leaves. */
   value: number;
+  /** The same if there were no crime. */
+  calm: number;
 };
 
 /**
@@ -65,15 +76,24 @@ export function landOf(city: City): (at: number) => LandValue {
     return isPlant(land) ? PLANTS[land].pollution : 0;
   });
   const green = tiles.map((land) => (land === "park" ? 1 : 0));
-  const [dirtNear, parksNear] = [
+  const crowd = tiles.map((land, at) => (land === "homes" || land === "shops" ? sizes[at]! : 0));
+  const cover = coverOf(city);
+  const [crowdNear, dirtNear, parksNear] = [
+    nearby(city, crowd, CRIME_REACH),
     nearby(city, dirt, POLLUTION_REACH),
     nearby(city, green, PARK_REACH),
   ];
   return (at) => {
     const parks = Math.round(parksNear(at) * PARK_STEP);
     const pollution = Math.round(dirtNear(at) * POLLUTION_STEP);
+    const policed = !!cover.police[at];
+    const cut = CRIME_FREE + (policed ? POLICE_CUT : 0);
+    const crime = Math.max(0, Math.round(crowdNear(at) * CRIME_STEP) - cut);
     const { least, plain, most } = LAND_VALUE;
-    return { parks, pollution, value: Math.max(least, Math.min(most, plain + parks - pollution)) };
+    const within = (points: number) => Math.max(least, Math.min(most, points));
+    const calm = within(plain + parks - pollution);
+    const value = within(plain + parks - pollution - crime);
+    return { parks, pollution, crime, policed, value, calm };
   };
 }
 

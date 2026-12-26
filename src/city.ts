@@ -1,6 +1,6 @@
 // A city's own data. No DOM, no canvas, no Svelte: files, tools and the simulation all build on it.
 
-import { PLANTS, SIDES, START_FUNDS, USUAL_TAX } from "./balance";
+import { PLANTS, SIDES, START_FUNDS, STATION_UPKEEP, USUAL_TAX } from "./balance";
 
 /** What is on a tile, always exactly one of these. */
 export type Land = "empty" | "road" | "homes" | "shops" | "works" | "park" | Big;
@@ -17,6 +17,10 @@ export const isBig = (land: string): land is Big => land in SIDES;
 /** Those that make power. */
 export type Plant = keyof typeof PLANTS;
 export const isPlant = (land: string): land is Plant => land in PLANTS;
+/** Those that look after the lots around them. */
+export const STATIONS = ["police"] as const satisfies (keyof typeof STATION_UPKEEP)[];
+export type Station = (typeof STATIONS)[number];
+export const isStation = (land: string): land is Station => land in STATION_UPKEEP;
 
 /** What this month has come to so far, all whole numbers. */
 export type Counts = {
@@ -30,6 +34,8 @@ export type Counts = {
   parks: number;
   /** Every day's upkeep for plants, in dollars a month, added up. */
   power: number;
+  /** The same for police and fire stations. */
+  stations: number;
   /** Dollars spent on building, less what undo gave back. */
   building: number;
 };
@@ -43,6 +49,7 @@ export type Bill = {
   roads: number;
   parks: number;
   power: number;
+  stations: number;
   building: number;
   /** Upkeep the city didn't have to pay, because it already owed the most it can. */
   letOff: number;
@@ -138,7 +145,7 @@ export const newMoney = (): Money => ({
   funds: START_FUNDS,
   tax: USUAL_TAX,
   freePlant: true,
-  month: { homes: 0, shops: 0, works: 0, roads: 0, parks: 0, power: 0, building: 0 },
+  month: { homes: 0, shops: 0, works: 0, roads: 0, parks: 0, power: 0, stations: 0, building: 0 },
   last: null,
 });
 

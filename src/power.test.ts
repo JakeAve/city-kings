@@ -17,7 +17,7 @@ import { landOf } from "./land";
 import { expected, total } from "./money";
 import { GOES_WITHOUT, NOT_JOINED, POWERED, powerOf, type Power } from "./power";
 import { demand, lacking, outlook, tick } from "./simulate";
-import { cityOf, powered, streets } from "./test-city";
+import { cityOf, guarded, powered, streets } from "./test-city";
 import { careful, drag, months, people } from "./test-player";
 
 const net = (city: City) => total(expected(city, demand(city)));
@@ -225,7 +225,7 @@ test("a lot does what it says when power is short", () => {
       const [today, land, power] = [demand(city), landOf(city), powerOf(city)];
       const before = [...city.sizes];
       const says = city.tiles.map((on, at) =>
-        isZone(on) ? outlook(city, at, on, today[on], land(at).value, power) : "",
+        isZone(on) ? outlook(city, at, on, today[on], land(at), power) : "",
       );
       tick(city);
       city.sizes.forEach((size, at) => {
@@ -249,7 +249,7 @@ test("a lot does what it says when power is short", () => {
 test("a lot that no road joins to a plant says so, though there is one", () => {
   const city = cityOf("CCC......H", "CCC......#", "CCC......#", "###......#");
   city.sizes[9] = 2;
-  const say = () => outlook(city, 9, "homes", demand(city).homes, 50, powerOf(city));
+  const say = () => outlook(city, 9, "homes", demand(city).homes, landOf(city)(9), powerOf(city));
   expect(say()).toBe("Shrinking: no power. Join it by road to a plant.");
   city.sizes[9] = 1;
   expect(say()).toBe("Not growing: bigger ones need power. Join it by road to a plant.");
@@ -404,7 +404,7 @@ test("a lot that says it will grow soon nearly always does within a year, in a t
       if (day % 30 || day > 4 * DAYS_IN_YEAR) return;
       const [today, land, power] = [demand(city), landOf(city), powerOf(city)];
       city.tiles.forEach((on, at) => {
-        const says = isZone(on) && outlook(city, at, on, today[on], land(at).value, power);
+        const says = isZone(on) && outlook(city, at, on, today[on], land(at), power);
         if (says && says.startsWith("Wanted")) said.push({ day, at, soon: says.includes("soon") });
       });
     },
@@ -439,7 +439,7 @@ test("a careful city can afford power, grows, and has far less left over", () =>
 
 /** The same half map with about the same power, one kind of plant or the other, in one of two places. */
 function standing(kind: "coal" | "solar", col: number): City {
-  const city = streets(43, "HSW", true);
+  const city = guarded(streets(43, "HSW", true));
   const side = kind === "coal" ? 2 : 3;
   const plants = kind === "coal" ? 4 : 5;
   city.money.funds = 1e9;

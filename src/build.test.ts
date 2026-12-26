@@ -2,7 +2,7 @@ import { expect, test } from "vite-plus/test";
 import { DAYS_IN_YEAR, PRICES, SIDES } from "./balance";
 import { areaOf, build, canUndo, tally, TOOLS, undo, type Tool } from "./build";
 import { cityOf as city } from "./test-city";
-import { bigBuildings, type City } from "./city";
+import { bigBuildings, isBig, type City } from "./city";
 import { fromFiles, toFiles } from "./kings";
 
 const rows = (from: City): string[] => JSON.parse(toFiles(from)["map.kings"]!).tiles;
@@ -265,7 +265,7 @@ test("however builds follow each other, every big building stays whole, and undo
     const big = bigBuildings(on);
     expect(big).not.toBe(null);
     const lots = big!.reduce((sum, { kind }) => sum + SIDES[kind] ** 2, 0);
-    expect(on.tiles.filter((land) => land === "coal" || land === "solar")).toHaveLength(lots);
+    expect(on.tiles.filter(isBig)).toHaveLength(lots);
   }
   expect(done.length).toBeGreaterThan(300);
   for (const before of done.reverse()) undo(on, before);

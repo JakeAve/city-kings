@@ -6,7 +6,7 @@ import { fromFiles, toFiles } from "./kings";
 import { biggest, landOf } from "./land";
 import { powerOf } from "./power";
 import { dateOf, demand, nearRoad, outlook, tick } from "./simulate";
-import { cityOf, powered, streets } from "./test-city";
+import { cityOf, guarded, powered, streets } from "./test-city";
 
 /** Lets days go by, and counts the days on which something changed. */
 function run(city: City, days: number): number {
@@ -42,7 +42,7 @@ test("a small first city grows in its first month, fills in a few years, then se
 });
 
 test("a balanced city keeps growing for years, without exploding, until it is as big as its land allows", () => {
-  const city = powered(streets(64, "HHSW", true));
+  const city = powered(guarded(streets(64, "HHSW", true)));
   const each: number[] = [];
   for (let year = 0; year < 8; year++) {
     years(city, 1);
@@ -201,7 +201,7 @@ test("the order lots are looked at makes no difference", () => {
 test("a lot says why it isn't growing", () => {
   const say = (city: City, at: number) => {
     const land = city.tiles[at] as (typeof ZONES)[number];
-    return outlook(city, at, land, demand(city)[land], landOf(city)(at).value, powerOf(city));
+    return outlook(city, at, land, demand(city)[land], landOf(city)(at), powerOf(city));
   };
   const lone = cityOf("H");
   expect(say(lone, 0)).toBe("Not growing: no road within 3 lots.");
@@ -229,7 +229,7 @@ test("a lot does what it says", () => {
     const power = powerOf(city);
     const before = [...city.sizes];
     const said = city.tiles.map((on, at) =>
-      isZone(on) ? outlook(city, at, on, today[on], land(at).value, power) : "",
+      isZone(on) ? outlook(city, at, on, today[on], land(at), power) : "",
     );
     tick(city);
     city.sizes.forEach((size, at) => {

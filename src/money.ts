@@ -11,6 +11,7 @@ import {
   PLANTS,
   PRICES,
   ROAD_UPKEEP,
+  STATION_UPKEEP,
 } from "./balance";
 import {
   bigBuildings,
@@ -38,11 +39,12 @@ function count(into: Counts, city: City, has: Has, days = 1) {
   into.parks += lotsOf("park", city) * days;
   for (const { kind } of bigBuildings(city)!)
     if (isPlant(kind)) into.power += PLANTS[kind].upkeep * days;
+    else into.stations += STATION_UPKEEP[kind] * days;
 }
 
 /** Turns counts into dollars, for a city with these funds. What the city pays is below 0. */
 function billFor(
-  { homes, shops, works, roads, parks, power, building }: Counts,
+  { homes, shops, works, roads, parks, power, stations, building }: Counts,
   funds: number,
 ): Bill {
   const tax = (counted: number) => Math.round((counted * FULL_TAX) / 100 / DAYS_IN_MONTH);
@@ -57,6 +59,7 @@ function billFor(
     roads: upkeep(roads, ROAD_UPKEEP),
     parks: upkeep(parks, PARK_UPKEEP),
     power: upkeep(power, 1),
+    stations: upkeep(stations, 1),
     building: 0 - building,
     letOff: 0,
   };

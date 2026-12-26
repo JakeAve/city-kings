@@ -2,8 +2,9 @@ import type { Autosave } from "./autosave.svelte";
 import { DAYS_A_SECOND, DAYS_IN_MONTH } from "./balance";
 import type { Bill, City, Money, Zone } from "./city";
 import { expected } from "./money";
+import { landOf } from "./land";
 import { powerOf, type Power } from "./power";
-import { demand, lacking, tick, type Demand, type Lack } from "./simulate";
+import { crimeIn, demand, lacking, tick, type Crime, type Demand, type Lack } from "./simulate";
 
 export type Speed = 0 | 1 | 2 | 3;
 
@@ -20,6 +21,8 @@ export class Game {
   power = $state.raw<Power>()!;
   /** Whether power is what keeps each zone from growing. As of the last build or the start of the month. */
   lacks = $state.raw<Record<Zone, Lack>>()!;
+  /** The buildings with crime that no police reach. As old as `lacks`. */
+  crime = $state.raw<Crime>()!;
 
   /** The city's money, and what a month like today would bring. */
   money = $state.raw<Omit<Money, "month"> & { next: Bill }>()!;
@@ -63,6 +66,7 @@ export class Game {
   /** On a big map this takes too long to do every time something grows. */
   #notice() {
     this.lacks = lacking(this.city, this.demand, this.power);
+    this.crime = crimeIn(this.city, landOf(this.city));
   }
 
   #count() {

@@ -258,7 +258,7 @@ test("a city with a file it can't use is listed with the reason and never writte
     [{ "city.kings": kings({ format: null }) }, "city.kings can't be read."],
     [{ "city.kings": good, "map.kings": "\0\0" }, "map.kings can't be read."],
     [
-      { "city.kings": good, "map.kings": kings({ format: 7 }) },
+      { "city.kings": good, "map.kings": kings({ format: 8 }) },
       "Made with a newer release. Reload the page to update.",
     ],
     [{ "city.kings": kings({ format: 2 }) }, "map.kings is missing."],
@@ -358,6 +358,20 @@ test("a city with a file it can't use is listed with the reason and never writte
           format: 6,
           ...newMoney(),
           month: { homes: 0, shops: 0, works: 0, roads: 0, parks: 0, building: 0 },
+        }),
+      },
+      "money.kings can't be read.",
+    ],
+    // And for stations since format 7.
+    [
+      {
+        "city.kings": good,
+        "map.kings": mapOf("H"),
+        "buildings.kings": sizesOf("0"),
+        "money.kings": kings({
+          format: 7,
+          ...newMoney(),
+          month: { homes: 0, shops: 0, works: 0, roads: 0, parks: 0, power: 0, building: 0 },
         }),
       },
       "money.kings can't be read.",
@@ -471,6 +485,7 @@ test("a city from the first release with money opens with it, partway through a 
       roads: 189,
       parks: 0,
       power: 0,
+      stations: 0,
       building: 0,
     },
     last: {
@@ -481,6 +496,7 @@ test("a city from the first release with money opens with it, partway through a 
       roads: -42,
       parks: 0,
       power: 0,
+      stations: 0,
       building: 0,
       letOff: 0,
     },
@@ -512,6 +528,7 @@ test("a city from the first release with parks opens as it was saved", async () 
       roads: 217,
       parks: 7,
       power: 0,
+      stations: 0,
       building: 0,
     },
     last: {
@@ -522,6 +539,7 @@ test("a city from the first release with parks opens as it was saved", async () 
       roads: -62,
       parks: -40,
       power: 0,
+      stations: 0,
       building: 0,
       letOff: 0,
     },

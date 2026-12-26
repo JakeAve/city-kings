@@ -1,20 +1,22 @@
-import { BIGGEST, PARK_REACH, POLLUTION_REACH, SIDES } from "./balance";
+import { BIGGEST, PARK_REACH, POLLUTION_REACH, SIDES, STATION_REACH } from "./balance";
 import { after, type Tool } from "./build";
 import {
   bigBuildings,
   bigIn,
   isBig,
   isIn,
-  isPlant,
+  isStation,
   ZONES,
   type Area,
   type Big,
   type Building,
   type City,
   type Land,
+  type Station,
   type Tile,
   type Zone,
 } from "./city";
+import { around, squaresOf } from "./stations";
 import type { Size, View } from "./view";
 
 const COLORS = {
@@ -33,8 +35,10 @@ const COLORS = {
   trees: "--color-map-trees",
   park: "--color-map-park",
   power: "--color-map-power",
+  police: "--color-map-police",
   value: "--color-map-value",
   pollution: "--color-map-pollution",
+  crime: "--color-map-crime",
   text: "--color-text",
   raised: "--color-surface-raised",
 };
@@ -54,7 +58,7 @@ export function mapColors(canvas: HTMLCanvasElement): Colors {
 
 /** Something about the land to show instead of what is on it: a grade for each lot, from 0. */
 export type Layer = {
-  color: "value" | "pollution" | "power";
+  color: "value" | "pollution" | "power" | "crime";
   grades: ArrayLike<number>;
   /** How many dots grade 0 gets. Each grade after it has one more. */
   dots: 0 | 1;
@@ -94,7 +98,19 @@ export const LAYER_TINTS = [0.08, 0.28, 0.5, 0.78];
 const REACHES: Partial<Record<Tool, { lots: number; color: keyof Colors }>> = {
   park: { lots: PARK_REACH, color: "highlight" },
   coal: { lots: POLLUTION_REACH, color: "pollution" },
+  police: { lots: STATION_REACH, color: "highlight" },
 };
+const BIG_COLORS = { coal: "power", solar: "power", police: "police" } as const satisfies Record<
+  Big,
+  keyof Colors
+>;
+/** The big buildings a layer is about, by their color. They keep their full look in it. */
+const ABOUT: Partial<Record<Layer["color"], (typeof BIG_COLORS)[Big]>> = {
+  power: "power",
+  crime: "police",
+};
+const isAbout = (layer: Layer | null, kind: Big) =>
+  !!layer && ABOUT[layer.color] === BIG_COLORS[kind];
 /** How long a dash and a gap in it are, in line widths. */
 const REACH_DASH = [6, 5];
 /** With a layer on, what is on the land steps back: smaller, fainter and moved up, clear of the dots. */
@@ -150,6 +166,20 @@ const CHIMNEY = { x: 0.69, y: 0.34, wide: 0.3, hole: 0.14 };
 /** A solar farm's panels in the same way: where the first is, how far to the next, and how far they lean. */
 const PANELS = { across: 4, x: 0.13, y: 0.15, apart: 0.195, wide: 0.13, high: 0.12, lean: 0.03 };
 
+/** What stands for each kind of station, on the map and on its buttons, in a box of 24 by 24. */
+export const MARKS: Record<Station, string> = {
+  police: "M12 3 5 6v5c0 5 3 8 7 10 4-2 7-5 7-10V6z",
+};
+/** How wide that box is on the building, and where it begins, as parts of it. */
+const MARK = { wide: 0.72, from: 0.14 };
+const mark =
+  (kind: Station) =>
+  (path: Path2D, x: number, y: number, size: number): void => {
+    const scale = (MARK.wide * size) / 24;
+    const [left, top] = [x + MARK.from * size, y + MARK.from * size];
+    path.addPath(new Path2D(MARKS[kind]), new DOMMatrix([scale, 0, 0, scale, left, top]));
+  };
+
 /** Adds what a big building looks like to a path. `size` is how wide it is on the screen. */
 const SKETCHES: Record<Big, (path: Path2D, x: number, y: number, size: number) => void> = {
   coal(path, x, y, size) {
@@ -176,6 +206,7 @@ const SKETCHES: Record<Big, (path: Path2D, x: number, y: number, size: number) =
         path.closePath();
       }
   },
+  police: mark("police"),
 };
 
 /** The big buildings a bulldoze would clear. */
@@ -217,6 +248,7 @@ function smallTiles(scene: Scene): OffscreenCanvas {
     park: [rgb(colors.park)],
     coal: [rgb(colors.power)],
     solar: [rgb(colors.power)],
+    police: [rgb(colors.police)],
   };
   const shades = layer && LAYER_TINTS.map((tint) => mix(colors[layer.color], tint, land));
   const going = { ...usual };
@@ -230,10 +262,10 @@ function smallTiles(scene: Scene): OffscreenCanvas {
     for (let col = 0; col < city.width; col++, at += 4) {
       const on = landAt(scene, col, row);
       const clearing = on !== "empty" && cleared.some((area) => isIn(area, col, row));
-      const lit = layer?.carries?.[at / 4] || (layer?.color === "power" && isPlant(on));
+      const lit = layer?.carries?.[at / 4] || (isBig(on) && isAbout(layer, on));
       const color =
         lit && !clearing
-          ? rgb(isPlant(on) ? colors.power : colors.current)
+          ? rgb(isBig(on) ? colors[BIG_COLORS[on]] : colors.current)
           : shades && on !== "road" && !clearing
             ? shades[layer.grades[at / 4]!]!
             : (clearing ? going : usual)[on][sizeAt(scene, col, row)]!;
@@ -383,26 +415,26 @@ function drawTiles(
   );
   if (preview && isBig(preview.tool) && !preview.blocked)
     big.push({ kind: preview.tool, ...preview.area });
-  // The power layer is about these, so there they don't step back.
-  const faint = layer && layer.color !== "power";
-  const sketches = new Path2D();
   for (const { kind, left, top } of big) {
     const [l, t] = [x(left) + line, y(top) + line];
     const size = x(left + SIDES[kind]) - l;
+    const color = colors[BIG_COLORS[kind]];
+    const faint = layer && !isAbout(layer, kind);
     if (!faint) {
       const edge = INSET * line;
       ctx.fillStyle = colors.raised;
       ctx.fillRect(l, t, size, size);
-      ctx.strokeStyle = colors.power;
+      ctx.strokeStyle = color;
       ctx.lineWidth = line * 2;
       ctx.strokeRect(l + edge, t + edge, size - edge * 2, size - edge * 2);
     }
-    SKETCHES[kind](sketches, l, t, size);
+    const sketch = new Path2D();
+    SKETCHES[kind](sketch, l, t, size);
+    ctx.fillStyle = faint ? colors.text : color;
+    if (faint) ctx.globalAlpha = BEHIND.strength;
+    ctx.fill(sketch, "evenodd");
+    ctx.globalAlpha = 1;
   }
-  ctx.fillStyle = faint ? colors.text : colors.power;
-  if (faint) ctx.globalAlpha = BEHIND.strength;
-  ctx.fill(sketches, "evenodd");
-  ctx.globalAlpha = 1;
 
   if (layer) {
     // Dots say the same as the shade, so color is never the only sign of it.
@@ -415,7 +447,7 @@ function drawTiles(
     for (let row = firstRow; row <= lastRow; row++)
       for (let col = firstCol; col <= lastCol; col++) {
         const land = landAt(scene, col, row);
-        if (land === "road" || (isBig(land) && !faint)) continue;
+        if (land === "road" || (isBig(land) && isAbout(layer, land))) continue;
         const dots = gradeAt(col, row) + layer.dots;
         const from = (x(col) + line + x(col + 1) - (dots - 1) * apart - size) / 2;
         for (let dot = 0; dot < dots; dot++)
@@ -457,7 +489,7 @@ function drawTiles(
 }
 
 export function drawMap(canvas: HTMLCanvasElement, scene: Scene) {
-  const { city, view, pixels, density, colors, hover, selected, preview } = scene;
+  const { city, view, pixels, density, colors, hover, selected, preview, layer } = scene;
   if (canvas.width !== pixels.width) canvas.width = pixels.width;
   if (canvas.height !== pixels.height) canvas.height = pixels.height;
   const ctx = canvas.getContext("2d")!;
@@ -492,19 +524,22 @@ export function drawMap(canvas: HTMLCanvasElement, scene: Scene) {
     outline(preview.area, bad ? colors.danger : colors.highlight);
   }
   for (const each of goingIn(scene)) outline(each, colors.danger);
-  const reach = preview && REACHES[preview.tool];
-  if (reach) {
-    // How far it reaches, so the player can see what it will change before paying for it.
-    const { left, top, right, bottom } = preview.area;
-    const [l, t] = [x(Math.max(0, left - reach.lots)), y(Math.max(0, top - reach.lots))];
-    const r = x(Math.min(city.width, right + reach.lots + 1));
-    const b = y(Math.min(city.height, bottom + reach.lots + 1));
-    ctx.strokeStyle = colors[reach.color];
+  const dashed = ({ left, top, right, bottom }: Area, color: string) => {
+    const [l, t] = [x(left), y(top)];
+    ctx.strokeStyle = color;
     ctx.lineWidth = line * 2;
     ctx.setLineDash(REACH_DASH.map((part) => part * line));
-    ctx.strokeRect(l, t, r - l, b - t);
+    ctx.strokeRect(l, t, x(right + 1) - l, y(bottom + 1) - t);
     ctx.setLineDash([]);
-  }
+  };
+  // What the stations there already cover, for a layer about them and while the player finds a place for one more.
+  const covers = preview && isStation(preview.tool) ? preview.tool : layer && ABOUT[layer.color];
+  if (covers && isStation(covers))
+    for (const square of squaresOf(city))
+      if (square.kind === covers) dashed(square, colors.highlight);
+  const reach = preview && REACHES[preview.tool];
+  // How far it reaches, so the player can see what it will change before paying for it.
+  if (reach) dashed(around(city, preview.area, reach.lots), colors[reach.color]);
   if (hover) {
     ctx.fillStyle = colors.highlight;
     ctx.globalAlpha = 0.16;

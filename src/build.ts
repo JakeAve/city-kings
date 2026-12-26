@@ -21,6 +21,7 @@ export const TOOLS = [
   "park",
   "coal",
   "solar",
+  "police",
   "bulldoze",
 ] as const;
 export type Tool = (typeof TOOLS)[number];
@@ -35,6 +36,7 @@ export const NAMES: Record<Land | Tool, string> = {
   park: "Park",
   coal: "Coal plant",
   solar: "Solar farm",
+  police: "Police station",
   bulldoze: "Bulldoze",
 };
 

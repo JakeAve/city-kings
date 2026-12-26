@@ -9,10 +9,10 @@ import {
   HOLDS,
   LAND_GRADES,
   LAND_SLACK,
+  NEGLECT_PACE,
   OUTSIDE_JOBS,
   PEOPLE_PER_JOB,
   POWER_USE,
-  POWERLESS_PACE,
   ROAD_REACH,
   SETTLERS,
   SHOP_JOBS_PER_PERSON,
@@ -26,7 +26,7 @@ import {
   WORKS_JOBS_PER_PERSON,
 } from "./balance";
 import { isZone, ZONES, type City, type Zone } from "./city";
-import { biggest, landOf } from "./land";
+import { biggest, landOf, type LandValue } from "./land";
 import { passDay } from "./money";
 import { NOT_JOINED, POWERED, powerOf, type Power } from "./power";
 
@@ -130,8 +130,8 @@ export function tick(city: City): boolean {
     const luck = chance(seed, day, at);
     if (luck >= FASTEST) continue;
     const size = sizes[at]!;
-    const { value } = landAt(at);
-    const fits = near[at]! && size <= biggest(land, value + LAND_SLACK);
+    const { value, calm } = landAt(at);
+    const fits = near[at]! && size <= biggest(land, calm + LAND_SLACK);
     if (fits && size < biggest(land, value) && luck < grow[land] / (size + 1)) {
       const more = moreFor(land, size);
       if (!more || power.lots[at] === POWERED) {
@@ -140,8 +140,9 @@ export function tick(city: City): boolean {
       }
     }
     const powerless = POWER_USE[land][size]! > 0 && power.lots[at] !== POWERED;
+    const neglected = powerless || size > biggest(land, value + LAND_SLACK);
     const pace = fits
-      ? Math.max(shrink[land], powerless ? POWERLESS_PACE : 0)
+      ? Math.max(shrink[land], neglected ? NEGLECT_PACE : 0)
       : FASTEST * SHRINK_PACE;
     if (!size || luck >= pace) continue;
     sizes[at] = size - 1;
@@ -201,6 +202,28 @@ export function lacking(
   return { homes: most("homes"), shops: most("shops"), works: most("works") };
 }
 
+/** Homes and Shops with crime that a police station could do something about. */
+export type Crime = {
+  /** Those with any crime at all. */
+  some: number;
+  /** Those that would be bigger, or could get bigger, without it. */
+  held: number;
+};
+
+export function crimeIn({ tiles, sizes }: City, landAt: (at: number) => LandValue): Crime {
+  const crime = { some: 0, held: 0 };
+  for (let at = 0; at < tiles.length; at++) {
+    const zone = tiles[at]!;
+    if ((zone !== "homes" && zone !== "shops") || !sizes[at]) continue;
+    const land = landAt(at);
+    if (!land.crime || land.policed) continue;
+    crime.some++;
+    const most = biggest(zone, land.value);
+    if (sizes[at]! >= most && most < biggest(zone, land.calm)) crime.held++;
+  }
+  return crime;
+}
+
 /** Everything here counts from 0. */
 export const dateOf = (day: number) => ({
   day: day % DAYS_IN_MONTH,
@@ -214,20 +237,23 @@ const LACKING: Record<Zone, string> = {
   works: "not enough people. Add Homes.",
 };
 
-/** Why a zoned lot, on land of this value, is or isn't growing, for the player. */
+/** Why a zoned lot on this land is or isn't growing, for the player. */
 export function outlook(
   city: City,
   at: number,
   zone: Zone,
   { has, wants, most }: Demand,
-  value: number,
+  { value, calm, policed }: LandValue,
   power: Power,
 ): string {
   const size = city.sizes[at]!;
   if (!nearRoad(city, at))
     return `${size ? "Shrinking" : "Not growing"}: no road within ${ROAD_REACH} lots.`;
-  if (size > biggest(zone, value + LAND_SLACK))
+  if (size > biggest(zone, calm + LAND_SLACK))
     return `Shrinking: this size needs a land value of ${LAND_GRADES[size - 1]!.from - LAND_SLACK}.`;
+  // Police can't do more than they do already, but a park still lifts the land.
+  const calmer = policed ? "Add parks nearby." : "Build a police station nearby.";
+  if (size > biggest(zone, value + LAND_SLACK)) return `Shrinking: too much crime. ${calmer}`;
   const joined = power.lots[at] !== NOT_JOINED;
   const connect = power.makes ? "Join it by road to a plant." : "Build a plant beside a road.";
   if (POWER_USE[zone][size]! > 0 && power.lots[at] !== POWERED)
@@ -237,6 +263,8 @@ export function outlook(
   const taxed = "taxes are too high. Lower them in the budget.";
   if (size && has > most) return `Shrinking: ${usual && has <= usual.most ? taxed : LACKING[zone]}`;
   if (size === HOLDS[zone].length - 1) return "As big as it gets.";
+  if (size >= biggest(zone, value) && size < biggest(zone, calm))
+    return `Held back by crime. ${calmer}`;
   if (size >= biggest(zone, value))
     return `As big as this land allows. Size ${size + 1} needs ${LAND_GRADES[size]!.from}.`;
   if (has < wants) {

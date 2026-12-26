@@ -15,7 +15,7 @@ import type { City } from "./city";
 import { biggest, landOf } from "./land";
 import { expected, total } from "./money";
 import { demand, tick } from "./simulate";
-import { cityOf, powered, streets } from "./test-city";
+import { cityOf, guarded, powered, streets } from "./test-city";
 
 function years(city: City, count: number): number {
   let busy = 0;
@@ -23,10 +23,10 @@ function years(city: City, count: number): number {
   return busy;
 }
 const people = (city: City) => demand(city).homes.has;
-/** Without the plants, which only stand in for a city's own. */
+/** Without the plants and stations, which only stand in for a city's own. */
 const monthly = (city: City) => {
   const bill = expected(city, demand(city));
-  return total(bill) - bill.power;
+  return total(bill) - bill.power - bill.stations;
 };
 
 test("land value is what parks add less what Works take off, for every lot", () => {
@@ -127,9 +127,10 @@ const TWO: [number, number][] = [
 const NINE = [1, 3, 5].flatMap((col) => [1, 3, 5].map((row): [number, number] => [col, row]));
 
 test("the same city does clearly better with Works apart, and parks help one that is jumbled", () => {
-  const [jumbled, apart] = [powered(streets(64, "HHSW")), powered(streets(64, "HHSW", true))];
+  const plain = [streets(64, "HHSW"), streets(64, "HHSW", true)] as const;
   const lots = (city: City) => [...city.tiles].sort().join();
-  expect(lots(jumbled)).toBe(lots(apart));
+  expect(lots(plain[0])).toBe(lots(plain[1]));
+  const [jumbled, apart] = plain.map((city) => powered(guarded(city))) as [City, City];
   // A start is hardly any harder, however it is laid out.
   years(jumbled, 1);
   years(apart, 1);
@@ -145,12 +146,13 @@ test("the same city does clearly better with Works apart, and parks help one tha
 
 test("some parks pay for themselves in a full city, and too many never do", () => {
   // Enough Works for the people who will come.
-  const city = powered(streets(43, "HHSWHW", true));
+  const city = powered(guarded(streets(43, "HHSWHW", true)));
   years(city, 8);
   const [some, many] = [withParks(city, [[3, 3]]), withParks(city, NINE)];
   for (const each of [city, some, many]) years(each, 4);
   expect(people(some)).toBeGreaterThan(1.2 * people(city));
-  expect(monthly(some)).toBeGreaterThan(1.1 * monthly(city));
+  // Not by much: more people also bring more crime than police can take off.
+  expect(monthly(some)).toBeGreaterThan(monthly(city));
   expect(monthly(many)).toBeLessThan(0.5 * monthly(city));
 });
 

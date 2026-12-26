@@ -22,11 +22,12 @@ const GAME = "city-kings";
 /** The major version. Nothing is converted between these. */
 const VERSION = 1;
 /** Add one in any release that adds a field or a file, so an older page never drops what it doesn't know. */
-const FORMAT = 6;
+const FORMAT = 7;
 
-/** The first formats with parks, and with power, in them. */
+/** The first formats with parks, with power, and with stations in them. */
 const PARKS_FROM = 5;
 const POWER_FROM = 6;
+const STATIONS_FROM = 7;
 
 /** Holds a whole save while it is being written. See `writeFiles`. */
 export const SAVE = "save.kings";
@@ -85,6 +86,7 @@ const LETTERS: Record<Land, string> = {
   park: "P",
   coal: "C",
   solar: "L",
+  police: "G",
 };
 const LANDS = new Map(Object.entries(LETTERS).map(([land, letter]) => [letter, land as Land]));
 
@@ -93,7 +95,16 @@ const BUILDINGS = "buildings.kings";
 const SIZES = new Map(Array.from({ length: BIGGEST + 1 }, (_, size) => [`${size}`, size]));
 
 const MONEY = "money.kings";
-const COUNTS = ["homes", "shops", "works", "roads", "parks", "power", "building"] as const;
+const COUNTS = [
+  "homes",
+  "shops",
+  "works",
+  "roads",
+  "parks",
+  "power",
+  "stations",
+  "building",
+] as const;
 const LINES = [
   "homes",
   "shops",
@@ -102,6 +113,7 @@ const LINES = [
   "roads",
   "parks",
   "power",
+  "stations",
   "building",
   "letOff",
 ] as const;
@@ -110,10 +122,11 @@ const LINES = [
 function fromMoney({ format, funds, tax, ...rest }: Fields): Money {
   // Nobody could build a plant before there was power, so an older city still has its free one.
   const freePlant = (format as number) < POWER_FROM || rest.freePlant;
-  // Before there were parks or power, no month could have any.
+  // Before there were parks, power or stations, no month could have any.
   const none = {
     ...((format as number) < PARKS_FROM && { parks: 0 }),
     ...((format as number) < POWER_FROM && { power: 0 }),
+    ...((format as number) < STATIONS_FROM && { stations: 0 }),
   };
   const old = (value: unknown) => (isFields(value) ? { ...value, ...none } : value);
   const [month, last] = [old(rest.month), old(rest.last)];

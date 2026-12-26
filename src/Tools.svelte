@@ -1,6 +1,8 @@
 <script lang="ts">
   import { NAMES, TOOLS, type Tool } from "./build";
+  import { isStation } from "./city";
   import { COMMANDS, keyLabel, tooltip } from "./commands";
+  import { MARKS } from "./draw";
 
   import type { Game } from "./game.svelte";
   import { dollars, priceOf } from "./money";
@@ -43,6 +45,8 @@
             <path d="M3 21V9h7v7h11v5zM15 12V3h4v9" />
           {:else if each === "solar"}
             <path d="M7 5h14l-4 14H3zM5 12h14M14 5l-4 14" />
+          {:else if isStation(each)}
+            <path d={MARKS[each]} />
           {:else}
             <path d="M3 17h11V9H8L6 13H3zM14 12h4l3 7M5 20h9" />
           {/if}
@@ -108,6 +112,10 @@
   .ghost .coal,
   .ghost .solar {
     color: var(--color-map-power);
+  }
+
+  .ghost .police {
+    color: var(--color-map-police);
   }
 
   .name {
