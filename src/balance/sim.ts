@@ -70,7 +70,7 @@ export const BIRTHS = 0.02;
 export const MAX_LABOR = 1.3;
 export const MARKET_SHARE = 3.7;
 /** What the rest of the world buys from Works, by difficulty. */
-export const OUTSIDE_MARKET = [1.2, 1.1, 1.03] as const;
+export const OUTSIDE_MARKET = [1.16, 1.12, 1.03] as const;
 export const MIN_WORKS_TARGET = 5;
 export const MAX_RATIO = 2;
 export const EMPTY_HOMES_RATIO = 1.3;

@@ -1,6 +1,6 @@
 export const MAX_TAX = 20;
 /** Tax: taxable units * average land value / TAX_VALUE * rate. */
-export const TAX_VALUE = 66;
+export const TAX_VALUE = 70;
 /** One unit of Shops or Works pays tax like this many of Homes. */
 export const HOMES_PER_TAXABLE = 8;
 

@@ -20,7 +20,6 @@ import {
   yOf,
 } from "./city";
 import { DISASTERS, stepDisasters, strike } from "./disasters";
-import { tick } from "./tick";
 
 /** A full city on both sides of a river, with one of everything. */
 function builtCity(seed: number): City {
@@ -229,13 +228,13 @@ test("a ship turns back at a bridge built since it set out", () => {
   const city = builtCity(2);
   city.disasters = false;
   const ship = () => city.actors.find((a) => a.kind === "ship");
-  for (let t = 0; t < 6000 && !(ship() && ship()!.memo[2]! > 0); t++) tick(city);
+  for (let t = 0; t < 6000 && !(ship() && ship()!.memo[2]! > 0); t++) run(city, 1);
   const [on, id] = [Math.ceil(ship()!.memo[2]!) + 6, ship()!.id];
   // Its route is x, y pairs from the fifth number on.
   const bridge = at(Math.floor(ship()!.memo[4 + 2 * on]!), Math.floor(ship()!.memo[5 + 2 * on]!));
   put(city, bridge, Tile.Road);
   for (let t = 0; t < 1500; t++) {
-    tick(city);
+    run(city, 1);
     const now = city.actors.find((a) => a.id === id);
     if (!now) throw new Error("It is gone");
     expect(at(Math.floor(now.x), Math.floor(now.y))).not.toBe(bridge);
