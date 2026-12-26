@@ -7,9 +7,12 @@ description: Use when building or changing anything the player sees in City King
 
 Sleek and modern, like a sports app. Not medieval, not cartoon. Dark is the main design; light must work too.
 
+The city itself is drawn by `src/draw` and `src/art`; this is about everything over it, in `src/ui`.
+
 **Reference:** the [UI kit](https://claude.ai/artifact/YRy3xtbvtzTaYYFB3vMyW3#page-kit) canvas, page "UI kit"
 (game screen, dialogs, controls, each dark and light). It is private to the owner: open it with the artifact
 tools, and if you can't, follow this file. Other pages on the canvas are rejected explorations.
+It was made for version 1, so where it shows a flat map or a fixed header, this file wins.
 
 ## Rules
 
@@ -20,72 +23,57 @@ tools, and if you can't, follow this file. Other pages on the canvas are rejecte
 
 ## Parts
 
-| Part                    | How it looks                                                                                                                                                     |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Panel                   | `--color-surface`, `--border-width` `--color-border`, `--radius-lg`, `--space-4` to `--space-5` padding                                                          |
-| Button                  | 2.75rem tall, `--radius-md`, bold `--text-sm`. Variants: primary (accent fill), default (outline), ghost, danger (outline); destructive confirm is a danger fill |
-| Button states           | hover brightens, focus is a 3px accent outline offset 2px, disabled is 45% opacity                                                                               |
-| Segmented control       | `--color-bg` track with border, selected segment in accent. Speed, theme, tabs                                                                                   |
-| Switch                  | pill, accent when on, `<button role="switch" aria-checked>`                                                                                                      |
-| Slider, checkbox, radio | native inputs with `accent-color: var(--color-accent)`                                                                                                           |
-| Field                   | 2.75rem, `--radius-sm`, `--color-bg`; label above in muted small text; error in `--color-danger` below                                                           |
-| Dialog                  | `<dialog>`: title and close button, body, actions bottom right with the primary last                                                                             |
-| Toast                   | `--color-surface-raised`, status dot (`ok`, `warn`, `danger`, `highlight`), optional action in accent                                                            |
-| Sound                   | header button swaps speaker and muted-speaker icons; panel has Music, Effects and Mute all                                                                       |
-| Empty state             | dashed border, logo, one line, one primary button                                                                                                                |
-| Icons                   | inline SVG, 24 viewBox, stroke `currentColor` width 2, round caps; `aria-label` on icon-only buttons                                                             |
+| Part                    | How it looks                                                                                                                                                                                           |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Panel                   | `--color-surface`, `--border-width` `--color-border`, `--radius-lg`, `--space-4` to `--space-5` padding                                                                                                |
+| Button                  | `--size-button` tall, `.small` is `--size-control`, `--radius-md`, bold `--text-sm`. Variants: primary (accent fill), default (outline), ghost, danger (outline); destructive confirm is a danger fill |
+| Button states           | hover brightens, focus is a 3px accent outline offset 2px, disabled is 45% opacity                                                                                                                     |
+| Segmented control       | `--color-bg` track with border, selected segment in accent. Speed, theme, tabs                                                                                                                         |
+| Switch                  | pill, accent when on, `<button role="switch" aria-checked>`                                                                                                                                            |
+| Slider, checkbox, radio | native inputs with `accent-color: var(--color-accent)`                                                                                                                                                 |
+| Field                   | 2.75rem, `--radius-sm`, `--color-bg`; label above in muted small text; error in `--color-danger` below                                                                                                 |
+| Dialog                  | `<dialog>`: title and close button, body, actions bottom right with the primary last                                                                                                                   |
+| Toast                   | `--color-surface-raised`, status dot (`ok`, `warn`, `danger`, `highlight`), optional action in accent                                                                                                  |
+| Sound                   | button swaps speaker and muted-speaker icons; panel has Music, Effects and Mute all                                                                                                                    |
+| Empty state             | dashed border, logo, one line, one primary button                                                                                                                                                      |
+| Icons                   | `<Icon name>` from `icons.ts`: lines on a 24 square, stroke `currentColor` width 2; `aria-label` on icon-only buttons                                                                                  |
 
-`base.css` has the shared ones: `.panel`, `.button` with `primary`, `ghost` or `danger`, `.actions` for a row of
-buttons, `.muted`, `.error`, and `dialog`. Everything else is styled in the component that uses it.
+`base.css` has the shared ones: `.panel` (`.over` when it floats on the map), `.button` with `primary`, `ghost`, `danger`,
+`small` or `icon`, `.segments`, `.menu` for a `popover`, `.actions` for a row of buttons, `.muted`, `.error`, `.unseen` for
+screen readers only, and `dialog`. Everything else is styled in the component that uses it.
+
+## Start screen
+
+`Start.svelte`: a new city on the left (`NewCity.svelte`: land with "Another", name, difficulty), saved cities on the right. Scenarios
+go under the saved cities, as another panel. Everything fits in 1280x720 without scrolling.
 
 ## Game screen
 
-Header (logo, city name and save state, funds, people, power, date, speed, sound, settings), tool rail on the
-left with each tool's price and key, and the Wanted bars under it, map filling the rest. In a window under 53rem tall the tools are
-2.25rem, and scroll if they still don't fit, so the Wanted bars are always in sight. A bar fills to the right for
-"More" and to the left for "Too many", and is empty for "Enough". When more is wanted but power is what is missing, it says
-"Needs power" in `--color-warn` instead of "More". Over the map: lot details bottom right (what is there, its land value and why, how it is doing),
-zoom and layers bottom left, toasts beside them.
+`Play.svelte` puts everything together. The map fills the window, and panels float over it with `--space-2` around them. Only
+panels take the pointer. It must work at 1280x720, with a 40 letter name and seven figures of money.
 
-Money is whole dollars, written by `dollars` and `change` in `src/money.ts`: "$1,250", "+$310", "−$72". Under the funds
-is what a month like today would bring, in `--color-warn` when funds run out within a year and `--color-danger` in debt.
-Clicking the funds opens the Monthly budget dialog. Power is what the city uses and what its plants make, "640 / 1,100",
-in `--color-warn` when it is nearly full or when a lack of it keeps the city from growing ("Needs power to keep growing",
-"more power needed", "some not joined"), and `--color-danger` when lots go without. A city that needs no power yet shows a quiet "None". A city that is short of power opens
-paused. In a narrow window the logo loses its words.
+| Where          | What                                                                                                                     |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Top            | `TopBar.svelte`: name and save state, date, funds (opens the budget), people, score, demand bars, speed, disasters, menu |
+| Left           | `Tools.svelte`: every tool with its price and key, in groups. A price the city can't pay is in `--color-danger`          |
+| Top right      | `Toasts.svelte`: the newest three pieces of news. Info and good news leave by themselves, the rest wait to be closed     |
+| Bottom right   | From the bottom: small map, map controls (layers, time of day, turn, zoom), the layer's legend, the selected place       |
+| By the pointer | What the tool would cost, and what stops it                                                                              |
 
-`Alerts.svelte` says what the player should act on, at the top right of the map: a status dot, one sentence, Show (goes to
-the place or turns on the layer) and a close button. Only the most urgent one shows, because two don't fit in the map's
-margin. Crime and traffic take turns by which holds back more. What is closed stays closed until the city is opened again, but each fire is a message of its own. The first fire
-that no station reaches pauses the city. In a narrow window it goes under a layer's legend.
+A demand bar fills to the right for "more wanted" and to the left for "too many". Colors are never the only cue: `wanted` in
+`text.ts` says it in words for screen readers. Words and number formats that more than one component uses are in `text.ts`.
 
-## Map
+The city waits while any dialog is open. When the budget isn't automatic, it opens by itself every January.
 
-40px tiles with a 1px grid, `--color-map-*` tokens. A zoned empty lot is a 20% tint of its zone color with its
-shape in outline. A building fills it in: size 1 is a small shape inside the outline, size 2 fills it, size 3 is bigger, and size 4 is biggest with a hole in the middle. Color is never the only cue: Homes are circles, Shops squares,
-Works wide bars, parks three trees. A building that covers several lots is drawn once over all of them, on a raised slab
-with an outline: a coal plant is an L-shaped hall and a round chimney, a solar farm rows of panels, a police station a shield and a fire
-station a flame (`MARKS` in `draw.ts`, also on their buttons). It follows the
-pointer whole, is selected whole and is cleared whole. A road has a dashed lane toward each road it touches, and a main road two unbroken lines. The selected tile gets a 2px `--color-highlight` outline. The tile under
-the pointer gets a 16% `--color-highlight` tint. Below 6px a tile there is only color, stronger for
-bigger buildings: no grid and no shapes, and `draw.ts` paints one pixel a tile and scales it up. A lot on fire is filled
-with `--color-map-fire`, with a flame where there is room, and a frame around the whole fire shows at every zoom and in
-every layer.
+## How the parts talk
 
-While a tool drags, the map looks as if it were already built, inside a 2px `--color-highlight` outline. A build the
-city can't pay for gets a `--color-danger` outline, and the panel says how much is missing. What a bulldoze will clear
-keeps its look under a red tint and a cross, inside a `--color-danger` outline.
-
-A layer (`Layer` in `draw.ts`) shows something about the land instead: Land value, Pollution, Power, Crime, Fire cover or Traffic. One color gets stronger with
-the grade, and dots at the bottom of each tile count it, so it never rests on color. What is built steps back to faint
-shapes, and a legend sits top left. A layer's buttons are toggles above the zoom buttons. In the Power layer the plants keep
-their full look, and a road that carries power has an unbroken `--color-map-current` line. The Park tool draws a
-dashed `--color-highlight` line around what it reaches, and the Coal plant tool one in `--color-map-pollution`. The station tools draw one around exactly what this station
-would cover and around what each of its kind already does. The Crime and Fire cover layers draw those too, and the
-stations keep their full look there. The Traffic layer is about the roads, so only they get a shade and dots. With a road
-selected, the Homes whose trips go over it are filled with `--color-highlight`.
-
-The map has a 100px margin. Whatever sits over a corner has to fit in it, or it hides tiles.
+- `Game` (`game.svelte.ts`) is the only thing that changes the city. Svelte can't see inside a city, so read `game.live.<something>`
+  in a template or `$derived` to follow it, and never store `game.live` itself. `game.city` follows nothing, for drawing.
+- `MapState` (`map.svelte.ts`) is where the player looks from and what they hold and point at. Only the renderer knows how the
+  map lands on the screen, so `view.ts` asks its `placeAt` for every move.
+- Say news with `tell(city, ...)` in the simulation. It becomes a toast by itself.
+- Saving is in `src/save`. A new field of `City` is saved without any work there, unless a new city has it empty (`null` or `[]`):
+  then the types ask for its shape in `SHAPES`.
 
 ## Logo
 

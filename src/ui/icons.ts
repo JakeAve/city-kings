@@ -31,6 +31,8 @@ export const ICONS = {
   dusk: "M3 18h18M7 18a5 5 0 0 1 10 0M12 5v4M4.500 10.500 6 12M19.500 10.500 18 12M8 21h8",
   night: "M20 14A8.500 8.500 0 1 1 10 4a7 7 0 0 0 10 10z",
   menu: "M4 6h16M4 12h16M4 18h16",
+  download: "M12 4v11M7 11l5 5 5-5M5 20h14",
+  trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5",
   storm: "M4 5h16M6 9h12M9 13h8M10 17h5M12 21h2",
 } as const satisfies Record<Tool, string> & Record<string, string>;
 export type IconName = keyof typeof ICONS;

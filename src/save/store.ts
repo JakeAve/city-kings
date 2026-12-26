@@ -181,6 +181,8 @@ export async function addCity(folder: Folder, city: City): Promise<OpenCity> {
     await open.save();
     return open;
   } catch (error) {
+    // The name was free, so all there can be is the empty start of this save.
+    await folder.removeEntry(file).catch(() => {});
     await letGo();
     throw error;
   }

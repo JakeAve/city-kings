@@ -141,7 +141,7 @@ h3 {
 @supports (position-area: block-end) {
   .menu {
     inset: auto;
-    margin: var(--space-1) 0;
+    margin: var(--space-3) 0;
     position-area: block-end span-inline-start;
     position-try-fallbacks:
       flip-block,

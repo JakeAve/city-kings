@@ -37,29 +37,31 @@
     <button type="button" class="button small" onclick={() => (seed = newSeed())}>Another</button>
   </div>
 
-  <label class="field">
-    <span class="muted">Name</span>
-    <input
-      bind:value={name}
-      required
-      maxlength={LONGEST_NAME}
-      pattern=".*\S.*"
-      autocomplete="off"
-    />
-  </label>
+  <div class="fields">
+    <label class="field">
+      <span class="muted">Name</span>
+      <input
+        bind:value={name}
+        required
+        maxlength={LONGEST_NAME}
+        pattern=".*\S.*"
+        autocomplete="off"
+      />
+    </label>
 
-  <fieldset>
-    <legend class="muted">Difficulty</legend>
-    {#each DIFFICULTIES as each (each.value)}
-      <label class="button">
-        <input type="radio" name="difficulty" value={each.value} bind:group={difficulty} />
-        <span>{each.name}</span>
-        <span class="muted">{dollars(each.funds)}</span>
-      </label>
-    {/each}
-  </fieldset>
+    <fieldset>
+      <legend class="muted">Difficulty</legend>
+      {#each DIFFICULTIES as each (each.value)}
+        <label class="button">
+          <input type="radio" name="difficulty" value={each.value} bind:group={difficulty} />
+          <span>{each.name}</span>
+          <span class="muted">{dollars(each.funds)}</span>
+        </label>
+      {/each}
+    </fieldset>
 
-  <button class="button primary" disabled={!ready}>Start the city</button>
+    <button class="button primary" disabled={!ready}>Start the city</button>
+  </div>
 </form>
 
 <style>
@@ -75,8 +77,26 @@
     font-size: var(--text-lg);
   }
 
+  @media (min-width: 40rem) {
+    form {
+      grid-template-columns: 3fr 2fr;
+      column-gap: var(--space-5);
+    }
+
+    h2 {
+      grid-column: 1 / -1;
+    }
+  }
+
+  .fields {
+    display: grid;
+    align-content: start;
+    gap: var(--space-4);
+  }
+
   .preview {
     position: relative;
+    align-self: start;
   }
 
   canvas {
@@ -111,7 +131,6 @@
 
   fieldset {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
     gap: var(--space-2);
     margin: 0;
     padding: 0;
@@ -123,8 +142,9 @@
   }
 
   fieldset label {
-    display: grid;
-    padding: var(--space-2) var(--space-3);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
   }
 
   fieldset label:has(:checked) {

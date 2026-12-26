@@ -38,7 +38,7 @@
   </header>
   {#if about.size || about.power}
     <p>
-      {about.size}
+      {about.size}{about.size && about.power ? " · " : ""}
       {#if about.power}
         <span class={about.power === "No power" ? "none" : "muted"}>{about.power}</span>
       {/if}

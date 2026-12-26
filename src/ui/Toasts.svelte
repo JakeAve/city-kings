@@ -33,8 +33,6 @@
     display: grid;
     gap: var(--space-2);
     width: min(24rem, 100%);
-    min-height: 0;
-    overflow: hidden;
   }
 
   .toast {

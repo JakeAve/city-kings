@@ -20,7 +20,7 @@ export function store(setting: Setting, value: string) {
 }
 
 export const THEMES = [
-  { theme: "system", name: "Same as my computer", scheme: "light dark" },
+  { theme: "system", name: "Automatic", scheme: "light dark" },
   { theme: "light", name: "Light", scheme: "light" },
   { theme: "dark", name: "Dark", scheme: "dark" },
 ] as const;

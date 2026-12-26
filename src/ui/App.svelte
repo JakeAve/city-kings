@@ -89,7 +89,7 @@
 
 {#if open}
   <dialog
-    class="panel"
+    class="panel wide"
     bind:this={notSaved}
     aria-labelledby="not-saved"
     {@attach (dialog) => {
@@ -116,3 +116,9 @@
     </div>
   </dialog>
 {/if}
+
+<style>
+  .wide {
+    width: min(40rem, 100% - 2 * var(--space-5));
+  }
+</style>

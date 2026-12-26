@@ -49,7 +49,7 @@
   --color-warn: light-dark(#8a5a00, #ffc24d);
 
   /* The small map, and the same things on buttons. */
-  --color-map-land: light-dark(#cfd6bd, #3b4632);
+  --color-map-land: light-dark(#cfd6bd, #55624a);
   --color-map-water: light-dark(#7db6dc, #1d5078);
   --color-map-trees: light-dark(#93b07c, #24402a);
   --color-map-road: light-dark(#5c6678, #a3adbf);

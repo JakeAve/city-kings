@@ -21,6 +21,7 @@
     type OpenCity,
   } from "../save/store";
   import type { City } from "../sim/city";
+  import Icon from "./Icon.svelte";
   import Logo from "./Logo.svelte";
   import NewCity from "./NewCity.svelte";
   import { count, dollars } from "./text";
@@ -164,24 +165,26 @@
                 {/if}
                 <button
                   type="button"
-                  class="button small ghost"
+                  class="button small icon ghost"
                   aria-label="Download {nameOf(city)}"
+                  title="Download"
                   onclick={() =>
                     attempt(async () => download(city.file, await readCity(folder!, city.file)))
                   }
                 >
-                  Download
+                  <Icon name="download" />
                 </button>
                 <button
                   type="button"
-                  class="button small ghost"
+                  class="button small icon ghost"
                   aria-label="Delete {nameOf(city)}"
+                  title="Delete"
                   onclick={() => {
                     deleting = city;
                     confirm?.showModal();
                   }}
                 >
-                  Delete
+                  <Icon name="trash" />
                 </button>
               </li>
             {/each}
@@ -195,7 +198,7 @@
             {#if own}
               Saved in the folder <strong>{folder.name}</strong>.
             {:else}
-              Saved in this browser. Clearing its data deletes them.
+              Saved in this browser. Clearing the browser's data deletes them.
             {/if}
           </p>
         {/if}
@@ -252,7 +255,7 @@
 <style>
   main {
     box-sizing: border-box;
-    max-width: 68rem;
+    max-width: 72rem;
     margin: 0 auto;
     padding: var(--space-5);
   }
@@ -282,7 +285,7 @@
 
   @media (min-width: 56rem) {
     .columns {
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: 5fr 3fr;
       align-items: start;
     }
   }
