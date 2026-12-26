@@ -83,12 +83,17 @@ test("saves too slow to keep up with passing time say so", async () => {
   const { saves, autosave } = slow();
   autosave.aged();
   await vi.advanceTimersByTimeAsync(500);
+  const first = vi.fn();
+  void autosave.now().then(first);
   autosave.aged();
   expect([saves.length, autosave.state]).toEqual([1, "saved"]);
   await vi.advanceTimersByTimeAsync(500);
   expect(autosave.state).toBe("saving");
   saves[0]!.done();
   await settle();
+  // Whoever waits for a save isn't kept by the next one.
+  expect(first).toHaveBeenCalledOnce();
+  expect([saves.length, autosave.state]).toEqual([2, "saving"]);
   saves[1]!.done();
   await settle();
   expect([saves.length, autosave.state]).toEqual([2, "saved"]);

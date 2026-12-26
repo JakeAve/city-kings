@@ -15,6 +15,8 @@ export class Autosave {
   #changed = false;
   /** Whether time has passed since the last save began. */
   #aged = false;
+  /** Whether the next save was due before the one being written was done. */
+  #late = false;
   #timer: ReturnType<typeof setTimeout> | undefined;
   #running: Promise<void> | null = null;
 
@@ -39,7 +41,14 @@ export class Autosave {
     if (this.state === "saved") this.state = "saving";
   }
   #soon() {
-    this.#timer ??= setTimeout(() => this.now(), WAIT);
+    this.#timer ??= setTimeout(() => this.#due(), WAIT);
+  }
+  #due() {
+    this.#timer = undefined;
+    if (!this.#running) return void this.now();
+    // It gets a save of its own. Making this one go on would keep whoever waits for it waiting as long as time passes.
+    this.#late = true;
+    if (this.state === "saved") this.state = "saving";
   }
   #stopTimer() {
     clearTimeout(this.#timer);
@@ -49,7 +58,7 @@ export class Autosave {
   /** Drops what isn't saved, for when its city is closed. Done when nothing is being written any more. */
   async forget() {
     this.#stopTimer();
-    this.#changed = this.#aged = false;
+    this.#changed = this.#aged = this.#late = false;
     await this.#running;
   }
 
@@ -58,24 +67,28 @@ export class Autosave {
     this.#stopTimer();
     // The save being written began before this time passed.
     if (this.#running && this.#aged) this.#mustSave();
-    this.#running ??= this.#run().finally(() => (this.#running = null));
+    this.#running ??= this.#run().finally(() => {
+      this.#running = null;
+      if (this.#late) void this.now();
+    });
     return this.#running;
   }
 
   async #run() {
     // Time that passes during a save waits for the next one, or a running city would never stop saving.
     for (let aged = this.#aged; this.#changed || aged; aged = false) {
-      this.#changed = this.#aged = false;
+      this.#changed = this.#aged = this.#late = false;
       try {
         await this.#write();
       } catch (error) {
         // Still unsaved. The next change tries again, and so can the player.
         this.#changed = true;
+        this.#late = false;
         this.error = error;
         this.state = "failed";
         return;
       }
     }
-    this.state = "saved";
+    this.state = this.#late ? "saving" : "saved";
   }
 }

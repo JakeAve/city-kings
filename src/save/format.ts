@@ -41,6 +41,8 @@ const MOST = 1e12;
 const MOST_TICKS = 1e9;
 /** Each one costs time at every tick. Only the player's own disasters can make more than about 20. */
 const MOST_ACTORS = 1000;
+/** Years a city can have had before it began. A scenario gives it one. */
+const MOST_PAST = 200;
 export const LONGEST_NAME = 40;
 
 /** Why a file can't be used, in words for the player. */
@@ -228,8 +230,8 @@ function isSound(city: City): boolean {
       const field = city.fields[name as keyof City["fields"]];
       return field.cell === cell && field.w === w && field.h === h;
     }) &&
-    // One is added each January.
-    city.years.length <= stepOf(city) / STEPS_IN_YEAR &&
+    // One is added each January, after those it began with.
+    city.years.length <= stepOf(city) / STEPS_IN_YEAR + MOST_PAST &&
     plotsFit(city)
   );
 }

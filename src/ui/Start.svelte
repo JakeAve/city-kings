@@ -128,9 +128,8 @@
     attempt(async () => {
       const file = upload?.files?.[0];
       if (!file) return;
-      const asked = keep();
+      void keep();
       await importCity(folder!, file).finally(() => (upload!.value = ""));
-      await asked;
       await use(folder!, own);
     });
 

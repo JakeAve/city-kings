@@ -3,6 +3,7 @@ import { at, Ground, newCity, place, put, roll, tell, Tile, type City } from "..
 import { build, planBuild, type Tool } from "../sim/build";
 import { DISASTERS, strike } from "../sim/disasters";
 import { makeLand } from "../sim/terrain";
+import { SCENARIOS, startScenario } from "../sim/scenarios";
 import { tick, wake } from "../sim/tick";
 import { pack, readHead, Refused, unpack } from "./format";
 
@@ -153,6 +154,18 @@ test("a real city can always be saved, whatever disasters leave of it", async ()
     for (let i = 0; i < 240; i++) {
       tick(city);
       if (i % 80 === 0) expect((await unpack(await pack(city))).tiles).toEqual(city.tiles);
+    }
+  }
+});
+
+test("every scenario can be saved, from its first day and through its troubles", async () => {
+  for (const { id } of SCENARIOS) {
+    const city = startScenario(id);
+    await pack(city);
+    for (const disaster of DISASTERS) {
+      strike(city, disaster);
+      for (let i = 0; i < 97; i++) tick(city);
+      await pack(city);
     }
   }
 });
