@@ -124,7 +124,6 @@ export class Town {
       changes.push({ i, before: this.pieces[i]! });
       this.pieces[i] = pieceAt(city, i);
     }
-    for (const { i } of changes) this.heights[i] = this.pieces[city.plot[i]!]?.height ?? 0;
     this.roads = [];
     this.waters = [];
     this.glowing = [];
@@ -133,6 +132,8 @@ export class Town {
     for (let i = 0; i < SIZE; i++) {
       const tile = tiles[i]!;
       const piece = this.pieces[i];
+      // Also where nothing changed: a plot's level and look are kept only at its top left tile.
+      this.heights[i] = this.pieces[city.plot[i]!]?.height ?? 0;
       if (piece) {
         this.tallest = Math.max(this.tallest, piece.height);
         if (piece.glows) this.glowing.push(i);

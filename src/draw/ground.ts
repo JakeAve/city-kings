@@ -82,11 +82,12 @@ export class GroundMap {
     this.town = town;
   }
 
-  /** For another city or another time of day. */
-  reset(time: Time) {
+  /** For another time of day, or another city. */
+  reset(time: Time, city: boolean) {
     this.time = time;
     for (const chunk of this.chunks.values()) chunk.dirty = areaOf(chunk);
-    this.water = WATER.map(([from, color]) => [waterShapes(this.town.city!.ground, from), color]);
+    if (city)
+      this.water = WATER.map(([from, color]) => [waterShapes(this.town.city!.ground, from), color]);
     this.soft.begin({ ...topDown(LEVELS.indexOf(SOFT), time) });
     this.flats[0]!.begin(topDown(0, time));
     this.flats[1]!.begin(topDown(this.level, time));

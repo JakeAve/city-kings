@@ -19,6 +19,8 @@ export type Stage = {
   sprites: Sprites;
   /** Whether a layer is over it. */
   faded: boolean;
+  /** Not moving, so there is time to paint a picture that turns out to be missing. */
+  settled: boolean;
 };
 
 /** Plots, back to front, and where each one's top left lands in projected pixels. */
@@ -240,7 +242,7 @@ export function cover(pen: Pen, stage: Stage, i: number, box: Rect, x: number, y
     let s = sprites.find(town.pieces[j]!, "body");
     if (!meet(boxOf(s, px, py, look.scale), box)) continue;
     // The still city keeps its chunks when its pictures are dropped to save memory, so this one can be gone.
-    if (s.width && !s.sheet) s = sprites.get(town.pieces[j]!, "body");
+    if (stage.settled && s.width && !s.sheet) s = sprites.get(town.pieces[j]!, "body");
     const moved = { x0: box.x0 + x, y0: box.y0 + y, x1: box.x1 + x, y1: box.y1 + y };
     stampPart(pen, s, x + px, y + py, look.scale, moved);
   }

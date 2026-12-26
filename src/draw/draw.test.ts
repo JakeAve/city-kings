@@ -107,3 +107,15 @@ test("a plot that only changes its size is drawn again", () => {
   town.sync(city);
   expect(town.pieces[i]!.model.side).toBe(3);
 });
+
+test("a big plot that fills up gets higher on all of its tiles", () => {
+  const city = newCity("Test", 1);
+  const [first, last] = [at(5, 5), at(7, 7)];
+  place(city, first, Tile.Homes, 3);
+  const town = new Town();
+  town.sync(city);
+  city.level[first] = 4;
+  town.sync(city);
+  expect(town.heights[first]).toBeGreaterThan(1);
+  expect(town.heights[last]).toBe(town.heights[first]);
+});

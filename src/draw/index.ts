@@ -85,6 +85,8 @@ const HURRY = 9;
 const SPARE = 4;
 /** How long one time of day takes to turn into the next. */
 const FADE = 700;
+/** The longest the old picture stays while the city is painted for another time of day. */
+const HOLD = 1000;
 /** Milliseconds a frame can take in all while the view turns. What the rest leaves goes to painting buildings again. */
 const FRAME = 14;
 const LEAST = 3;
@@ -115,6 +117,8 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
 
   const old = new OffscreenCanvas(1, 1);
   let fadeFrom = -Infinity;
+  /** Since when the old picture has been kept, until the new time of day is painted. */
+  let heldFrom: number | null = null;
 
   let shown = "";
   let time: Time | null = null;
@@ -145,7 +149,7 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
   /** One canvas pixel for each CSS pixel is enough in motion. */
   function aimDraft(look: Look, faded: boolean): Stage {
     draftSprites.aim({ ...look, scale: look.scale / size.density });
-    return { town, ground, look, sprites: draftSprites, faded };
+    return { town, ground, look, sprites: draftSprites, faded, settled: false };
   }
   /** Gets the pictures for the draft ready while nothing moves, so that a turn starts without a hitch. */
   function warm(look: Look, box: Rect, spot: string) {
@@ -181,6 +185,7 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
         canvas.width = draft.width = width;
         canvas.height = draft.height = height;
         draftOf = "";
+        heldFrom = null;
       }
       const look = lookOf(view, density, scene.time);
       const faded = Boolean(scene.layer);
@@ -190,16 +195,24 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
       const changes = town.sync(city);
       if (changes === "all" || time !== scene.time) {
         if (changes === "all") traffic.reset();
-        else {
-          old.width = width;
-          old.height = height;
-          old.getContext("2d")!.drawImage(canvas, 0, 0);
-          fadeFrom = now;
-        }
+        heldFrom = changes === "all" ? null : now;
         time = scene.time;
-        ground.reset(time);
+        ground.reset(time, changes === "all");
         still.end();
       } else for (const each of changes) change(each, still.stage?.look ?? look);
+
+      if (heldFrom !== null) {
+        const until = performance.now() + FRAME;
+        const stage = aimDraft(look, faded);
+        const done =
+          ground.prepare(look, box, 0, until) && freshenSome(stage, standing(stage, box), until);
+        if (!done && now - heldFrom < HOLD) return;
+        heldFrom = null;
+        old.width = width;
+        old.height = height;
+        old.getContext("2d")!.drawImage(canvas, 0, 0);
+        fadeFrom = now;
+      }
 
       const looks = [look.yaw, look.pitch, look.scale, time, faded, width, height].join();
       if (looks !== shown) {
@@ -208,7 +221,8 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
         still.end();
       }
       if (now - movedAt > SETTLE) {
-        if (!still.stage) still.begin({ town, ground, look, sprites: stillSprites, faded });
+        if (!still.stage)
+          still.begin({ town, ground, look, sprites: stillSprites, faded, settled: true });
         still.work(box, performance.now() + (still.covers(box) ? SPARE : HURRY));
       }
 
