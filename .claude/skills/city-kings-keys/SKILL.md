@@ -5,7 +5,7 @@ description: Use when adding or changing a keyboard shortcut in City Kings, hand
 
 # City Kings keys
 
-Every shortcut is a row in `COMMANDS` in `src/ui/commands.ts`. Don't compare `event.key` in a component.
+Every shortcut is a row in `COMMANDS` in `v2/src/ui/commands.ts`. Don't compare `event.key` in a component.
 
 ## Add a command
 
@@ -44,5 +44,5 @@ Nothing runs while you type in a field (any `input`, `textarea`, `select` or edi
 
 ## Test
 
-`src/ui/commands.test.ts` checks how every key is written and that none is used twice. Then try the key in a real browser, with a
+`v2/src/ui/commands.test.ts` checks how every key is written and that none is used twice. Then try the key in a real browser, with a
 field focused, a button focused and nothing focused.
