@@ -210,6 +210,8 @@
   });
 
   function live(canvas: HTMLCanvasElement) {
+    // The arrows, WASD and the zoom keys belong to the map, and should work before the first click.
+    canvas.focus();
     let colors = $state.raw<Colors>(mapColors(canvas));
     const observer = new ResizeObserver(([entry]) => {
       const { width, height } = entry!.contentRect;

@@ -64,17 +64,21 @@
 
 <style>
   .rail {
+    display: flex;
     flex: none;
+    flex-direction: column;
     box-sizing: border-box;
     width: 15rem;
-    overflow-y: auto;
   }
 
+  /* In a window too short for all of it the tools scroll, so what is wanted stays in sight. */
   nav {
     display: flex;
     flex-direction: column;
     gap: var(--space-1);
+    min-height: 0;
     padding: var(--space-2);
+    overflow-y: auto;
   }
 
   button {
@@ -83,6 +87,16 @@
     align-items: center;
     gap: var(--space-2);
     padding: 0 var(--space-3);
+  }
+
+  @media (max-height: 53rem) {
+    nav {
+      gap: 0;
+    }
+
+    button {
+      min-height: 2.25rem;
+    }
   }
 
   svg {
