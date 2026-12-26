@@ -27,6 +27,8 @@ const EDGE = 2;
 const MOST_CHUNKS = 110;
 /** Shadows and pools have soft or simple edges, so they can be painted smaller and stretched. */
 const SOFT = 64;
+/** Tiles past its own that what lies on one can reach: the shadow of a bridge, or a flood. */
+export const SPILL = 0.25;
 /** Tiles from a plot's top left one that its shadow or pools can reach: the widest plot is 6, and shadows go 4 further. */
 const REACH = 10;
 
@@ -157,7 +159,10 @@ export class GroundMap {
     const [cos, sin] = [Math.cos(look.yaw), Math.sin(look.yaw)];
     const up = Math.sin(look.pitch);
     pen.save();
-    for (const level of fallback && this.level ? [0, this.level] : [this.level]) {
+    // Fine ground has no trees on it, so it would leave bare woods where no trees are put down either.
+    const bare = areWoodsFlat(look.scale) && this.level > FLAT_WOODS;
+    const levels = !fallback ? [this.level] : !this.level || bare ? [0] : [0, this.level];
+    for (const level of levels) {
       const scale = LEVELS[level]!;
       const k = look.scale / scale;
       for (const spot of this.within(look, box, level)) {
@@ -276,7 +281,7 @@ export class GroundMap {
     const ink = (color: string) => lit(color, time);
     const fine = scale >= 24;
     const buildings = new Set<number>();
-    eachTile(0, (i, x, y) => {
+    eachTile(1, (i, x, y) => {
       const tile = city.tiles[i]!;
       if (isBuilding(tile)) {
         buildings.add(city.plot[i]!);
@@ -294,8 +299,8 @@ export class GroundMap {
       if (!isZone(tile) || city.level[i]) continue;
       inTiles(pen, x, y);
       pen.scale(city.side[i]!, city.side[i]!);
-      // Marks are for reading, so they stay clear at night.
-      const clear = (color: string) => lit(time === "night" ? tint(color, 1.9) : color, time);
+      // Marks are for reading, so they keep their own colors at night.
+      const clear = (color: string) => (time === "night" ? tint(color, 0.75) : lit(color, time));
       markLot(pen, clear, tile === Tile.Homes ? "homes" : tile === Tile.Shops ? "shops" : "works");
       pen.setTransform(1, 0, 0, 1, 0, 0);
     }

@@ -2,11 +2,19 @@
 
 import { modelFor } from "../art";
 import { HEIGHT, WIDTH } from "../balance";
-import { type City, Ground, isBuilding, SIZE, Tile, xOf, yOf } from "../sim/city";
+import { at, type City, Ground, isBuilding, SIZE, Tile, xOf, yOf } from "../sim/city";
+import { CELLS, heightsOf } from "./heights";
 import { hash, noise } from "./light";
 import { EAST_WEST, isStraight, roadJoins, wireJoins } from "./net";
 import { orderPlots } from "./order";
 import { CINDERS, darkOf, LAMPS, type Piece, pieceOf, poleFor, RUBBLE, WOODS } from "./props";
+
+/** Only some lanterns of a big park are on, or it would be one sheet of light. The first of any park always is. */
+function isParkLit({ tiles }: City, i: number): boolean {
+  const [x, y] = [xOf(i), yOf(i)];
+  const goesOn = (x > 0 && tiles[i - 1] === Tile.Park) || (y > 0 && tiles[i - WIDTH] === Tile.Park);
+  return !goesOn || (x + y * 2) % 5 === 0;
+}
 
 /** What stands on a plot, by its top left tile. Null if there is nothing upright there. */
 function pieceAt(city: City, i: number): Piece | null {
@@ -14,7 +22,8 @@ function pieceAt(city: City, i: number): Piece | null {
   const tile = city.tiles[i]!;
   if (isBuilding(tile)) {
     const model = modelFor(tile, city.side[i]!, city.level[i]!, city.look[i]!);
-    return pieceOf(city.powered[i] ? model : darkOf(model));
+    const bright = tile === Tile.Park ? isParkLit(city, i) : city.powered[i];
+    return pieceOf(bright ? model : darkOf(model));
   }
   const n = Math.floor(hash(i, 3) * 1000);
   switch (tile) {
@@ -46,13 +55,14 @@ function pieceAt(city: City, i: number): Piece | null {
 /** A tile that looks different now, and what stood on it before. */
 export type Change = { i: number; before: Piece | null };
 
-/** Tiles away that a change can be seen: a crosswalk depends on the junction beside it, and that on its own neighbors. */
+/** Tiles away that a change can be seen: a crosswalk depends on the junction beside it, and that on its own neighbors.
+ * Parks look at what is beside them too. */
 const FAR_JOIN = 2;
 
 export class Town {
   city: City | null = null;
   readonly pieces: (Piece | null)[] = Array.from({ length: SIZE }, () => null);
-  /** How high whatever covers a tile is. */
+  /** How high whatever covers a tile is at its highest. `heightAt` knows more. */
   readonly heights = new Float32Array(SIZE);
   roads: number[] = [];
   /** Open water, and floods. */
@@ -124,7 +134,8 @@ export class Town {
           if (Math.abs(dx) + Math.abs(dy) > FAR_JOIN) continue;
           if (col < 0 || row < 0 || col >= WIDTH || row >= HEIGHT) continue;
           const j = row * WIDTH + col;
-          if (tiles[j]! >= Tile.Road && tiles[j]! <= Tile.RailWire) joined.add(j);
+          if ((tiles[j]! >= Tile.Road && tiles[j]! <= Tile.RailWire) || tiles[j] === Tile.Park)
+            joined.add(j);
         }
     }
     const changes: Change[] = [];
@@ -144,7 +155,7 @@ export class Town {
       this.heights[i] = this.pieces[city.plot[i]!]?.height ?? 0;
       if (piece) {
         this.tallest = Math.max(this.tallest, piece.height);
-        if (piece.glows) this.glowing.push(i);
+        if (piece.lights.length) this.glowing.push(i);
         if (tile === Tile.Coal || tile === Tile.Nuclear || (tile === Tile.Works && level[i]! > 2))
           this.smoking.push(i);
       }
@@ -154,6 +165,17 @@ export class Town {
         this.waters.push(i);
     }
     return fresh ? "all" : changes;
+  }
+
+  /** How high what stands at this place on the map is right there. */
+  heightAt(x: number, y: number): number {
+    const i = at(Math.floor(x), Math.floor(y));
+    if (!this.heights[i]) return 0;
+    const first = this.city!.plot[i]!;
+    const piece = this.pieces[first]!;
+    const col = Math.floor((x - xOf(first)) * CELLS);
+    const row = Math.floor((y - yOf(first)) * CELLS);
+    return heightsOf(piece)[row * piece.model.side * CELLS + col]!;
   }
 
   /** Every plot, back to front for this way of looking, and the place of each tile's plot in that order. */

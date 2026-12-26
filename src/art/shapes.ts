@@ -319,6 +319,16 @@ export function order<T extends Box>(boxes: T[], yaw: number, pitch: number): T[
   return out;
 }
 
+/** Whether a point is inside a shape. */
+export function holds(shape: Point[], [x, y]: Point): boolean {
+  let inside = false;
+  shape.forEach(([ax, ay], i) => {
+    const [bx, by] = shape.at(i - 1)!;
+    if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) inside = !inside;
+  });
+  return inside;
+}
+
 /** The outline around some points. */
 export function hull(points: Point[]): Point[] {
   points.sort((a, b) => a[0] - b[0] || a[1] - b[1]);

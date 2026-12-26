@@ -1,7 +1,7 @@
 // Cars, for show: how many follows the traffic, and they go wherever the road takes them. The city knows nothing of them.
 
 import { WIDTH } from "../balance";
-import { readField } from "../sim/city";
+import { type City, readField } from "../sim/city";
 import type { Rect } from "./camera";
 import { beside, joined, roadJoins, WAYS } from "./net";
 import { CARS } from "./props";
@@ -66,6 +66,11 @@ export class Traffic {
     this.count.fill(0);
   }
 
+  /** Takes away the cars whose road is gone. */
+  trim(city: City) {
+    this.cars = this.cars.filter((car) => roadJoins(city, car.tile) > 0);
+  }
+
   /** Moves everything on by `seconds`, and keeps the part of the map in `area` as busy as it should be. */
   move(town: Town, area: Rect, seconds: number) {
     const city = town.city!;
@@ -89,7 +94,7 @@ export class Traffic {
     this.cars = this.cars.filter((car) => {
       const load = busy(car.tile);
       car.part += seconds * SPEED * (1 - JAM * load);
-      if (car.part < 1) return roadJoins(city, car.tile) > 0;
+      if (car.part < 1) return true;
       const next = beside(car.tile, car.to);
       if (next < 0 || !joined(roadJoins(city, next), (car.to + 2) % 4) || !inView(next))
         return false;

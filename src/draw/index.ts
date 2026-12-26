@@ -6,7 +6,7 @@
 
 import type { Model } from "../art/model";
 import { type Look, project, type Time } from "../art/paint";
-import { at, type City, type FieldName, inside, xOf, yOf } from "../sim/city";
+import { type City, type FieldName, xOf, yOf } from "../sim/city";
 import {
   boxAround,
   groundIn,
@@ -18,22 +18,12 @@ import {
   tileAt,
 } from "./camera";
 import { Traffic } from "./cars";
-import {
-  drawActors,
-  drawCars,
-  drawFires,
-  drawHalos,
-  drawRadiation,
-  drawSmoke,
-  drawUnpowered,
-  drawWater,
-  type Frame,
-} from "./effects";
-import { GroundMap } from "./ground";
+import { drawHalos, drawMovers, drawSmoke, drawUnpowered, drawWater, type Frame } from "./effects";
+import { GroundMap, SPILL } from "./ground";
 import { Wash } from "./layers";
 import { drawMarks } from "./marks";
 import { Sprites } from "./sprites";
-import { freshenSome, paintCity, type Stage, standing } from "./stage";
+import { freshenSome, paintCity, pickAt, type Stage, standing } from "./stage";
 import { Still } from "./still";
 import { type Change, Town } from "./town";
 
@@ -112,8 +102,10 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
   let draftStage: Stage | null = null;
   let draftOf = "";
   let warmed = "";
-  /** What the last draft took, without painting buildings. */
+  /** What the last frame with a draft took, without painting buildings. */
   let otherWork = 0;
+  /** What painting buildings took in this frame, if it has a draft. */
+  let freshening: number | null = null;
 
   const old = new OffscreenCanvas(1, 1);
   let fadeFrom = -Infinity;
@@ -129,7 +121,7 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
 
   function change({ i, before }: Change, look: Look) {
     const [x, y] = [xOf(i), yOf(i)];
-    const tile = { x0: x, y0: y, x1: x + 1, y1: y + 1 };
+    const tile = { x0: x - SPILL, y0: y - SPILL, x1: x + 1 + SPILL, y1: y + 1 + SPILL };
     ground.touch(tile);
     still.touch(boxAround(look, tile));
     for (const piece of [before, town.pieces[i]!]) {
@@ -159,7 +151,8 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
   }
   /** False if some of its buildings are still a little behind the view. */
   function paintDraft(look: Look, faded: boolean, box: Rect, x: number, y: number): boolean {
-    const start = performance.now();
+    // When they run out of room all pictures go at once, and a late frame is better than a city without buildings.
+    const lost = draftSprites.full;
     draftStage = aimDraft(look, faded);
     ground.prepare(look, box, 0, Infinity);
     const found = standing(draftStage, box);
@@ -167,11 +160,12 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
     const done = freshenSome(
       draftStage,
       found,
-      before + (draftOf || otherWork ? Math.max(LEAST, FRAME - otherWork) : FIRST),
+      lost
+        ? Infinity
+        : before + (draftOf || otherWork ? Math.max(LEAST, FRAME - otherWork) : FIRST),
     );
-    const after = performance.now();
+    freshening = performance.now() - before;
     paintCity(draftPen, draftStage, found, box, x, y, true);
-    otherWork = performance.now() - after + before - start;
     return done;
   }
 
@@ -180,6 +174,8 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
       const { city, view, between = 0 } = scene;
       const { width, height, density } = size;
       if (!width || !height) return;
+      const start = performance.now();
+      freshening = null;
       // Not in `resize`, because a new size wipes the canvas, and it would stay black until the next frame.
       if (draft.width !== width || draft.height !== height) {
         canvas.width = draft.width = width;
@@ -199,7 +195,10 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
         time = scene.time;
         ground.reset(time, changes === "all");
         still.end();
-      } else for (const each of changes) change(each, still.stage?.look ?? look);
+      } else {
+        for (const each of changes) change(each, still.stage?.look ?? look);
+        if (changes.length) traffic.trim(city);
+      }
 
       if (heldFrom !== null) {
         const until = performance.now() + FRAME;
@@ -264,13 +263,8 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
         tickedAt = now;
       }
       if (now - tickedAt < PAUSED) traffic.move(town, groundIn(look, box), seconds);
-      if (!layer) {
-        drawWater(frame);
-        drawCars(frame, traffic.cars, view.zoom);
-      }
-      drawRadiation(frame, city);
-      drawActors(frame, city.actors, between);
-      drawFires(frame, city);
+      if (!layer) drawWater(frame);
+      drawMovers(frame, city, layer ? [] : traffic.cars, between, view.zoom);
       if (!layer) {
         drawSmoke(frame, city, view.zoom);
         drawHalos(frame, view.zoom);
@@ -284,23 +278,14 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
         pen.drawImage(old, 0, 0);
         pen.globalAlpha = 1;
       }
+      if (freshening !== null) otherWork = performance.now() - start - freshening;
     },
 
     resize(width, height, density) {
       Object.assign(size, { width, height, density });
     },
     tileAt: (view, x, y) => tileAt(view, size, x, y),
-    pickAt(view, x, y) {
-      const place = placeAt(view, size, x, y);
-      const rise = Math.tan(view.pitch);
-      const [dx, dy] = [Math.sin(view.yaw), Math.cos(view.yaw)];
-      // From the viewer's side back to the ground: the first building that is high enough is the one seen.
-      for (let far = town.tallest / rise; far > 0; far -= 0.1) {
-        const [col, row] = [Math.floor(place.x + dx * far), Math.floor(place.y + dy * far)];
-        if (inside(col, row) && town.heights[at(col, row)]! > far * rise) return at(col, row);
-      }
-      return tileAt(view, size, x, y);
-    },
+    pickAt: (view, x, y) => pickAt(town, view, size, x, y),
     placeAt: (view, x, y) => placeAt(view, size, x, y),
   };
 }

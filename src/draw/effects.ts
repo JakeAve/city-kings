@@ -63,7 +63,10 @@ const TAIL = "#ff3b30";
 /** CSS pixels a tile under which a car is no more than a light. */
 const CAR_FROM = 22;
 
-export function drawCars(frame: Frame, cars: Car[], zoom: number) {
+/** Something that moves or flickers among the buildings, and how far down the screen the spot it stands on is. */
+type Mover = { deep: number; draw: () => void };
+
+function carMovers(frame: Frame, cars: Car[], zoom: number): Mover[] {
   const { pen, stage, box, x, y, density } = frame;
   const { look } = stage;
   const { lamps } = LIGHT[look.time];
@@ -74,8 +77,7 @@ export function drawCars(frame: Frame, cars: Car[], zoom: number) {
       const place: Place = [(car.tile % WIDTH) + dx, Math.floor(car.tile / WIDTH) + dy, 0];
       return { car, place, heading, spot: project(look, ...place) };
     })
-    .filter(({ spot }) => isIn(spot, box, look.scale))
-    .sort((a, b) => a.spot[1] - b.spot[1]);
+    .filter(({ spot }) => isIn(spot, box, look.scale));
   const reach = CAR_NOSE;
   const ends = (place: Place, heading: number) => {
     const [dx, dy] = [Math.cos(heading), Math.sin(heading)];
@@ -87,7 +89,7 @@ export function drawCars(frame: Frame, cars: Car[], zoom: number) {
   };
   if (zoom < CAR_FROM) {
     // From far away by night, a road is a string of white and red lights.
-    if (!lamps) return;
+    if (!lamps) return [];
     pen.globalCompositeOperation = "lighter";
     const size = density * 1.1;
     for (const { place, heading, spot } of shown) {
@@ -102,9 +104,9 @@ export function drawCars(frame: Frame, cars: Car[], zoom: number) {
     }
     pen.globalAlpha = 1;
     pen.globalCompositeOperation = "source-over";
-    return;
+    return [];
   }
-  for (const { car, place, heading } of shown) {
+  const draw = ({ car, place, heading }: (typeof shown)[number]) => {
     const { nose, tail, ahead } = ends(place, heading);
     const hidden = lamps > 0 && isHidden(stage, ...place);
     if (lamps && !hidden) {
@@ -115,14 +117,14 @@ export function drawCars(frame: Frame, cars: Car[], zoom: number) {
     }
     if (look.band === "far") {
       const [px, py] = project(look, ...place);
-      if (isHidden(stage, ...place)) continue;
+      if (isHidden(stage, ...place)) return;
       const r = look.scale * 0.07;
       pen.fillStyle = CARS[car.paint]!.model.solids[0]!.color;
       pen.globalAlpha = lamps ? 0.4 : 1;
       pen.fillRect(x + px - r, y + py - r, r * 2, r * 1.6);
       pen.globalAlpha = 1;
     } else put(frame, CARS[car.paint]!, place, heading);
-    if (!lamps || hidden) continue;
+    if (!lamps || hidden) return;
     pen.globalCompositeOperation = "lighter";
     const r = Math.max(look.scale * 0.06, 2 * density);
     // Lights only show from the side they are on.
@@ -131,27 +133,18 @@ export function drawCars(frame: Frame, cars: Car[], zoom: number) {
     if (toward < 0.35) shine(pen, TAIL, x + tail[0], y + tail[1], r, lamps);
     pen.globalAlpha = 1;
     pen.globalCompositeOperation = "source-over";
-  }
+  };
+  return shown.map((car) => ({ deep: car.spot[1], draw: () => draw(car) }));
 }
 
 const BLINKS: readonly ActorKind[] = ["plane", "helicopter", "ship"];
-export function drawActors(frame: Frame, actors: Actor[], between: number) {
+function actorMovers(frame: Frame, actors: Actor[], between: number): Mover[] {
   const { pen, stage, x, y } = frame;
   const { look } = stage;
   const { lamps } = LIGHT[look.time];
-  const sorted = actors
-    .map((actor) => {
-      const place: Place = [
-        actor.fromX + (actor.x - actor.fromX) * between,
-        actor.fromY + (actor.y - actor.fromY) * between,
-        actor.z,
-      ];
-      return { actor, place, deep: project(look, place[0], place[1])[1] };
-    })
-    .sort((a, b) => a.deep - b.deep);
-  for (const { actor, place, deep } of sorted) {
+  const draw = (actor: Actor, place: Place, deep: number) => {
     const [px, py] = project(look, ...place);
-    if (place[2] > 0.1) {
+    if (place[2] > 0.1 && inside(Math.floor(place[0]), Math.floor(place[1]))) {
       // Its shadow, straight below. Fainter the higher it flies.
       shine(
         pen,
@@ -166,7 +159,7 @@ export function drawActors(frame: Frame, actors: Actor[], between: number) {
     }
     const piece = pieceOf(actorModel(actor.kind, actor.age));
     put(frame, piece, place, actor.heading);
-    if (!lamps) continue;
+    if (!lamps || isHidden(stage, ...place)) return;
     pen.globalCompositeOperation = "lighter";
     const halo = stage.sprites.get(piece, "halos", headingStep(actor.heading));
     if (halo.width) stamp(pen, halo, x + px, y + py, stage.look.scale);
@@ -181,7 +174,16 @@ export function drawActors(frame: Frame, actors: Actor[], between: number) {
     }
     pen.globalAlpha = 1;
     pen.globalCompositeOperation = "source-over";
-  }
+  };
+  return actors.map((actor) => {
+    const place: Place = [
+      actor.fromX + (actor.x - actor.fromX) * between,
+      actor.fromY + (actor.y - actor.fromY) * between,
+      actor.z,
+    ];
+    const deep = project(look, place[0], place[1])[1];
+    return { deep, draw: () => draw(actor, place, deep) };
+  });
 }
 
 /** Puffs that rise from a place on the canvas, swell, lean with the wind and thin out. */
@@ -219,7 +221,8 @@ function smoke(
 }
 
 const FLAMES = ["#e8501a", "#ff9a2e", "#ffe08a"];
-export function drawFires(frame: Frame, city: City) {
+/** Everything that has its place among the buildings, back to front, because whatever comes later may cover it. */
+export function drawMovers(frame: Frame, city: City, cars: Car[], between: number, zoom: number) {
   const { pen, stage, box, x, y, now } = frame;
   const { look } = stage;
   const { scale } = look;
@@ -229,7 +232,6 @@ export function drawFires(frame: Frame, city: City) {
     const spot = project(look, (i % WIDTH) + 0.5, Math.floor(i / WIDTH) + 0.5);
     if (isIn(spot, box, scale * 2)) burning.push({ i, spot });
   });
-  burning.sort((a, b) => a.spot[1] - b.spot[1]);
   const { lamps } = LIGHT[look.time];
   for (const { spot, i } of burning) {
     const beat = 0.75 + 0.25 * Math.sin(now / 90 + i) * Math.sin(now / 57 + i * 2);
@@ -246,7 +248,7 @@ export function drawFires(frame: Frame, city: City) {
     pen.globalAlpha = 1;
     pen.globalCompositeOperation = "source-over";
   }
-  for (const { i, spot } of burning) {
+  const flames = ({ i, spot }: (typeof burning)[number]) => {
     for (let n = 0; n < 5; n++) {
       // Each tongue stands in its own place in the tile, the back ones first.
       const [dx, dy] = [hash(i, n) - 0.5, (n / 5 - 0.4) * 0.8];
@@ -277,7 +279,15 @@ export function drawFires(frame: Frame, city: City) {
       });
     }
     cover(pen, stage, i, around(spot, scale * 1.5), x, y);
-  }
+  };
+  const movers = [
+    ...carMovers(frame, cars, zoom),
+    ...actorMovers(frame, city.actors, between),
+    ...radiationMovers(frame, city),
+    ...burning.map((fire) => ({ deep: fire.spot[1], draw: () => flames(fire) })),
+  ];
+  for (const { draw } of movers.sort((a, b) => a.deep - b.deep)) draw();
+  // Smoke rises over all of it.
   for (const { i, spot } of burning)
     smoke(frame, x + spot[0], y + spot[1] - scale * 0.35, {
       color: look.time === "night" ? "#3a3533" : "#3d3836",
@@ -353,6 +363,8 @@ export function drawHalos({ pen, stage, box, x, y }: Frame, zoom: number) {
     if (!isIn(spot, box, look.scale * 9)) continue;
     const s = sprites.get(town.pieces[i]!, "halos");
     if (!s.width) continue;
+    const [col, row] = [i % WIDTH, Math.floor(i / WIDTH)];
+    if (town.pieces[i]!.lights.every(([a, b, z]) => isHidden(stage, col + a, row + b, z))) continue;
     pen.globalAlpha = town.pieces[i]!.model.side > 2 ? 1 : small;
     stamp(pen, s, x + spot[0], y + spot[1], look.scale);
   }
@@ -401,48 +413,54 @@ export function drawWater({ pen, stage, box, x, y, now }: Frame) {
 }
 
 /** Radiation pulses, faintly. */
-export function drawRadiation({ pen, stage, box, x, y, now }: Frame, city: City) {
+function radiationMovers({ pen, stage, box, x, y, now }: Frame, city: City): Mover[] {
   const { look } = stage;
-  pen.globalCompositeOperation = "lighter";
+  const movers: Mover[] = [];
   city.tiles.forEach((tile, i) => {
     if (tile !== Tile.Radiation) return;
     const spot = project(look, (i % WIDTH) + 0.5, Math.floor(i / WIDTH) + 0.5);
     if (!isIn(spot, box, look.scale)) return;
-    const beat = 0.22 + 0.12 * Math.sin(now / 700 + hash(i) * 6);
-    shine(pen, "#a8ff3d", x + spot[0], y + spot[1], look.scale * 0.8, beat, Math.sin(look.pitch));
-    pen.globalCompositeOperation = "source-over";
-    pen.globalAlpha = 1;
-    cover(pen, stage, i, around(spot, look.scale * 0.8), x, y);
-    pen.globalCompositeOperation = "lighter";
+    const draw = () => {
+      const beat = 0.22 + 0.12 * Math.sin(now / 700 + hash(i) * 6);
+      pen.globalCompositeOperation = "lighter";
+      shine(pen, "#a8ff3d", x + spot[0], y + spot[1], look.scale * 0.8, beat, Math.sin(look.pitch));
+      pen.globalCompositeOperation = "source-over";
+      pen.globalAlpha = 1;
+      cover(pen, stage, i, around(spot, look.scale * 0.8), x, y);
+    };
+    movers.push({ deep: spot[1], draw });
   });
-  pen.globalAlpha = 1;
-  pen.globalCompositeOperation = "source-over";
+  return movers;
 }
 
 const NEEDS_NONE: readonly number[] = [Tile.Park, Tile.Coal, Tile.Nuclear];
-/** A blinking bolt over every plot that is waiting for power. From far away, over only some of them. */
+/** A bolt over every plot that is waiting for power, which pulses. From far away, one for all that stand close together. */
 export function drawUnpowered(
   { pen, stage, box, x, y, density, now }: Frame,
   city: City,
   zoom: number,
 ) {
-  if (now % 1200 > 850) return;
   const { look } = stage;
   const size = Math.max(9, Math.min(24, zoom * 0.42)) * density;
   // Leaves out enough of the marks that they don't cover the city.
   const gap = Math.max(1, Math.ceil((size * 1.3) / look.scale));
+  const crowded = new Set<number>();
+  pen.globalAlpha = now % 1200 > 850 ? 0.45 : 1;
   for (let i = 0; i < city.tiles.length; i++) {
     const tile = city.tiles[i]!;
     if (city.powered[i] || city.plot[i] !== i || !isBuilding(tile) || NEEDS_NONE.includes(tile))
       continue;
     const [col, row] = [i % WIDTH, Math.floor(i / WIDTH)];
     const side = city.side[i]!;
-    if (side < 3 && (col % gap || row % gap)) continue;
+    if (side < 3 && crowded.has(i)) continue;
+    for (let dy = 0; dy < gap; dy++)
+      for (let dx = 1 - gap; dx < gap; dx++) crowded.add(i + dy * WIDTH + dx);
     const z = (isZone(tile) && !city.level[i] ? 0 : stage.town.heights[i]!) + 0.12;
     const spot = project(look, col + side / 2, row + side / 2, z);
     if (!isIn(spot, box, size)) continue;
     bolt(pen, x + spot[0], y + spot[1] - size * 0.5, size);
   }
+  pen.globalAlpha = 1;
 }
 function bolt(pen: Pen, x: number, y: number, size: number) {
   pen.beginPath();

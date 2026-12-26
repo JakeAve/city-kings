@@ -1,7 +1,7 @@
 // Paints one model by itself, seen from any side. The map stamps what this makes.
 
 import type { Flat, Model, Place, Point, Solid } from "./model";
-import { type Face, faces, farFirst, hull, middle, order } from "./shapes";
+import { type Face, faces, farFirst, holds, hull, middle, order } from "./shapes";
 
 export type Time = "day" | "dusk" | "night";
 /** How much is drawn, by how wide a tile is on the screen: under 40 pixels, under 100, or more. */
@@ -270,6 +270,21 @@ export function bounds(model: Model, look: Look, part: Part): Bounds {
     right: Math.ceil(b.right),
     bottom: Math.ceil(b.bottom),
   };
+}
+
+/** Whether a place on the canvas, from where the plot's top left lands, shows this model. Lamps and the like are seen through. */
+export function isOver(model: Model, look: Look, spot: Point): boolean {
+  return model.solids.some(
+    (s) =>
+      s.kind !== "clutter" &&
+      shown(s, look.band) &&
+      faces(s).some((f) =>
+        holds(
+          f.points.map((q) => project(look, ...q)),
+          spot,
+        ),
+      ),
+  );
 }
 
 /**

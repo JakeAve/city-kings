@@ -11,7 +11,8 @@ export type Piece = {
   wires?: Place[][];
   /** How high it reaches, in tiles. */
   height: number;
-  glows: boolean;
+  /** Where its lamps and lit signs are. */
+  lights: Place[];
 };
 
 let pieces = 0;
@@ -21,8 +22,10 @@ export function pieceOf(model: Model, wires?: Place[][]): Piece {
   let piece = made.get(model);
   if (!piece) {
     const height = Math.max(0, ...model.solids.map((s) => s.ridge ?? s.z1));
-    const glows = model.solids.some((s) => s.glow);
-    piece = { id: pieces++, model, height, glows, ...(wires && { wires }) };
+    const lights = model.solids
+      .filter((s) => s.glow)
+      .map((s): Place => [s.x + s.w / 2, s.y + s.d / 2, s.z1]);
+    piece = { id: pieces++, model, height, lights, ...(wires && { wires }) };
     made.set(model, piece);
   }
   return piece;
@@ -167,6 +170,8 @@ export const LAMPS = WAYS.map(([dx, dy]) => {
 const POLE = "#6a5440";
 const POLE_HIGH = 0.62;
 /** Where wires hang at the edge of a tile, halfway to the next pole. */
+const EDGE_HIGH = 0.58;
+/** And in the middle of a road or rail that they cross. */
 const SAG = 0.5;
 const poles = new Map<number, Piece>();
 /** Poles and wires toward each side in `mask`. Over a road or rail the poles stand on both sides of it. */
@@ -197,8 +202,8 @@ export function poleFor(mask: number, over: boolean): Piece {
       const [sx, sy] = dx ? [0, off] : [off, 0];
       return [
         [fx + ox, fy + oy, top],
-        [(fx + ox + ex + sx) / 2, (fy + oy + ey + sy) / 2, (top + SAG) / 2 - 0.02],
-        [ex + sx, ey + sy, over ? top - 0.03 : SAG],
+        [(fx + ox + ex + sx) / 2, (fy + oy + ey + sy) / 2, (top + EDGE_HIGH) / 2 - 0.02],
+        [ex + sx, ey + sy, EDGE_HIGH],
       ];
     });
     if (over && feet.length === 2)

@@ -1,11 +1,12 @@
 // The standing city: what it takes to put it on a canvas, whole or a part at a time.
 
-import { LIGHT, lit, type Look, project } from "../art/paint";
+import { isOver, LIGHT, lit, type Look, project } from "../art/paint";
 import { HEIGHT, WIDTH } from "../balance";
-import { at, Ground, Tile } from "../sim/city";
-import { meet, type Rect } from "./camera";
+import { at, Ground, inside, Tile } from "../sim/city";
+import { lookOf, meet, originOf, placeAt, type Rect, type Size, tileAt } from "./camera";
 import { areWoodsFlat, type GroundMap } from "./ground";
 import type { Pen } from "./light";
+import type { View } from "./index";
 import { quarterOf } from "./order";
 import type { Piece } from "./props";
 import { boxOf, type Sprites, stamp, stampPart } from "./sprites";
@@ -187,20 +188,50 @@ function sides(pen: Pen, { town, look }: Stage, x: number, y: number) {
 }
 
 /** Steps toward the viewer that something at a place could be hidden by. */
-const STEP = 0.5;
-/** Whether something small at x, y, z is behind a building. Goes by how high each tile is, so it is only roughly right. */
+const STEP = 0.25;
+/** Whether something small at x, y, z is behind another building. Close to right, but not to the pixel. */
 export function isHidden({ town, look }: Stage, x: number, y: number, z: number): boolean {
   const rise = Math.tan(look.pitch);
   if (rise > 40) return false;
   const [dx, dy] = [Math.sin(look.yaw), Math.cos(look.yaw)];
-  const own = town.city!.plot[at(Math.floor(x), Math.floor(y))];
+  const { plot, tiles } = town.city!;
+  const flatWoods = areWoodsFlat(look.scale);
+  const own = inside(Math.floor(x), Math.floor(y)) ? plot[at(Math.floor(x), Math.floor(y))] : -1;
   for (let far = STEP; z + far * rise < town.tallest; far += STEP) {
     const [col, row] = [Math.floor(x + dx * far), Math.floor(y + dy * far)];
-    if (col < 0 || row < 0 || col >= WIDTH || row >= HEIGHT) return false;
-    const i = row * WIDTH + col;
-    if (town.city!.plot[i] !== own && town.heights[i]! * 0.85 > z + far * rise) return true;
+    if (!inside(col, row)) return false;
+    const i = at(col, row);
+    const high = z + far * rise;
+    if (town.heights[i]! <= high || plot[i] === own) continue;
+    if (flatWoods && tiles[i] === Tile.Trees) continue;
+    if (town.heightAt(x + dx * far, y + dy * far) > high) return true;
   }
   return false;
+}
+
+/** The tile at a place on the canvas in CSS pixels, or one of the building that is seen there. */
+export function pickAt(town: Town, view: View, size: Size, x: number, y: number): number | null {
+  const look = lookOf(view, size.density, "day");
+  const [left, top] = originOf(look, view, size);
+  const place = placeAt(view, size, x, y);
+  const rise = Math.tan(view.pitch);
+  const [dx, dy] = [Math.sin(view.yaw), Math.cos(view.yaw)];
+  const flatWoods = areWoodsFlat(look.scale);
+  const missed = new Set<number>();
+  // From the viewer's side back to the ground: the first building with paint there is the one seen.
+  for (let far = town.tallest / rise; far > 0; far -= 0.1) {
+    const [col, row] = [Math.floor(place.x + dx * far), Math.floor(place.y + dy * far)];
+    if (!inside(col, row)) continue;
+    const i = at(col, row);
+    const first = town.city!.plot[i]!;
+    if (town.heights[i]! <= far * rise || missed.has(first)) continue;
+    if (flatWoods && town.city!.tiles[i] === Tile.Trees) continue;
+    const [px, py] = project(look, first % WIDTH, Math.floor(first / WIDTH));
+    const spot = [x * size.density - left - px, y * size.density - top - py] as const;
+    if (isOver(town.pieces[first]!.model, look, [...spot])) return i;
+    missed.add(first);
+  }
+  return tileAt(view, size, x, y);
 }
 
 /**
