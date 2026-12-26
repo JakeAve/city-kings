@@ -80,4 +80,11 @@
     gap: var(--space-1);
     padding: var(--space-1);
   }
+
+  @media (max-width: 64rem) {
+    .bar {
+      flex-wrap: wrap;
+      justify-content: end;
+    }
+  }
 </style>

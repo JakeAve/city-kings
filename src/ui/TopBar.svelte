@@ -271,4 +271,11 @@
   .button {
     flex: none;
   }
+
+  @media (max-width: 64rem) {
+    header {
+      flex-wrap: wrap;
+      gap: var(--space-2);
+    }
+  }
 </style>

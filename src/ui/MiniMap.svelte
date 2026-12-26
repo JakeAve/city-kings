@@ -73,4 +73,10 @@
       width: 12rem;
     }
   }
+
+  @media (max-width: 40rem) {
+    div {
+      width: 8rem;
+    }
+  }
 </style>

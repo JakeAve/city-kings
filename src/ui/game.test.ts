@@ -1,11 +1,17 @@
 import { expect, test, vi } from "vite-plus/test";
-import { SPEEDS, STEPS_IN_YEAR, TICKS_IN_STEP } from "../balance";
+import {
+  ADVICE_REPEAT_DANGER,
+  SPEEDS,
+  STEPS_IN_MONTH,
+  STEPS_IN_YEAR,
+  TICKS_IN_STEP,
+} from "../balance";
 import { planBuild } from "../sim/build";
 import { newCity, tell } from "../sim/city";
 import { Game } from "./game.svelte";
 
 // A slow computer runs a slower city, which these tests must not depend on.
-vi.spyOn(performance, "now").mockReturnValue(0);
+const clock = vi.spyOn(performance, "now").mockReturnValue(0);
 
 const play = () => {
   const autosave = { changed: vi.fn(), aged: vi.fn() };
@@ -61,6 +67,24 @@ test("news becomes toasts, the newest three and never the same one twice", () =>
   game.changed();
   vi.advanceTimersByTime(60_000);
   expect(game.toasts.map((toast) => toast.text)).toEqual(["b", "d"]);
+  vi.useRealTimers();
+});
+
+test("small news never hides a danger, and none of it stays forever", () => {
+  vi.useFakeTimers();
+  const { city, game } = play();
+  tell(city, "fire", "danger");
+  for (const text of ["a", "b", "c"]) tell(city, text, "warn");
+  game.changed();
+  expect(game.toasts.map((toast) => toast.text)).toEqual(["fire", "b", "c"]);
+  vi.advanceTimersByTime(60_000);
+  expect(game.toasts.map((toast) => toast.text)).toEqual(["fire"]);
+  city.tick += ADVICE_REPEAT_DANGER * STEPS_IN_MONTH * TICKS_IN_STEP;
+  clock.mockReturnValue(60_000);
+  game.setSpeed(4);
+  for (let n = 0; n < 5; n++) game.pass(200);
+  expect(game.toasts.map((toast) => toast.text)).not.toContain("fire");
+  clock.mockReturnValue(0);
   vi.useRealTimers();
 });
 

@@ -242,4 +242,17 @@
       flex-direction: row;
     }
   }
+
+  /* On a small screen the news moves to the bottom, clear of the goals and the first steps. */
+  @media (max-width: 64rem) {
+    .left,
+    .right {
+      grid-area: 2 / 1 / 3 / -1;
+    }
+
+    .right {
+      justify-content: end;
+      margin-left: calc(var(--size-control) + var(--space-4));
+    }
+  }
 </style>
