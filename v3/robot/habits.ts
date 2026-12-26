@@ -21,7 +21,7 @@ export interface Habits {
   /** Avenues in place of streets that are full. */
   widens: boolean;
   buses: boolean;
-  /** Works stand together at one side. */
+  /** Works stand together at one side, for when they are dirty. */
   tidy: boolean;
   /** Streets that leave the map, for the jobs beyond it. */
   waysOut: number;
@@ -50,7 +50,7 @@ const careful: Habits = {
   fire: true,
   widens: true,
   buses: false,
-  tidy: true,
+  tidy: false,
   waysOut: 0,
   businesses: { pier: 40_000, runway: 60_000 },
 };
@@ -70,7 +70,6 @@ export const ROBOTS = {
     police: false,
     fire: false,
     widens: false,
-    tidy: false,
     businesses: {},
   },
   greedy: { ...careful, taxes: flat(12), taxSteps: 0, parks: 0 },
@@ -89,6 +88,7 @@ export const ROBOTS = {
     ...careful,
     mix: { homes: 1, shops: 0.25, works: 0.8 },
     density: { homes: "medium", shops: "medium", works: "heavy" },
+    tidy: true,
     businesses: { pier: 12_000 },
   },
   metro: {

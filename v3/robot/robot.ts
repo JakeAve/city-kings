@@ -39,7 +39,7 @@ const CRIME = RULES.crime.even;
 const STILL_EARNS = 5;
 /** A block needs this much land and this many street tiles. A side with more water than `GAP` gets no bridge. */
 const [LEAST_LAND, LEAST_STREET, GAP] = [0.7, 12, 2] as const;
-const [LONGEST_BRIDGE, WORKS_APART] = [28, 3] as const;
+const [LONGEST_BRIDGE, WORKS_APART] = [28, 2] as const;
 /** Months between looks at the streets, at the taxes, and between bus routes. */
 const [LOOK_AT_STREETS, LOOK_AT_TAXES, LOOK_AT_BUSES] = [6, 3, 6] as const;
 /** Buses come when more people without a car than this find no work. */
