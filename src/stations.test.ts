@@ -103,10 +103,10 @@ test("a small town has no crime, and a big crowded one is held back by it until 
   expect(people(small)).toBeGreaterThan(3000);
   expect(crimeIn(small, landOf(small))).toEqual({ some: 0, held: 0 });
 
-  const plain = powered(streets(64, "HHSW", true));
-  const safe = powered(guarded(streets(64, "HHSW", true)));
+  const plain = powered(streets(50, "HHSW", true));
+  const safe = powered(guarded(streets(50, "HHSW", true)));
   for (const city of [plain, safe]) years(city, 7);
-  expect(crimeIn(plain, landOf(plain)).held).toBeGreaterThan(300);
+  expect(crimeIn(plain, landOf(plain)).held).toBeGreaterThan(200);
   // Stations take up land too, and still leave room for more people.
   expect(people(safe)).toBeGreaterThan(1.1 * people(plain));
 

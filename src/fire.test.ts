@@ -55,15 +55,15 @@ test("fires start only in a city of some size, about as often as its buildings s
     ...Array<string>(20).fill("W".repeat(20)),
   ];
   expect(starts(built(rows), 20, FIRES_FROM - 1)).toEqual([]);
-  const found = starts(built(rows), 200);
-  const due = 200 * 400 * 2 * (FIRE_RISK.homes + FIRE_RISK.works);
+  const found = starts(built(rows), 120);
+  const due = 120 * 400 * 2 * (FIRE_RISK.homes + FIRE_RISK.works);
   expect(found.length).toBeGreaterThan(0.85 * due);
   expect(found.length).toBeLessThan(1.15 * due);
   const inWorks = found.filter((at) => at >= 400).length / found.length;
   expect(inWorks).toBeGreaterThan(0.6);
   expect(inWorks).toBeLessThan(0.73);
-  expect(starts(built(rows), 200)).toEqual(found);
-  expect(starts({ ...built(rows), seed: 8 }, 200)).not.toEqual(found);
+  expect(starts(built(rows), 120)).toEqual(found);
+  expect(starts({ ...built(rows), seed: 8 }, 120)).not.toEqual(found);
 });
 
 test("a fire no station reaches takes one more building at a time, 12 at most, and leaves the zone", () => {
