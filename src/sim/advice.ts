@@ -113,19 +113,19 @@ export function adviceFor(city: City, counted: Census): Advice[] {
     [
       "homes",
       big && lots.homes <= allLots * ADVICE.homesShare,
-      "The city needs more Homes zones.",
+      "The city needs more land for Homes.",
       "info",
     ],
     [
       "shops",
       big && lots.shops <= allLots * ADVICE.jobsShare,
-      "The city needs more Shops zones.",
+      "The city needs more land for Shops.",
       "info",
     ],
     [
       "works",
       big && lots.works <= allLots * ADVICE.jobsShare,
-      "The city needs more Works zones.",
+      "The city needs more land for Works.",
       "info",
     ],
   ];
