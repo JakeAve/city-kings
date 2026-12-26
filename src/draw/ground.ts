@@ -27,6 +27,8 @@ const EDGE = 2;
 const MOST_CHUNKS = 110;
 /** Shadows and pools have soft or simple edges, so they can be painted smaller and stretched. */
 const SOFT = 64;
+/** How bright the marks on empty lots are at night. */
+const MARKS_AT_NIGHT = 0.75;
 /** Tiles past its own that what lies on one can reach: the shadow of a bridge, or a flood. */
 export const SPILL = 0.25;
 /** Tiles from a plot's top left one that its shadow or pools can reach: the widest plot is 6, and shadows go 4 further. */
@@ -300,7 +302,8 @@ export class GroundMap {
       inTiles(pen, x, y);
       pen.scale(city.side[i]!, city.side[i]!);
       // Marks are for reading, so they keep their own colors at night.
-      const clear = (color: string) => (time === "night" ? tint(color, 0.75) : lit(color, time));
+      const clear = (color: string) =>
+        time === "night" ? tint(color, MARKS_AT_NIGHT) : lit(color, time);
       markLot(pen, clear, tile === Tile.Homes ? "homes" : tile === Tile.Shops ? "shops" : "works");
       pen.setTransform(1, 0, 0, 1, 0, 0);
     }

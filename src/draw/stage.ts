@@ -188,13 +188,14 @@ function sides(pen: Pen, { town, look }: Stage, x: number, y: number) {
 }
 
 /** Steps toward the viewer that something at a place could be hidden by. */
-const STEP = 0.25;
+const STEP = 0.125;
 /** Whether something small at x, y, z is behind another building. Close to right, but not to the pixel. */
 export function isHidden({ town, look }: Stage, x: number, y: number, z: number): boolean {
   const rise = Math.tan(look.pitch);
   if (rise > 40) return false;
   const [dx, dy] = [Math.sin(look.yaw), Math.cos(look.yaw)];
-  const { plot, tiles } = town.city!;
+  const { plot } = town;
+  const { tiles } = town.city!;
   const flatWoods = areWoodsFlat(look.scale);
   const own = inside(Math.floor(x), Math.floor(y)) ? plot[at(Math.floor(x), Math.floor(y))] : -1;
   for (let far = STEP; z + far * rise < town.tallest; far += STEP) {
@@ -223,7 +224,7 @@ export function pickAt(town: Town, view: View, size: Size, x: number, y: number)
     const [col, row] = [Math.floor(place.x + dx * far), Math.floor(place.y + dy * far)];
     if (!inside(col, row)) continue;
     const i = at(col, row);
-    const first = town.city!.plot[i]!;
+    const first = town.plot[i]!;
     if (town.heights[i]! <= far * rise || missed.has(first)) continue;
     if (flatWoods && town.city!.tiles[i] === Tile.Trees) continue;
     const [px, py] = project(look, first % WIDTH, Math.floor(first / WIDTH));

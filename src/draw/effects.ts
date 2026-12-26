@@ -434,6 +434,8 @@ function radiationMovers({ pen, stage, box, x, y, now }: Frame, city: City): Mov
 }
 
 const NEEDS_NONE: readonly number[] = [Tile.Park, Tile.Coal, Tile.Nuclear];
+/** How strong the bolts are at the low end of their pulse. */
+const BOLT_LOW = 0.45;
 /** A bolt over every plot that is waiting for power, which pulses. From far away, one for all that stand close together. */
 export function drawUnpowered(
   { pen, stage, box, x, y, density, now }: Frame,
@@ -445,7 +447,7 @@ export function drawUnpowered(
   // Leaves out enough of the marks that they don't cover the city.
   const gap = Math.max(1, Math.ceil((size * 1.3) / look.scale));
   const crowded = new Set<number>();
-  pen.globalAlpha = now % 1200 > 850 ? 0.45 : 1;
+  pen.globalAlpha = now % 1200 > 850 ? BOLT_LOW : 1;
   for (let i = 0; i < city.tiles.length; i++) {
     const tile = city.tiles[i]!;
     if (city.powered[i] || city.plot[i] !== i || !isBuilding(tile) || NEEDS_NONE.includes(tile))

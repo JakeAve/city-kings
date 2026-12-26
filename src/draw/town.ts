@@ -9,11 +9,13 @@ import { EAST_WEST, isStraight, roadJoins, wireJoins } from "./net";
 import { orderPlots } from "./order";
 import { CINDERS, darkOf, LAMPS, type Piece, pieceOf, poleFor, RUBBLE, WOODS } from "./props";
 
+/** One lantern in this many is on. */
+const LANTERNS = 5;
 /** Only some lanterns of a big park are on, or it would be one sheet of light. The first of any park always is. */
 function isParkLit({ tiles }: City, i: number): boolean {
   const [x, y] = [xOf(i), yOf(i)];
   const goesOn = (x > 0 && tiles[i - 1] === Tile.Park) || (y > 0 && tiles[i - WIDTH] === Tile.Park);
-  return !goesOn || (x + y * 2) % 5 === 0;
+  return !goesOn || (x + y * 2) % LANTERNS === 0;
 }
 
 /** What stands on a plot, by its top left tile. Null if there is nothing upright there. */
@@ -22,7 +24,7 @@ function pieceAt(city: City, i: number): Piece | null {
   const tile = city.tiles[i]!;
   if (isBuilding(tile)) {
     const model = modelFor(tile, city.side[i]!, city.level[i]!, city.look[i]!);
-    const bright = tile === Tile.Park ? isParkLit(city, i) : city.powered[i];
+    const bright = city.powered[i] && (tile !== Tile.Park || isParkLit(city, i));
     return pieceOf(bright ? model : darkOf(model));
   }
   const n = Math.floor(hash(i, 3) * 1000);
@@ -73,7 +75,8 @@ export class Town {
     "tiles" | "level" | "look" | "ground" | "side" | "powered",
     Uint8Array
   > | null = null;
-  private plot = new Uint16Array(SIZE);
+  /** The city's own, as it was at the last look. Between looks the city can change, and `pieces` doesn't. */
+  readonly plot = new Uint16Array(SIZE);
   private orders: { order: Uint16Array; rank: Uint16Array }[] = [];
   /** The highest anything reaches. */
   tallest = 0;
@@ -171,7 +174,7 @@ export class Town {
   heightAt(x: number, y: number): number {
     const i = at(Math.floor(x), Math.floor(y));
     if (!this.heights[i]) return 0;
-    const first = this.city!.plot[i]!;
+    const first = this.plot[i]!;
     const piece = this.pieces[first]!;
     const col = Math.floor((x - xOf(first)) * CELLS);
     const row = Math.floor((y - yOf(first)) * CELLS);

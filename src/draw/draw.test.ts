@@ -6,6 +6,8 @@ import { lookOf, originOf, placeAt, tileAt, unproject } from "./camera";
 import { Traffic } from "./cars";
 import { EAST_WEST, NORTH_SOUTH, railJoins, roadJoins, wireJoins } from "./net";
 import { orderPlots, quarterOf } from "./order";
+import { LAMPS } from "./props";
+import { Sprites } from "./sprites";
 import { isHidden, pickAt, type Stage } from "./stage";
 import { Town } from "./town";
 
@@ -183,6 +185,12 @@ test("looking at things finds what is seen there: a roof, a lawn, or the road be
   }
   expect(clear).toBeGreaterThan(1500);
   expect(wrong / clear).toBeLessThan(0.02);
+
+  // The city can change after the last picture of it.
+  for (let i = hospital; i < hospital + 3; i++) put(city, i, Tile.Rubble);
+  city.plot[at(51, 51)] = at(51, 51);
+  const view = { x: 51.5, y: 51.5, zoom: 60, yaw: 0.785, pitch: 0.62 };
+  for (let x = 600; x < 840; x += 8) expect(pickAt(town, view, size, x / 2, 225)).not.toBeNull();
 });
 
 test("cars go with their road, also while the city is paused", () => {
@@ -208,4 +216,15 @@ test("a big park has only some of its lanterns on, and always the first", () => 
   put(city, at(6, 5), Tile.Empty);
   town.sync(city);
   expect(town.glowing).toContain(dark);
+});
+
+test("a lamp too small to see from further away turns up when the view comes near", () => {
+  const sprites = new Sprites(1e6);
+  const look = { yaw: 0.7, pitch: 0.6, scale: 99, time: "day" } as const;
+  sprites.aim({ ...look, band: "mid" });
+  expect(sprites.find(LAMPS[0]!, "body").width).toBe(0);
+  sprites.aim({ ...look, scale: 101, band: "near" });
+  const sprite = sprites.find(LAMPS[0]!, "body");
+  expect(sprite.width).toBeGreaterThan(0);
+  expect(sprites.isFresh(sprite)).toBe(false);
 });
