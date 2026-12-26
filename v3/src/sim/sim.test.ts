@@ -1,5 +1,17 @@
 import { expect, test } from "vite-plus/test";
-import { act, type Action, type City, newCity, pack, quote, report, step, unpack } from "./index";
+import {
+  act,
+  type Action,
+  type City,
+  explain,
+  newCity,
+  pack,
+  quote,
+  report,
+  SIZE,
+  step,
+  unpack,
+} from "./index";
 import { forget } from "./world";
 
 const TOWN: Action[] = [
@@ -72,6 +84,30 @@ test("a quote is what an action does, and money adds up", () => {
   const funds = city.funds;
   step(city);
   expect(city.funds - funds).toBeCloseTo(report(city).budget.net);
+});
+
+test("what the map brings and costs adds up to the budget", () => {
+  const city = weeks(town(), 40);
+  act(city, { do: "build", type: "stadium1", at: [47, 31] });
+  weeks(city, 2);
+  const { brings, costs } = report(city).budget;
+  const sum = { brings: brings.fares, costs: costs.ferries };
+  const seen = new Set<string>();
+  for (let i = 0; i < SIZE; i++) {
+    if (!city.use[i] && !city.track[i]) continue;
+    const here = explain(city, i);
+    if (here.building) {
+      const plot = `${here.building.x},${here.building.y}`;
+      if (seen.has(plot)) continue;
+      seen.add(plot);
+    }
+    sum.brings += here.brings;
+    sum.costs += here.costs;
+  }
+  const total = (lines: object) => Object.values(lines).reduce((a: number, b: number) => a + b, 0);
+  expect(brings.stadium).toBeGreaterThan(0);
+  expect(sum.brings).toBeCloseTo(total(brings));
+  expect(sum.costs).toBeCloseTo(total(costs));
 });
 
 test("a city without money can't build", () => {

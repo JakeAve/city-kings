@@ -10,11 +10,11 @@ export const WEEKS_A_MONTH = 4;
 /** One week passes. After every fourth, the month's money is settled. */
 export function step(city: City): void {
   const [rules, layout] = [rulesOf(city), layoutOf(city)];
-  const places = lookForWork(city, rules, layout);
+  const room = lookForWork(city, rules, layout);
   changed(city, "people");
   const life = lifeOf(city);
   const putsUp = settle(city, rules, layout, life);
-  grow(city, rules, layout, life, putsUp, hiring(city, rules, layout, places));
+  grow(city, rules, layout, life, putsUp, hiring(city, rules, layout, room));
   leaveEmptyHomes(city, layout);
   changed(city, "people");
   city.week++;
