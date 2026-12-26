@@ -1,0 +1,25 @@
+// Turns the engine's own names and numbers into text, so that new ones show up by themselves.
+
+/** "landValue" becomes "Land value". */
+export function words(name: string): string {
+  const text = name.replace(/([a-z])([A-Z\d])/g, "$1 $2").toLowerCase();
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+export const number = (n: number) =>
+  n.toLocaleString("en-US", { maximumFractionDigits: Math.abs(n) < 100 ? 2 : 0 });
+export const dollars = (n: number) => `${n < 0 ? "−" : ""}$${number(Math.abs(n))}`;
+export const signed = (n: number) => (n < 0 ? "" : "+") + dollars(n);
+
+/** Longer lists are only counted, such as every home that uses a road. */
+const LONGEST_LIST = 12;
+/** A value as one line, or null if it has parts to show below each other. */
+export function line(value: unknown): string | null {
+  if (value === null || value === undefined) return "none";
+  if (typeof value === "number") return number(value);
+  if (typeof value === "boolean") return value ? "yes" : "no";
+  if (typeof value === "string") return value;
+  if (!Array.isArray(value)) return null;
+  if (!value.length) return "none";
+  if (value.length > LONGEST_LIST) return `${number(value.length)} of them`;
+  return value.every((each) => typeof each === "number") ? value.map(number).join(", ") : null;
+}
