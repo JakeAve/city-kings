@@ -63,7 +63,7 @@
 
   polygon {
     fill: none;
-    stroke: var(--color-highlight);
+    stroke: var(--color-map-view);
     stroke-width: 2;
     vector-effect: non-scaling-stroke;
   }

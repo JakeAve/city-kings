@@ -54,6 +54,7 @@
   --color-map-shops: light-dark(#6a45e0, #a78bff);
   --color-map-works: light-dark(#a86200, #ffb547);
   /* The same in both themes, as the map draws them. */
+  --color-map-view: #ffffff;
   --color-map-powered: #ffd036;
   --color-map-unpowered: #e82c3c;
 }

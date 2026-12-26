@@ -172,7 +172,7 @@
 <Budget bind:this={budget} {game} />
 <Report bind:this={report} {game} showGraphs={() => graphs?.show()} />
 <Graphs bind:this={graphs} {game} />
-<News bind:this={news} {game} goTo={(tile) => map.show(tile)} />
+<News bind:this={news} {game} show={(news) => map.show(news)} />
 <Options bind:this={options} {game} />
 <Keys bind:this={keys} />
 <Outcome {game} {leave} />

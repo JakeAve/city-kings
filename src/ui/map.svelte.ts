@@ -1,7 +1,7 @@
 import { HEIGHT, WIDTH } from "../balance";
 import type { Layer, Renderer, Time, View } from "../draw";
 import { planBuild, type Tool } from "../sim/build";
-import { xOf, yOf } from "../sim/city";
+import { type News, xOf, yOf } from "../sim/city";
 import type { Game } from "./game.svelte";
 import { recall, store } from "./settings";
 import { LAYER_ORDER, TIMES } from "./text";
@@ -119,13 +119,15 @@ export class MapState {
   goTo(x: number, y: number) {
     this.#glideTo({ x, y });
   }
-  /** Shows a tile up close and selects it. */
-  show(tile: number) {
+  /** Shows what a piece of news is about up close: whatever moves, or else its tile, which it selects. */
+  show({ at, actor }: Pick<News, "at" | "actor">) {
+    const mover = this.#game.city.actors.find(({ id }) => id === actor);
+    if (at === undefined) return;
     this.pick(null);
-    this.selected = tile;
+    this.selected = mover ? null : at;
     this.#glideTo({
-      x: xOf(tile) + 0.5,
-      y: yOf(tile) + 0.5,
+      x: mover?.x ?? xOf(at) + 0.5,
+      y: mover?.y ?? yOf(at) + 0.5,
       zoom: Math.max(CLOSE, this.view.zoom),
     });
   }

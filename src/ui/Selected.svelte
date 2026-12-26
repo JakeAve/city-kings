@@ -29,7 +29,7 @@
         { name: "Pollution", value: facts.pollution },
         { name: "Crime", value: facts.crime },
         { name: "Traffic", value: facts.traffic },
-        { name: "Area", value: facts.growth },
+        { name: "Growth", value: facts.growth },
       ],
     };
   });
