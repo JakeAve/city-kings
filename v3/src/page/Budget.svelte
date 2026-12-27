@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { type Budget, type Line, opened, type Side, tileAt } from "../sim";
+  import { type Budget, type BudgetLine, opened, type Side, tileAt } from "../sim";
   import type { Game } from "./game.svelte";
   import { dollars, number, signed, words } from "./words";
 
@@ -13,7 +13,7 @@
   const MOST = 20;
   const SIDES: Side[] = ["brings", "costs"];
 
-  let open: { side: Side; line: Line } | null = $state.raw(null);
+  let open: { side: Side; line: BudgetLine } | null = $state.raw(null);
   const isOpen = (side: Side, line: string) => open?.side === side && open.line === line;
   const things = $derived.by(() => {
     void game.turn;
@@ -30,7 +30,7 @@
         <li>
           <button
             aria-expanded={isOpen(side, name)}
-            onclick={() => (open = isOpen(side, name) ? null : { side, line: name as Line })}
+            onclick={() => (open = isOpen(side, name) ? null : { side, line: name as BudgetLine })}
           >
             {words(name)}
           </button>

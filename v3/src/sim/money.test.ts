@@ -5,7 +5,7 @@ import {
   type City,
   explain,
   layers,
-  type Line,
+  type BudgetLine,
   newCity,
   opened,
   pack,
@@ -111,11 +111,19 @@ test("every dollar of the budget belongs to one thing on the map, for a city wit
     for (const [line, dollars] of Object.entries(budget[side])) {
       // Farms are free to keep. Anything else at 0 means that this city doesn't test it.
       if (side !== "costs" || line !== "farms") expect(dollars, line).toBeGreaterThan(0);
-      const things = opened(city, side, line as Line).map((thing) => thing.dollars);
+      const things = opened(city, side, line as BudgetLine).map((thing) => thing.dollars);
       expect(sum(things), line).toBeCloseTo(dollars, 6);
       expect(things).toEqual(things.toSorted((a, b) => b - a));
     }
   }
+});
+
+test("the metro opens to its lines, and each costs what the line says", () => {
+  const city = everything();
+  const costs = (all: { dollars: number }[]) => all.map(({ dollars }) => dollars.toFixed(6)).sort();
+  const lines = report(city).lines.map(({ costs: dollars }) => ({ dollars }));
+  expect(lines.length).toBe(2);
+  expect(costs(opened(city, "costs", "metro"))).toEqual(costs(lines));
 });
 
 test("a road tile gives its whole street, and each tile is in one street", () => {

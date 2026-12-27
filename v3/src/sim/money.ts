@@ -16,12 +16,13 @@ import {
   yOf,
 } from "./city";
 import { plotOf } from "./land";
+import { linesAt, linesOf } from "./lines";
 import { tileOf } from "./network";
 import { lineUpkeep } from "./power";
 import { fieldOn, fieldUpkeep } from "./plan";
 import { isRoad, roadUpkeep, streetsBy } from "./roads";
 import { groupsOf, type Site, zoneOf } from "./sites";
-import { busUpkeep, ferryUpkeep, trackKind, trackUpkeep } from "./transit";
+import { busUpkeep, ferryUpkeep, trackUpkeep } from "./transit";
 import { sizeOf } from "./trips";
 import { type Layout, layoutOf, type Life, lifeOf, rulesOf } from "./world";
 
@@ -89,11 +90,11 @@ function costOf(type: string): keyof Budget["costs"] {
 }
 
 export type Side = "brings" | "costs";
-export type Line = keyof Budget["brings"] | keyof Budget["costs"];
+export type BudgetLine = keyof Budget["brings"] | keyof Budget["costs"];
 /** One dollar has one owner: this thing on the map. */
 export interface Entry {
   side: Side;
-  line: Line;
+  line: BudgetLine;
   /** Where it stands. The top left tile of a building, and any tile of a site. */
   tile: number;
   /** Dollars a year. */
@@ -105,7 +106,7 @@ export interface Entry {
 /** Every dollar of the budget with its owner. The budget, a tile and an opened line all come from this list. */
 export function ledgerOf(city: City, rules: Rules, layout: Layout, life: Life): Entry[] {
   const entries: Entry[] = [];
-  const add = (side: Side, line: Line, tile: number, dollars: number, of?: Entry["of"]) => {
+  const add = (side: Side, line: BudgetLine, tile: number, dollars: number, of?: Entry["of"]) => {
     if (dollars)
       entries.push(of ? { side, line, tile, dollars, of } : { side, line, tile, dollars });
   };
@@ -189,7 +190,7 @@ export function budgetOf(city: City, rules: Rules, layout: Layout, life: Life): 
   const brings: Budget["brings"] = lines(BRINGS);
   const costs: Budget["costs"] = lines(COSTS);
   for (const { side, line, dollars } of ledgerOf(city, rules, layout, life))
-    ((side === "brings" ? brings : costs) as Record<Line, number>)[line] += dollars / 12;
+    ((side === "brings" ? brings : costs) as Record<BudgetLine, number>)[line] += dollars / 12;
   const sum = (all: Record<string, number>) => Object.values(all).reduce((a, b) => a + b, 0);
   return { brings, costs, net: sum(brings) - sum(costs) };
 }
@@ -262,9 +263,9 @@ export interface Thing {
   dollars: number;
 }
 /** What a line of the budget is made of, dearest first. */
-export function opened(city: City, side: Side, line: Line): Thing[] {
+export function opened(city: City, side: Side, line: BudgetLine): Thing[] {
   const street = streetsBy((i) => (isRoad(city, i) ? city.kind[i]! : 0));
-  const track = streetsBy((i) => city.track[i]!);
+  const metro = linesOf(city, rulesOf(city), layoutOf(city), lifeOf(city));
   const powerLine = streetsBy((i) => city.powerLine[i]!);
   const bus = streetsBy((i) => city.bus[i]! && 1);
   const park = new Map<number, number[]>();
@@ -280,10 +281,10 @@ export function opened(city: City, side: Side, line: Line): Thing[] {
     if (line === "power") return [powerLine(tile), "power line"];
     if (line === "fares") return [tile, "stop"];
     if (line === "roads") return [street(tile), roadKind(city, tile)];
-    if (line === "metro")
-      return city.stops[tile]! & Stop.Station
-        ? [tile, `${trackKind(city, tile)} station`]
-        : [track(tile), trackKind(city, tile)];
+    if (line === "metro") {
+      const first = Math.min(...linesAt(metro.lineAt, tile));
+      return [first, metro.lines[first]!.name];
+    }
     if (line === "buses")
       return city.stops[tile]! & Stop.Bus ? [tile, "bus stop"] : [bus(tile), "bus route"];
     if (line === "parks" || (line === "farms" && side === "costs"))

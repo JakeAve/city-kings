@@ -1,16 +1,21 @@
-import { type City, SIZE, Use } from "./city";
+import { type City, SIZE, Stop, Use } from "./city";
 import { isLot, type Need, missingFor, totalsOf } from "./growth";
 import { putUpOf } from "./income";
 import { moneyByTile } from "./money";
 import { supplyLayer } from "./supply";
+import { streetsNear } from "./transit";
 import { layoutOf, lifeOf, rulesOf } from "./world";
 
 /** What a map can be colored by, one value a tile. */
 export function layers(city: City): Record<string, Float32Array> {
   const [rules, layout, life] = [rulesOf(city), layoutOf(city), lifeOf(city)];
-  const { net } = layout;
+  const { net, streets } = layout;
   const { crime, pollution, cover } = life.surroundings;
   const { power, water } = totalsOf(city, rules, layout, life);
+  const stations = new Uint8Array(SIZE);
+  for (let i = 0; i < SIZE; i++)
+    if (city.stops[i]! & Stop.Station)
+      for (const { tile } of streetsNear(city, i, rules.transit.station.reach)) stations[tile]!++;
   const each = (value: (i: number) => number) =>
     Float32Array.from({ length: SIZE }, (_, i) => value(i));
   return {
@@ -24,6 +29,8 @@ export function layers(city: City): Record<string, Float32Array> {
     water: each((i) => supplyLayer(layout.water, water, i)),
     police: cover.police.slice(),
     fire: cover.fire.slice(),
+    // How many stations are in reach on foot, of streets and of the lots at them.
+    stations: each((i) => stations[city.use[i] === Use.Road ? i : streets.door[i]!] ?? 0),
     // Dollars a month. A building's are shared out over its tiles.
     ...moneyByTile(city),
   };

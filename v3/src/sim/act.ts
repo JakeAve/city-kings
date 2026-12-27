@@ -1,6 +1,17 @@
 import { type RuleChanges, type Rules, withChanges } from "../balance";
-import type { At, BuildingType, Business, City, Density, RoadKind, Taxes, TrackKind } from "./city";
+import {
+  type At,
+  type BuildingType,
+  type Business,
+  type City,
+  type Density,
+  type RoadKind,
+  type Taxes,
+  tileAt,
+  type TrackKind,
+} from "./city";
 import { type ClearWhat, type LotUse, planBuilding, planClear, planLots } from "./land";
+import { type Serves, servesOf } from "./lines";
 import { netIf } from "./money";
 import { free, type Plan, refuse } from "./plan";
 import { planPowerLine } from "./power";
@@ -45,6 +56,8 @@ export interface Quote {
   why: string | null;
   /** The city's money a month with this tax, fare or price, before anybody comes or leaves because of it. */
   net?: number;
+  /** For a new station: who could walk to it. Only `quote` says it. */
+  serves?: Serves;
   /** What the whole piece of land will hold: "1 runway", or what it is too small for. For airports, seaports and parks. What a pump would give. */
   fits?: string;
 }
@@ -149,8 +162,13 @@ function read(city: City, action: Action, plan: Plan): Quote {
 }
 
 /** What an action would cost, and why it isn't allowed. Changes nothing. */
-export const quote = (city: City, action: Action): Quote =>
-  read(city, action, planFor(city, rulesOf(city), action));
+export function quote(city: City, action: Action): Quote {
+  const rules = rulesOf(city);
+  const answer = read(city, action, planFor(city, rules, action));
+  if (action.do === "station" && answer.ok)
+    answer.serves = servesOf(city, rules, layoutOf(city), tileAt(...action.at));
+  return answer;
+}
 
 /** Does an action and pays for it, or says why not and changes nothing. */
 export function act(city: City, action: Action): Quote {
