@@ -13,9 +13,8 @@ import {
   Track,
   Use,
 } from "./city";
-import { heritageIn } from "./heritage";
 import { lineUpkeep } from "./power";
-import { area, type Field, fieldUpkeep, type Plan, refuse, wipe } from "./plan";
+import { area, type Field, fieldUpkeep, heritageIn, type Plan, refuse, wipe } from "./plan";
 import { isRoad, roadUpkeep } from "./roads";
 import { whatFits } from "./sites";
 import { giveAt } from "./water";
@@ -32,10 +31,11 @@ const LOT = {
   seaport: Use.Seaport,
 } as const;
 
-/** Nothing stands here: open land, or a lot that is still empty. */
+/** Nothing stands here: open land, or a lot that is still empty. A subway below it doesn't matter. */
 const isFree = (city: City, i: number) =>
   !isWater(city, i) &&
   !city.heritage[i] &&
+  city.track[i] !== Track.Rail &&
   (city.use[i] === Use.Empty ||
     (city.level[i] === 0 && city.use[i]! >= Use.Homes && city.use[i]! <= Use.Farm));
 
@@ -97,7 +97,11 @@ export function planBuilding(city: City, rules: Rules, type: BuildingType, at: A
   const tiles = plotOf(rules, building);
   if (!tiles.length) return refuse("That is off the map");
   if (type === "hydro") {
-    if (!tiles.every((i) => isWater(city, i) && city.use[i] === Use.Empty))
+    if (
+      !tiles.every(
+        (i) => isWater(city, i) && city.use[i] === Use.Empty && city.track[i] !== Track.Rail,
+      )
+    )
       return refuse("A dam stands in open water");
     if (city.ferries.some((ferry) => ferryTiles(ferry).some((i) => tiles.includes(i))))
       return refuse("A ferry sails here");

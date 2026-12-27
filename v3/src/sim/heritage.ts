@@ -4,13 +4,6 @@ import { area, free, type Plan, refuse } from "./plan";
 const LOTS = { [Use.Homes]: "homes", [Use.Shops]: "shops", [Use.Works]: "works" } as const;
 type Lot = keyof typeof LOTS;
 
-/** Why the first heritage site on these tiles is in the way, or null. It is also there when nobody is in it. */
-export function heritageIn(city: City, tiles: readonly number[]): string | null {
-  const at = tiles.find((i) => city.heritage[i]);
-  if (at === undefined) return null;
-  return `A heritage site is in the way at ${xOf(at)}, ${yOf(at)}. Make it an ordinary building first`;
-}
-
 /** Makes buildings heritage sites, or ordinary again. Tiles where that means nothing are left out. */
 export function planHeritage(city: City, isOn: boolean, from: At, to: At): Plan {
   const all = area(from, to);

@@ -20,6 +20,7 @@ import {
 import { type Check, checksFor, isLot, totalsOf } from "./growth";
 import { putUpOf, rateOf, type PutUp } from "./income";
 import { buildingAt } from "./land";
+import { type TrackInfo, trackAt } from "./lines";
 import { RUNS } from "./business";
 import { jobTax, taxFrom, ticket, tileUpkeep } from "./money";
 import { layerOf, Layer, tileOf } from "./network";
@@ -53,6 +54,8 @@ export interface Explain {
   is: (typeof NAMES)[Use];
   track: TrackKind | null;
   hasStation: boolean;
+  /** The lines over this tile, who rides them and why not, and what a station here serves. */
+  metro: TrackInfo | null;
   hasBusStop: boolean;
   hasPowerLine: boolean;
   /** Dollars a month of everything on this tile, or of the whole building. Fares and ferries aren't in it. */
@@ -135,6 +138,7 @@ export function explain(city: City, tile: number): Explain {
     is: NAMES[use],
     track: city.track[tile] === Track.None ? null : trackKind(city, tile),
     hasStation: (city.stops[tile]! & Stop.Station) !== 0,
+    metro: trackAt(city, rules, layout, life, tile),
     hasBusStop: (city.stops[tile]! & Stop.Bus) !== 0,
     hasPowerLine: city.powerLine[tile] === 1,
     brings: taxFrom(city, rules, layout, life, tile) / 12,
