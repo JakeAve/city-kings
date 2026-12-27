@@ -115,9 +115,11 @@
   </header>
   {#if game.problem}
     <p class="problem" role="alert">
-      Couldn't save to {game.file}. {game.problem}
-      <button onclick={() => void game.retry()}>Try again</button>
-      <button onclick={() => void game.saveAsNew()}>Save as a new file</button>
+      Couldn't save{game.file ? ` to ${game.file}` : ""}. {game.problem}
+      {#if game.file}
+        <button onclick={() => void game.retry()}>Try again</button>
+        <button onclick={() => void game.saveAsNew()}>Save as a new file</button>
+      {/if}
     </p>
   {/if}
 
