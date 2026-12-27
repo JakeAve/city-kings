@@ -1,7 +1,8 @@
 import type { Rules } from "../balance";
-import { type City, DENSITIES, incomeOf, roll, SIZE, tripKey, Use } from "./city";
+import { type City, DENSITIES, incomeOf, isWater, roll, SIZE, tripKey, Use } from "./city";
 import { spread } from "./fields";
 import {
+  FAR,
   isOpen,
   Layer,
   layerOf,
@@ -13,7 +14,7 @@ import {
   travel,
   withinReach,
 } from "./network";
-import { isRoad, isStreet, pairs } from "./roads";
+import { isRoad, isStreet, pairs, waysOut } from "./roads";
 import type { Layout } from "./world";
 
 /** The network counts thirds of a minute. */
@@ -57,6 +58,10 @@ export function linkFeet(city: City, rules: Rules, links: Links) {
         links.join(node(Layer.Foot, i), node(Layer.Foot, after), 2 * walk);
     }
   }
+  // Nobody walks on a highway, but drivers leave the map on one, to jobs that are on foot like all others.
+  for (const { tile } of waysOut(city, rules))
+    if (!isStreet(city, tile))
+      links.join(node(Layer.Car, tile), node(Layer.Foot, tile), parking.base, true);
 }
 
 /** People of a home without a car. Whole people, so that sums don't depend on their order. */
@@ -246,6 +251,7 @@ export interface Traffic {
   staffed: Float64Array;
   /** By street: 1 where a driver can reach a job that is still open. */
   openJobs: Uint8Array;
+  openPlaces: Places;
   shoppers: Float64Array;
   /** People a day by the way they go to work. Someone can use more than one. */
   riders: { train: number; bus: number; ferry: number };
@@ -262,6 +268,7 @@ const uses = (path: number[], ...layers: Layer[]) =>
 export function countTrips(city: City, rules: Rules, layout: Layout): Traffic {
   const { streets } = layout;
   const { jobs, counters, people, shopJobs } = jobsByDoor(city, rules, layout);
+  const openPlaces = roomOf(city, rules, layout).work;
   const traffic: Traffic = {
     people,
     jobs: jobs.reduce((sum, n) => sum + n, 0),
@@ -272,9 +279,10 @@ export function countTrips(city: City, rules: Rules, layout: Layout): Traffic {
     staffed: new Float64Array(SIZE),
     openJobs: withinReach(
       layout.net,
-      roomOf(city, rules, layout).work,
+      openPlaces,
       Math.round(rules.trips.workMinutes * MINUTE),
     ).slice(node(Layer.Foot, 0), node(Layer.Foot, SIZE)),
+    openPlaces,
     shoppers: new Float64Array(SIZE),
     riders: { train: 0, bus: 0, ferry: 0 },
     fares: 0,
@@ -326,4 +334,51 @@ export function countTrips(city: City, rules: Rules, layout: Layout): Traffic {
     if (counters[i]) traffic.shoppers[i]! /= counters[i]!;
   }
   return traffic;
+}
+
+/** Why drivers find no work: no job is open, no way leads to one, or what makes the way too long. */
+export const WORK_PROBLEMS = ["noJobs", "noWay", "tooFar", "bridgeFull", "streetsFull"] as const;
+export type WorkProblem = (typeof WORK_PROBLEMS)[number];
+interface Reach {
+  byBridge: Uint8Array;
+  empty: Uint8Array;
+  ever: Uint8Array;
+}
+// Three searches of the whole map, so they are made only when somebody asks, and kept as long as the traffic.
+const reaches = new WeakMap<Traffic, Reach>();
+function reachOf(city: City, rules: Rules, { net }: Layout, traffic: Traffic): Reach {
+  let reach = reaches.get(traffic);
+  if (reach) return reach;
+  const limit = Math.round(rules.trips.workMinutes * MINUTE);
+  const look = (now: Uint16Array, most: number) =>
+    withinReach({ ...net, now }, traffic.openPlaces, most);
+  const onBridge = (at: number) => isWater(city, tileOf(at)) && isRoad(city, tileOf(at));
+  reach = {
+    // As if nobody else were on the bridges, or on any road.
+    byBridge: look(
+      net.now.map((time, at) => (onBridge(at) ? net.time[at]! : time)),
+      limit,
+    ),
+    empty: look(net.time, limit),
+    ever: look(net.time, FAR - 1),
+  };
+  reaches.set(traffic, reach);
+  return reach;
+}
+
+/** What keeps drivers of a street from the jobs that are open, or null if they can get to one. */
+export function workProblemOf(
+  city: City,
+  rules: Rules,
+  layout: Layout,
+  traffic: Traffic,
+  street: number,
+): WorkProblem | null {
+  if (traffic.openPlaces.open <= 0) return "noJobs";
+  if (traffic.openJobs[street]) return null;
+  const { byBridge, empty, ever } = reachOf(city, rules, layout, traffic);
+  const door = node(Layer.Foot, street);
+  if (byBridge[door]) return "bridgeFull";
+  if (empty[door]) return "streetsFull";
+  return ever[door] ? "tooFar" : "noWay";
 }

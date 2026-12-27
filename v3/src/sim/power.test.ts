@@ -1,8 +1,8 @@
 import { expect, test } from "vite-plus/test";
 import { act, type Action, type City, explain, newCity, report, step, tileAt } from "./index";
 
-/** A river from top to bottom, 6 tiles wide. */
-const RIVER = Array.from({ length: 600 }, (_, n) => tileAt(50 + (n % 6), Math.floor(n / 6)));
+/** A river from top to bottom, narrow enough for any bridge. */
+const RIVER = Array.from({ length: 300 }, (_, n) => tileAt(50 + (n % 3), Math.floor(n / 3)));
 const START = { name: "Test", seed: 5, funds: 1e6 } as const;
 /** A street with homes, Shops and Works, that needs more than 100 power when it is grown. */
 const street = (x: number, y: number): Action[] => [
@@ -104,6 +104,16 @@ test("bridges and power lines carry power, and dirt roads don't", () => {
   expect(joined({ do: "road", kind: "dirt", ...across })).toBe(false);
   expect(joined({ do: "road", kind: "unpainted", ...across })).toBe(true);
   expect(joined({ do: "powerLine", ...across })).toBe(true);
+});
+
+test("power follows every paved road that touches, also a highway beside a street that cars can't join", () => {
+  const city = make(newCity({ ...START, map: "empty" }), [
+    ...street(10, 20),
+    { do: "road", kind: "road", from: [40, 20], to: [45, 20] },
+    { do: "road", kind: "highway", from: [42, 21], to: [60, 21] },
+    { do: "build", type: "coal", at: [57, 23] },
+  ]);
+  expect(power(weeks(city, 30)).uses).toBeGreaterThan(20);
 });
 
 test("a power line crosses fields that are in use, and can be undone", () => {

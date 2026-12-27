@@ -24,8 +24,8 @@ const TOWN: Action[] = [
   { do: "build", type: "police1", at: [47, 45] },
   { do: "bus", from: [40, 40], to: [70, 40] },
   { do: "powerLine", from: [72, 45], to: [72, 58] },
-  { do: "track", kind: "rail", from: [55, 32], to: [55, 58] },
-  { do: "station", at: [55, 41] },
+  { do: "track", kind: "rail", from: [56, 32], to: [56, 58] },
+  { do: "station", at: [56, 41] },
   { do: "ferry", from: [42, 50], to: [50, 50] },
 ];
 /** Water below the homes, so that everything has a place nearby. */

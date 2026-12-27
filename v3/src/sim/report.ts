@@ -7,7 +7,7 @@ import { checksFor, isLot, type Need, type Supply, totalsOf } from "./growth";
 import { putUpOf } from "./income";
 import { type Budget, budgetOf } from "./money";
 import { type PowerReport, reportPower } from "./power";
-import { MINUTE, sizeOf } from "./trips";
+import { MINUTE, sizeOf, WORK_PROBLEMS, type WorkProblem, workProblemOf } from "./trips";
 import { layoutOf, lifeOf, rulesOf } from "./world";
 
 /** The whole city in numbers. Shares are from 0 to 1. */
@@ -54,6 +54,8 @@ export interface Report {
 
   /** Lots by what holds them back first. `growing` has all it needs, `noStreet` is out of reach of one. */
   heldBack: Partial<Record<Need | "growing" | "noStreet", number>>;
+  /** The homes that `jobs` holds back, by what keeps their drivers from an open job. */
+  noWork: Record<WorkProblem, number>;
   /** People by the level of their home. */
   levels: number[];
 }
@@ -80,6 +82,7 @@ export function report(city: City): Report {
   const putsUp = { low: 0, middle: 0, high: 0 };
   const filled = { shops: 0, works: 0, farms: 0 };
   const heldBack: Report["heldBack"] = {};
+  const noWork = Object.fromEntries(WORK_PROBLEMS.map((name) => [name, 0])) as Report["noWork"];
   const levels = rules.land.holds.homes.map(() => 0);
   const waiting: number[] = [];
   let [landValue, crime, pollution, bare] = [0, 0, 0, 0];
@@ -102,6 +105,8 @@ export function report(city: City): Report {
     if (first !== "growing" && checks.every(({ need, ok }) => ok || need === "power"))
       waiting.push(i);
     heldBack[first] = (heldBack[first] ?? 0) + 1;
+    const problem = first === "jobs" ? workProblemOf(city, rules, layout, traffic, door[i]!) : null;
+    if (problem) noWork[problem]++;
     if (use === Use.Shops) filled.shops += working;
     else if (use === Use.Works) filled.works += working;
     else if (size) {
@@ -172,6 +177,7 @@ export function report(city: City): Report {
       blocked,
     })),
     heldBack,
+    noWork,
     levels,
   };
 }
