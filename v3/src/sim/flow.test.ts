@@ -12,8 +12,8 @@ const TOWN: Action[] = [
   { do: "zone", use: "works", density: "medium", from: [61, 37], to: [70, 43] },
   { do: "build", type: "gas", at: [72, 38] },
 ];
-function town(weeks: number): City {
-  const city = newCity({ name: "Test", seed: 7, map: "empty", funds: 1e6 });
+function town(weeks: number, rules: City["rules"] = {}): City {
+  const city = newCity({ name: "Test", seed: 7, map: "empty", funds: 1e6, rules });
   for (const action of TOWN) expect(act(city, action)).toMatchObject({ ok: true });
   for (let week = 0; week < weeks; week++) step(city);
   return city;
@@ -61,4 +61,13 @@ test("when workplaces close, their people look for others, and new homes find jo
   for (let week = 0; week < 60; week++) step(city);
   isWhole(city);
   expect(report(city).jobless).toBeLessThan(jobless + 0.05);
+});
+
+test("a city that spreads its searches over a month grows and settles like one that doesn't", () => {
+  const [usual, turns] = [town(80), town(80, { trips: { turnsFrom: 0 } })];
+  isWhole(turns);
+  const [a, b] = [report(usual), report(turns)];
+  expect(b.people / a.people).toBeGreaterThan(0.8);
+  expect(b.people / a.people).toBeLessThan(1.25);
+  expect(Math.abs(b.jobless - a.jobless)).toBeLessThan(0.05);
 });

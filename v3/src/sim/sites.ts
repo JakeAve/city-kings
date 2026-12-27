@@ -59,11 +59,12 @@ export function floodFrom(
 }
 /** Tiles that touch each other, group by group. */
 export function groupsOf(is: (i: number) => boolean): number[][] {
-  const [groups, seen]: [number[][], Set<number>] = [[], new Set()];
+  const groups: number[][] = [];
+  const seen = new Uint8Array(SIZE);
   for (let i = 0; i < SIZE; i++) {
-    if (seen.has(i) || !is(i)) continue;
+    if (seen[i] || !is(i)) continue;
     const group = [...floodFrom([i], is)];
-    for (const tile of group) seen.add(tile);
+    for (const tile of group) seen[tile] = 1;
     groups.push(group);
   }
   return groups;

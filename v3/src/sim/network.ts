@@ -1,5 +1,5 @@
 import type { Rules } from "../balance";
-import { SIZE } from "./city";
+import { HEIGHT, SIZE, WIDTH } from "./city";
 
 /** Every tile has one node on each layer: the node of tile `i` is `layer * SIZE + i`, so what is saved stays right when the network changes. */
 export const Layer = {
@@ -104,6 +104,7 @@ export class Links {
 }
 
 const NONE = -1;
+const BLOCK = 8;
 /** `lines` are the nodes of each line. */
 export function buildNetwork(
   { links, crossed }: Links,
@@ -115,14 +116,19 @@ export function buildNetwork(
     placeOf[links[n]!]!++;
     placeOf[links[n + 1]!]!++;
   }
-  // Tile by tile, so that the nodes of one place on the map are near each other.
+  // Block by block, so that places near each other on the map are also near each other in memory.
   const [nodes, counts]: number[][] = [[], []];
-  for (let i = 0; i < SIZE; i++)
+  const place = (i: number) => {
     for (let at = i; at < SIZE * LAYERS; at += SIZE) {
       const count = placeOf[at]!;
       placeOf[at] = count ? nodes!.push(at) - 1 : NONE;
       if (count) counts!.push(count);
     }
+  };
+  for (let top = 0; top < HEIGHT; top += BLOCK)
+    for (let left = 0; left < WIDTH; left += BLOCK)
+      for (let y = top; y < Math.min(HEIGHT, top + BLOCK); y++)
+        for (let x = left; x < Math.min(WIDTH, left + BLOCK); x++) place(y * WIDTH + x);
   const nodeAt = Int32Array.from(nodes!);
   const size = nodeAt.length;
   const first = new Int32Array(size + 1);

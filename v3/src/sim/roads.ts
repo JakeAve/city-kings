@@ -28,8 +28,6 @@ export const isStreet = (city: City, i: number) =>
 export interface Streets {
   /** Every lot of homes, Shops, Works or farm with a street in reach, in the city's own order. */
   lots: number[];
-  /** The lots for homes at each street tile, in the same order. Homes at one door look for work together. */
-  homes: { door: number; lots: number[] }[];
   /** The nearest street to each lot, or -1. On a farm it can be far away. */
   door: Int32Array;
   /** 1 where a paved road is in reach. */
@@ -68,17 +66,14 @@ export function streetsOf(city: City, rules: Rules, farms: Site<"farm">[]): Stre
         if (isFarm.has(next)) lots.push(next);
       }
   }
-  const turn = new Map(lots.map((i) => [i, hash(city.seed, i)]));
-  lots.sort((a, b) => turn.get(a)! - turn.get(b)! || a - b);
-  const homes = new Map<number, number[]>();
-  for (const i of lots) {
-    if (city.use[i] !== Use.Homes) continue;
-    const at = homes.get(door[i]!);
-    if (at) at.push(i);
-    else homes.set(door[i]!, [i]);
-  }
-  return { lots, homes: [...homes].map(([door, lots]) => ({ door, lots })), door, paved };
+  // The city's own order goes by a number for each lot. Together with its tile that is one number, which sorts fast.
+  const places = SIZE + 1;
+  const turns = Float64Array.from(lots, (i) => Math.floor(hash(city.seed, i) * TURNS) * places + i);
+  turns.sort();
+  return { lots: Array.from(turns, (n) => n % places), door, paved };
 }
+/** So many turns times the largest map is still a whole number. */
+const TURNS = 2 ** 32;
 
 /** The tile next to `i`, `by` 1 or WIDTH tiles on or back, or -1 off the map. */
 const next = (i: number, by: number) =>

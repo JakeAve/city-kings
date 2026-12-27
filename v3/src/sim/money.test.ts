@@ -85,7 +85,7 @@ let saved = "";
 /** What the quotes said all of it would cost a month. */
 let quoted = 0;
 beforeAll(() => {
-  const city = newCity({ name: "Test", seed: 8, map: RIVER, funds: 1e6 });
+  const city = newCity({ name: "Test", seed: 7, map: RIVER, funds: 1e6 });
   for (const action of EVERYTHING) {
     quoted += quote(city, action).upkeep;
     build(city, [action]);
@@ -102,6 +102,8 @@ const everything = () => unpack(saved);
 test("every dollar of the budget belongs to one thing on the map, for a city with everything", () => {
   const city = everything();
   city.office[city.use.findIndex((use, i) => use === Use.Shops && city.level[i]! > 0)] = 1;
+  // In a town this small it is luck whether anybody is rich.
+  city.income[city.use.findIndex((use, i) => use === Use.Homes && city.level[i]! > 0)] = 3;
   const { budget, fares } = report(city);
   // Worked out in other places than the budget, so a dollar without an owner shows up here.
   expect(sum(budget.costs)).toBeCloseTo(quoted, 6);

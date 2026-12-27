@@ -24,7 +24,7 @@ export const trips = {
    * and its jobs are farther apart.
    */
   rounds: 8,
-  enough: { part: 0.004, people: 120_000 },
+  enough: { part: 0.001, people: 120_000 },
   /** To say who would come to a new workplace, this part of the people looks. */
   wouldLook: 0.02,
   /** So many more look again after a road, line or fare changed, and that fades by this each week. */
