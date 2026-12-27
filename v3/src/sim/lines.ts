@@ -263,7 +263,9 @@ export function servesOf(city: City, rules: Rules, layout: Layout, kind: Ride, i
     serves.lots++;
     serves[city.use[lot] === Use.Homes ? "people" : "jobs"] += sizeOf(city, rules, lot);
   }
-  for (const { door, jobs } of layout.firms) if (near.has(door)) serves.jobs += jobs;
+  // Its own staff doesn't ride to it.
+  for (const { door, jobs, stop } of layout.firms)
+    if (near.has(door) && stop !== i) serves.jobs += jobs;
   return serves;
 }
 

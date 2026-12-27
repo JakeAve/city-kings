@@ -1,4 +1,4 @@
-import { buildings, shore } from "./buildings";
+import { buildings, cityJobs, shore } from "./buildings";
 import { business } from "./business";
 import { cover } from "./cover";
 import { crime } from "./crime";
@@ -25,6 +25,7 @@ export const RULES = {
   trips,
   land,
   buildings,
+  cityJobs,
   shore,
   power,
   water,
