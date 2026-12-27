@@ -115,6 +115,8 @@ export interface City {
   natural: Uint8Array;
   value: Float32Array;
   track: Uint8Array;
+  /** 1 where a power line runs, also below what was built there later. */
+  powerLine: Uint8Array;
   bus: Uint8Array;
   stops: Uint8Array;
   buildings: Building[];

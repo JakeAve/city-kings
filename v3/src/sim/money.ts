@@ -1,5 +1,6 @@
 import type { Rules } from "../balance";
 import { type Business, type City, incomeOf, type Income, SIZE, Use } from "./city";
+import { lineUpkeep } from "./power";
 import { fieldOn, fieldUpkeep } from "./plan";
 import { roadUpkeep } from "./roads";
 import { busUpkeep, ferryUpkeep, trackUpkeep } from "./transit";
@@ -57,7 +58,7 @@ export const ticket = (city: City, rules: Rules, business: Business) =>
 
 /** Upkeep of what is on this tile, without buildings and ferries, in dollars a year. */
 export function tileUpkeep(city: City, rules: Rules, i: number): number {
-  let cost = trackUpkeep(city, rules, i) + busUpkeep(city, rules, i);
+  let cost = trackUpkeep(city, rules, i) + busUpkeep(city, rules, i) + lineUpkeep(city, rules, i);
   if (isRoad(city, i)) cost += roadUpkeep(city, rules, i);
   return cost + fieldUpkeep(city, rules, i);
 }
@@ -120,6 +121,7 @@ export function budgetOf(city: City, rules: Rules, layout: Layout, life: Life): 
     if (field) costs[LINES[field]] += fieldUpkeep(city, rules, i);
     costs.metro += trackUpkeep(city, rules, i);
     costs.buses += busUpkeep(city, rules, i);
+    costs.power += lineUpkeep(city, rules, i);
   }
   for (const ferry of city.ferries) costs.ferries += ferryUpkeep(rules, ferry);
   for (const { type } of city.buildings) costs[costOf(type)] += rules.buildings[type].upkeep;
