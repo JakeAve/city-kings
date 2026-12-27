@@ -1,7 +1,7 @@
 import type { Rules } from "../balance";
 import { type At, type BuildingType, type City, isWater, Use, xOf, yOf } from "./city";
 import { type Grid, gridOf, type Shares, shareOut } from "./grid";
-import { line, type Plan, refuse } from "./plan";
+import { heritageIn, line, type Plan, refuse } from "./plan";
 import { isStreet, type Streets } from "./roads";
 import { isPaved, type Kind, reportSupply, type SupplyReport } from "./supply";
 import type { Layout, Life } from "./world";
@@ -59,7 +59,10 @@ export function powerFrom(city: City, rules: Rules, life: Life, at: { x: number;
 /** Where a power line can go: also over fields, roads and water. */
 const isOpen = (city: City, i: number) =>
   city.use[i] === Use.Farm ||
-  (city.use[i] !== Use.Building && city.use[i] !== Use.Park && city.level[i] === 0);
+  (city.use[i] !== Use.Building &&
+    city.use[i] !== Use.Park &&
+    city.level[i] === 0 &&
+    !city.heritage[i]);
 
 export const POWER: Kind = {
   source: "power plant",
@@ -90,7 +93,10 @@ export function planPowerLine(city: City, rules: Rules, from: At, to: At): Plan 
   const tiles = all.filter((i) => !city.powerLine[i] && !isPaved(city, i));
   if (!tiles.length) return refuse("Power runs here already");
   const taken = tiles.find((i) => !isOpen(city, i));
-  if (taken !== undefined) return refuse(`Something is in the way at ${xOf(taken)}, ${yOf(taken)}`);
+  if (taken !== undefined)
+    return refuse(
+      heritageIn(city, [taken]) ?? `Something is in the way at ${xOf(taken)}, ${yOf(taken)}`,
+    );
   const { price, upkeep, overWater } = rules.power.line;
   const times = tiles.reduce((sum, i) => sum + (isWater(city, i) ? overWater : 1), 0);
   return {

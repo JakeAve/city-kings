@@ -203,7 +203,7 @@ export function netIf(
   change: Partial<Pick<City, "taxes" | "fare" | "prices">>,
 ): number {
   const tried = { ...city, ...change };
-  const businesses = runBusinesses(tried, rules, layout, life.traffic);
+  const businesses = runBusinesses(tried, rules, layout, life.traffic, life.surroundings);
   return budgetOf(tried, rules, layout, { ...life, businesses }).net;
 }
 

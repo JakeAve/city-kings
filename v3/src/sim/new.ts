@@ -29,6 +29,7 @@ export function newCity({ name, seed, map, funds, rules = {} }: NewCity): City {
     use: new Uint8Array(SIZE),
     kind: new Uint8Array(SIZE),
     level: new Uint8Array(SIZE),
+    heritage: new Uint8Array(SIZE),
     income: new Uint8Array(SIZE),
     natural: new Uint8Array(SIZE),
     value: new Float32Array(SIZE),

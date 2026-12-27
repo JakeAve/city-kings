@@ -107,6 +107,10 @@ export function grow(job: Job): Row {
         numbers[path] = (numbers[path] ?? 0) + n / LOOKS;
     }
     weeks += BLOCK;
+    if (plan?.later?.week === weeks) {
+      const { ok, why } = act(city, plan.later.action);
+      if (!ok) throw new Error(why ?? "The game doesn't allow this");
+    }
     const change = Math.abs(numbers.people! - before);
     calm = weeks > BLOCK && change <= Math.max(FEW, before * SHARE) ? calm + 1 : 0;
     before = numbers.people!;

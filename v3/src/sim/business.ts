@@ -12,7 +12,10 @@ import {
 } from "./city";
 import { isStreet, waysOut } from "./roads";
 import type { Site, Zone } from "./sites";
+import { plotOf } from "./land";
+import type { Surroundings } from "./surroundings";
 import { sizeOf, type Traffic } from "./trips";
+import { visit, type Visitors } from "./visitors";
 import type { Layout } from "./world";
 
 /** A workplace that isn't a lot: a stadium, runway or pier, or the jobs beyond the map. */
@@ -33,8 +36,9 @@ export interface Businesses {
   trade: Record<Business, Trade>;
   /** What they add to homes, Shops and Works: 0.1 is 10%. */
   boost: { homes: number; shops: number; works: number };
-  /** On Shops: shoppers for each job who came by plane, or to a stadium nearby. */
+  /** On Shops: shoppers for each job who came by plane, to a stadium nearby, or from elsewhere to something nearby. */
   visitors: Float32Array;
+  fromElsewhere: Visitors;
 }
 
 const KINDS: Business[] = ["stadium", "runway", "pier"];
@@ -94,6 +98,7 @@ export function runBusinesses(
   rules: Rules,
   layout: Layout,
   traffic: Traffic,
+  surroundings: Surroundings,
 ): Businesses {
   const { streets } = layout;
   const { flights, soldHome, sizes } = rules.business;
@@ -140,5 +145,9 @@ export function runBusinesses(
     const jobs = near.reduce((sum, i) => sum + sizeOf(city, rules, i), 0);
     for (const i of near) visitors[i]! += (served * fans.shop) / Math.max(1, jobs);
   }
-  return { trade, boost, visitors };
+  const stadiums = venues.flatMap((each) =>
+    each.business === "stadium" ? [{ tiles: plotOf(rules, each.of), serves: each.serves }] : [],
+  );
+  const fromElsewhere = visit(city, rules, layout, surroundings, trade, stadiums, visitors);
+  return { trade, boost, visitors, fromElsewhere };
 }

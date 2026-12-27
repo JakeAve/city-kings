@@ -5,6 +5,7 @@ import type { Trade } from "./business";
 import type { Station } from "./cover";
 import { percentOf } from "./farms";
 import { isLot, type Need, missingFor, totalsOf } from "./growth";
+import { type HeritageSite, heritageSites } from "./heritage";
 import { putUpOf } from "./income";
 import { type BusyStop, busiestOf, type Line, linesOf } from "./lines";
 import { type Budget, budgetOf } from "./money";
@@ -12,6 +13,7 @@ import { reportPower } from "./power";
 import type { SupplyReport } from "./supply";
 import { MINUTE, sizeOf, WORK_PROBLEMS, type WorkProblem, workProblemOf } from "./trips";
 import { reportWater, type WaterReport } from "./water";
+import type { Visitors } from "./visitors";
 import { type FootProblem, footProblems } from "./withoutCar";
 import { layoutOf, lifeOf, rulesOf } from "./world";
 
@@ -67,6 +69,11 @@ export interface Report {
   sites: { zone: Zone; x: number; y: number; units: number; works: number; blocked: number }[];
   /** Pieces of farm land with a farmhouse, those that are worked, their fields, and the mean harvest in percent. */
   farms: { all: number; worked: number; fields: number; harvest: number };
+
+  /** Buildings that keep their size for good. */
+  heritage: HeritageSite[];
+  /** People from elsewhere who come for beaches, heritage sites and stadiums. */
+  visitors: Visitors;
 
   /** Lots by what holds them back first. `growing` has all it needs, `noStreet` is out of reach of one. */
   heldBack: Partial<Record<Need | "growing" | "noStreet", number>>;
@@ -202,6 +209,7 @@ export function report(city: City): Report {
       works,
       blocked,
     })),
+    heritage: heritageSites(city),
     farms: {
       all: farms.length,
       worked: farms.filter(({ tiles }) => city.level[tiles[0]!]).length,
@@ -212,6 +220,7 @@ export function report(city: City): Report {
           0,
         ) / Math.max(1, fields),
     },
+    visitors: businesses.fromElsewhere,
     heldBack,
     noWork,
     levels,

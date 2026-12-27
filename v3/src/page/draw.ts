@@ -82,7 +82,7 @@ function colorOf(city: City, i: number): Color {
   const color = COLORS[use]!;
   const isLot = use >= Use.Homes && use <= Use.Farm;
   // Land that is still empty is pale, and gets stronger with each level.
-  return isLot ? mix(LAND, color, 0.35 + city.level[i]! * 0.16) : color;
+  return isLot ? mix(LAND, color, 0.35 + (city.heritage[i] || city.level[i]!) * 0.16) : color;
 }
 
 /** The highest value of a layer, or 1 for shares. */
@@ -156,13 +156,22 @@ export function draw(
         on.lineWidth = Math.max(1, zoom / 8);
         on.strokeRect(a + zoom * 0.15, b + zoom * 0.15, zoom * 0.7, zoom * 0.7);
       }
+      const kept = city.heritage[i];
+      if (kept) {
+        on.strokeStyle = "#d4006a";
+        on.lineWidth = Math.max(1, zoom / 8);
+        on.strokeRect(a + zoom * 0.1, b + zoom * 0.1, zoom * 0.8, zoom * 0.8);
+      }
       const use = city.use[i]!;
       if (zoom < LETTERS_FROM || use === Use.Empty || use >= Use.Building) continue;
       const isRoad = use === Use.Road;
       const isLot = use >= Use.Homes && use <= Use.Works;
       const letter = isRoad ? ROAD_LETTERS[city.kind[i]! - 1]! : LETTERS[use]!;
       on.fillStyle = isRoad ? "#fff" : "#000";
-      on.fillText(isLot ? `${letter}${city.level[i]}` : letter, a + zoom / 2, b + zoom / 2);
+      // A heritage site that isn't full also says its size.
+      const now = city.level[i]!;
+      const level = kept && kept !== now ? `${now}/${kept}` : now;
+      on.fillText(isLot ? `${letter}${level}` : letter, a + zoom / 2, b + zoom / 2, zoom);
     }
 
   on.lineWidth = 1;

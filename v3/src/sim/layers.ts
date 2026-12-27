@@ -27,6 +27,7 @@ export function layers(city: City): Record<string, Float32Array> {
     income: each((i) => (city.use[i] === Use.Homes && city.level[i] ? city.income[i]! : 0)),
     power: each((i) => supplyLayer(layout.power, power, i)),
     water: each((i) => supplyLayer(layout.water, water, i)),
+    heritage: each((i) => city.heritage[i]!),
     police: cover.police.slice(),
     fire: cover.fire.slice(),
     // How many stations are in reach on foot, of streets and of the lots at them.

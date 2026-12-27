@@ -122,6 +122,8 @@ const onlyMarked = ({ patches, lists }: Entry) =>
   !lists.length &&
   patches.every(({ name, after }) => {
     if (name === "use") return after.every((use) => use >= Use.Homes && use <= Use.Farm);
+    // Making a site heritage costs nothing, so it can always be taken back.
+    if (name === "heritage") return true;
     return name === "level" ? after.every((level) => level === 0) : SURFACE.includes(name);
   });
 
@@ -134,9 +136,11 @@ export function planUndo(city: City, rules: Rules): Plan {
   if (weeks > rules.undo.weeks) return refuse("The last change was too long ago to undo");
 
   const bytes = new Map(arraysOf(city));
-  for (const { name, tiles, after } of last.patches) {
+  for (const { name, tiles, before, after } of last.patches) {
     if (DRIFTS.includes(name)) continue;
-    const at = tiles.find((i, k) => bytes.get(name)![i] !== after[k]);
+    // A building that has grown since it was ordinary again is too big for the size it kept.
+    const grew = (i: number, kept: number) => name === "heritage" && kept && city.level[i]! > kept;
+    const at = tiles.find((i, k) => bytes.get(name)![i] !== after[k] || grew(i, before[k]!));
     if (at !== undefined)
       return refuse(`The city has changed at ${xOf(at)}, ${yOf(at)} since, so it can't be undone`);
   }

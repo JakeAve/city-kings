@@ -16,6 +16,18 @@ export const business = {
   reach: 6,
   /** The part of a stadium's fans who also buy something, in Shops within so many tiles of it. */
   fans: { shop: 0.3, reach: 8 },
+  /**
+   * People from elsewhere, a day: for each park tile by the water, fewer down to none at `pollution` points, for each
+   * level of a heritage site, and for this part of the free seats of a stadium. A road brings so many for each job it
+   * leads to beyond the map, then each rail over the edge, and each free flight. They shop within `reach`.
+   */
+  visitors: {
+    beach: { each: 100, pollution: 8 },
+    heritage: 30,
+    seats: 0.3,
+    reach: 10,
+    by: { road: 0.5, rail: 3_000, flight: 4 },
+  },
   /** Flights a day for each filled Shops job and each resident. */
   flights: { shops: 0.1, low: 0.01, middle: 0.03, high: 0.1 },
   /** Works sell this much to each filled Shops job at home. The rest goes by sea. */

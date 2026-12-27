@@ -26,6 +26,8 @@ export interface Totals {
 export type Need =
   /** It is as big as its density allows. */
   | "density"
+  /** A heritage site keeps its size. */
+  | "heritage"
   | "tax"
   | "landValue"
   /** Works need a stadium, runway or pier for their biggest size. */
@@ -95,14 +97,15 @@ export function checksFor(
   const use = city.use[i]! as Lot;
   const [level, door] = [city.level[i]!, layout.streets.door[i]!];
   const next = level + 1;
-  const { top } = land[density(city, i)];
+  const kept = city.heritage[i]!;
+  const top = kept || land[density(city, i)].top;
   const checks: Check[] = [];
   const atLeast = (need: Need, has: number, needs: number) =>
     checks.push({ need, has, needs, ok: has >= needs });
   const below = (need: Need, has: number, needs: number) =>
     checks.push({ need, has, needs, ok: has < needs });
 
-  atLeast("density", top, next);
+  atLeast(kept ? "heritage" : "density", top, next);
   if (next > top) return checks;
   below("tax", rateOf(city, i), putsUp - growth.taxMargin);
   atLeast(

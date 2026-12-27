@@ -1,4 +1,4 @@
-import type { Density } from "../src/sim/index";
+import type { Action, Density } from "../src/sim/index";
 import { type LotKind, type Pen, spread, type Thing } from "./pen";
 
 /** A kind of city. To add one, write a function that draws it and put it in the list at the end. */
@@ -6,6 +6,8 @@ export interface Plan {
   id: string;
   name: string;
   draw: (pen: Pen) => void;
+  /** What the player does later, when something has grown. */
+  later?: { week: number; action: Action };
   /** This city is a mistake on purpose, and should lose money. */
   fails?: true;
 }
@@ -774,6 +776,12 @@ export const CITIES: readonly Plan[] = [
   { id: "garden", name: "Garden town", draw: garden },
   { id: "villages", name: "Villages on a railway", draw: villages },
   { id: "river", name: "River town", draw: river },
+  {
+    id: "oldtown",
+    name: "River town that keeps its old middle",
+    draw: river,
+    later: { week: 30, action: { do: "heritage", on: true, from: [39, 19], to: [67, 40] } },
+  },
   { id: "made", name: "Town on made ground", draw: made },
   { id: "resort", name: "Seaside resort", draw: resort },
   { id: "mixed", name: "Suburb with jobs mixed in", draw: (p) => suburb(p, "shops and works") },

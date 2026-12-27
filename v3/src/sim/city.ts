@@ -111,6 +111,8 @@ export interface City {
   /** The road kind or the density, from 1. */
   kind: Uint8Array;
   level: Uint8Array;
+  /** The level a heritage site keeps for good, or 0. Its `level` still says how much of it is in use. */
+  heritage: Uint8Array;
   /** Who lives in a home, from 1, and who would by land value alone. */
   income: Uint8Array;
   natural: Uint8Array;

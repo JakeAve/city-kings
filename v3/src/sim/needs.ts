@@ -34,7 +34,10 @@ export function nextSize(
     const why = lacks[kind];
     return why ? `${more}. ${why}` : `${more}, and ${down(Math.max(0, has))} is left`;
   };
-  const words: Record<Exclude<Need, "density">, (has: number, needs: number) => string> = {
+  const words: Record<
+    Exclude<Need, "density" | "heritage">,
+    (has: number, needs: number) => string
+  > = {
     tax: (has, needs) => `a tax under ${down(needs)}%, and it is ${up(has)}%`,
     landValue: (has, needs) => `a land value of ${up(needs)}, and it is ${down(has)}`,
     boost: (has, needs) => {
@@ -61,6 +64,7 @@ export function nextSize(
   const failed = checks.find((check) => !check.ok);
   if (!checks.length) return `It needs a street within ${roads.reach} tiles`;
   if (!failed) return `It has all it needs for level ${next}`;
+  if (failed.need === "heritage") return "It is a heritage site, so it keeps its size";
   if (failed.need === "density") {
     const name = density(city, i);
     const better = DENSITIES[DENSITIES.indexOf(name) + 1];

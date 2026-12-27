@@ -15,7 +15,7 @@ import {
   yOf,
 } from "./city";
 import { lineUpkeep } from "./power";
-import { area, type Field, fieldUpkeep, type Plan, refuse, wipe } from "./plan";
+import { area, type Field, fieldUpkeep, heritageIn, type Plan, refuse, wipe } from "./plan";
 import { brokenBridge, isRoad, roadUpkeep } from "./roads";
 import { floodFrom, whatFits } from "./sites";
 import { giveAt } from "./water";
@@ -35,6 +35,7 @@ const LOT = {
 /** Nothing stands here: open land, or a lot that is still empty. A subway below it doesn't matter. */
 const isFree = (city: City, i: number) =>
   !isWater(city, i) &&
+  !city.heritage[i] &&
   city.track[i] !== Track.Rail &&
   (city.use[i] === Use.Empty ||
     (city.level[i] === 0 && city.use[i]! >= Use.Homes && city.use[i]! <= Use.Farm));
@@ -55,9 +56,11 @@ export function planLots(
   // A building too big for a lower density stays as it is.
   const top = level ? rules.land[level].top : Infinity;
   const tiles = all.filter((i) =>
-    city.use[i] === becomes ? city.kind[i] !== kind && city.level[i]! <= top : isFree(city, i),
+    city.use[i] === becomes
+      ? city.kind[i] !== kind && city.level[i]! <= top && !city.heritage[i]
+      : isFree(city, i),
   );
-  if (!tiles.length) return refuse("There is no free land here");
+  if (!tiles.length) return refuse(heritageIn(city, all) ?? "There is no free land here");
   const price = level ? rules.land[level].price : rules.land[use as Field].price;
   const upkeep = level ? 0 : rules.land[use as Field].upkeep;
   return {
@@ -117,7 +120,7 @@ export function planBuilding(city: City, rules: Rules, type: BuildingType, at: A
     if (!hasWater(city, rules, building))
       return refuse(`A dam needs at least ${rules.shore.least} tiles of water together`);
   } else if (!tiles.every((i) => isFree(city, i)))
-    return refuse(`It needs ${size} by ${size} tiles of free land`);
+    return refuse(heritageIn(city, tiles) ?? `It needs ${size} by ${size} tiles of free land`);
   if (type === "pump") {
     const { reach, least } = rules.shore;
     if (!hasWater(city, rules, building))
@@ -185,6 +188,8 @@ export function planClear(city: City, rules: Rules, what: ClearWhat, from: At, t
     const gone = city.buildings.filter((each) => plotOf(rules, each).some((i) => inIt.has(i)));
     const plots = gone.flatMap((each) => plotOf(rules, each));
     tiles = [...new Set([...all.filter((i) => city.use[i] !== Use.Empty), ...plots])];
+    const why = heritageIn(city, tiles);
+    if (why) return refuse(why);
     const after: City = { ...city, use: city.use.slice() };
     for (const i of tiles) after.use[i] = Use.Empty;
     const cut = brokenBridge(city, rules, after);
