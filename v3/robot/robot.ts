@@ -278,13 +278,23 @@ export function robot(seat: Seat, habits: Habits): (now: Report) => Outcome {
         ? { do: PLOTS[type].do, from: [x, y], to: [x + size - 1, y + size - 1] }
         : { do: "build", type, at: [x, y] };
     if (!canPay(price)) return false;
-    const spotIn = (block: Block): At | null => {
+    /** A pump that no street passes gives water to nobody. */
+    const isByStreet = ([x, y]: At) => {
+      const { reach } = rules.water;
+      for (let b = y - reach; b < y + size + reach; b++)
+        for (let a = x - reach; a < x + size + reach; a++) if (streets.has(key(a, b))) return true;
+      return false;
+    };
+    const spotIn = (block: Block, isJoined = true): At | null => {
       const [x, y] = interior(block).from;
       for (let n = 0; n < (BLOCK - size) ** 2; n++) {
         const at: At = [x + (n % (BLOCK - size)), y + Math.floor(n / (BLOCK - size))];
         const { ok, price: asked, fits } = seat.quote(plan(at));
         // Marked land leaves out what isn't free, and may be too small.
-        if (ok && asked === price && /^\d|^$/.test(fits ?? "")) return at;
+        if (!ok || asked !== price || !/^\d|^$/.test(fits ?? "")) continue;
+        // The price tag of a pump says when pollution takes some of its water.
+        if (type === "pump" && (fits?.includes(" of ") || (isJoined && !isByStreet(at)))) continue;
+        return at;
       }
       return null;
     };
@@ -299,13 +309,15 @@ export function robot(seat: Seat, habits: Habits): (now: Report) => Outcome {
       if (at) return act(plan(at));
     }
     if (type === "pump" || type === "pier") {
-      const shore = good.filter((b) => !used.has(b) && spotIn(b)).sort(near)[0];
+      const shore = good
+        .filter((b) => !used.has(b) && spotIn(b, false) && joined(sidesOf(b)).length)
+        .sort(near)[0];
       if (!shore) return false;
       const sides = joined(sidesOf(shore));
       if (!canPay(price + priceOf(sides.map((side) => roadFor(side))))) return false;
       used.set(shore, "service");
       pave(sides);
-      return act(plan(spotIn(shore)!));
+      return act(plan(spotIn(shore, false)!));
     }
     const block = take("service", goal);
     const at = block && spotIn(block);
@@ -320,8 +332,10 @@ export function robot(seat: Seat, habits: Habits): (now: Report) => Outcome {
       const waiting = now.heldBack[need] ?? 0;
       const isLow = habits.plansAhead ? makes - uses < SPARE + makes * SPARE_SHARE : waiting > LOUD;
       if (!isLow || (need === "water" && !waiting && now.people < STATIONS_FROM)) continue;
-      if (need === "water") place("pump", middle);
-      else {
+      if (need === "water") {
+        // A tower where there is no shore for a pump, not for want of money.
+        if (!place("pump", middle) && canPay(rules.buildings.pump.price)) place("tower", middle);
+      } else {
         const most = uses * 2 + PLANT_AHEAD;
         const plant =
           habits.plants.findLast(

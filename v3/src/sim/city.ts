@@ -13,7 +13,8 @@ export type Density = (typeof DENSITIES)[number];
 export type Income = (typeof INCOMES)[number];
 export type TrackKind = "rail" | "subway";
 export type BuildingType =
-  | ("coal" | "gas" | "nuclear" | "solar" | "wind" | "hydro" | "waste" | "biogas" | "pump")
+  | ("coal" | "gas" | "nuclear" | "solar" | "wind" | "hydro" | "waste" | "biogas")
+  | ("pump" | "tower" | "treatment")
   | ("police1" | "police2" | "police3" | "fire1" | "fire2" | "fire3")
   | ("stadium1" | "stadium2" | "stadium3");
 export type Business = "stadium" | "runway" | "pier";
