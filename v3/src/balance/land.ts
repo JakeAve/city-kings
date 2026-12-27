@@ -10,6 +10,12 @@ export const land = {
   seaport: { price: 94, upkeep: 7.5, pollution: 1.5 },
   /** Price of clearing a tile. */
   clear: 0,
+  /**
+   * Price of turning a tile of land into water, and back. Filling is dear, so that a river is crossed by bridge or ferry:
+   * `ground.test.ts` compares them.
+   */
+  dredge: 50,
+  fill: 600,
   holds: {
     homes: [0, 18, 36, 62, 89, 133],
     shops: [0, 18, 36, 62, 89, 133],

@@ -1,5 +1,6 @@
 import { type RuleChanges, type Rules, withChanges } from "../balance";
 import type { At, BuildingType, Business, City, Density, RoadKind, Taxes, TrackKind } from "./city";
+import { planReshape } from "./ground";
 import { type ClearWhat, type LotUse, planBuilding, planClear, planLots } from "./land";
 import { free, type Plan, refuse } from "./plan";
 import { planPowerLine } from "./power";
@@ -26,6 +27,8 @@ export type Action =
   | { do: "busStop"; at: At }
   | { do: "ferry"; from: At; to: At }
   | { do: "clear"; what: ClearWhat; from: At; to: At }
+  /** Land into water, and water into land. */
+  | { do: "dredge" | "fill"; from: At; to: At }
   | { do: "taxes"; rates: Partial<Taxes> }
   | { do: "fare"; dollars: number }
   | { do: "price"; business: Business; share: number }
@@ -77,6 +80,9 @@ function planFor(city: City, rules: Rules, action: Action): Plan {
       return planFerry(city, rules, action.from, action.to);
     case "clear":
       return planClear(city, rules, action.what, action.from, action.to);
+    case "dredge":
+    case "fill":
+      return planReshape(city, rules, action.do, action.from, action.to);
     case "taxes": {
       const { mostTax } = rules.money;
       const known = Object.entries(action.rates).every(

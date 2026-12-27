@@ -43,11 +43,18 @@ function beside(i: number): number[] {
     [x, y + 1],
   ].flatMap(([a, b]) => (inside(a!, b!) ? [tileAt(a!, b!)] : []));
 }
-/** Every tile that can be reached from these over tiles that are `open`. */
-export function floodFrom(starts: number[], open: (i: number) => boolean): Set<number> {
+/** Every tile that can be reached from these over tiles that are `open`. It stops when it has found `enough`. */
+export function floodFrom(
+  starts: number[],
+  open: (i: number) => boolean,
+  enough = Infinity,
+): Set<number> {
   const found = new Set(starts.filter(open));
   // A set also visits what is added while it is read.
-  for (const i of found) for (const next of beside(i)) if (open(next)) found.add(next);
+  for (const i of found) {
+    if (found.size >= enough) break;
+    for (const next of beside(i)) if (open(next)) found.add(next);
+  }
   return found;
 }
 /** Tiles that touch each other, group by group. */

@@ -1,22 +1,23 @@
 import type { Rules } from "../balance";
 import {
+  around,
   type At,
   type Building,
   type BuildingType,
   type City,
   DENSITIES,
   type Density,
-  inside,
   isWater,
   Stop,
-  tileAt,
   Track,
   Use,
+  xOf,
+  yOf,
 } from "./city";
 import { lineUpkeep } from "./power";
 import { area, type Field, fieldUpkeep, type Plan, refuse, wipe } from "./plan";
-import { isRoad, roadUpkeep } from "./roads";
-import { whatFits } from "./sites";
+import { brokenBridge, isRoad, roadUpkeep } from "./roads";
+import { floodFrom, whatFits } from "./sites";
 import { giveAt } from "./water";
 import { busUpkeep, ferryTiles, ferryUpkeep, trackUpkeep } from "./transit";
 
@@ -86,6 +87,17 @@ export const buildingAt = (city: City, rules: Rules, i: number) =>
     ? city.buildings.find((each) => plotOf(rules, each).includes(i))
     : undefined;
 
+/** A pump by enough water, or a dam in it. True for a building that needs none. */
+export function hasWater(city: City, rules: Rules, building: Building): boolean {
+  if (building.type !== "pump" && building.type !== "hydro") return true;
+  const { reach, least } = rules.shore;
+  const near = new Set<number>();
+  for (const i of plotOf(rules, building))
+    around(i, building.type === "pump" ? reach : 0, (tile) => void near.add(tile));
+  const isWet = (i: number) => isWater(city, i);
+  return [...near].some((i) => isWet(i) && floodFrom([i], isWet, least).size >= least);
+}
+
 export function planBuilding(city: City, rules: Rules, type: BuildingType, at: At): Plan {
   const [x, y] = at;
   const building: Building = { type, x, y };
@@ -97,15 +109,14 @@ export function planBuilding(city: City, rules: Rules, type: BuildingType, at: A
       return refuse("A dam stands in open water");
     if (city.ferries.some((ferry) => ferryTiles(ferry).some((i) => tiles.includes(i))))
       return refuse("A ferry sails here");
+    if (!hasWater(city, rules, building))
+      return refuse(`A dam needs at least ${rules.shore.least} tiles of water together`);
   } else if (!tiles.every((i) => isFree(city, i)))
     return refuse(`It needs ${size} by ${size} tiles of free land`);
   if (type === "pump") {
-    const { reach } = rules.shore;
-    let near = false;
-    for (let b = y - reach; b < y + size + reach; b++)
-      for (let a = x - reach; a < x + size + reach; a++)
-        near ||= inside(a, b) && isWater(city, tileAt(a, b));
-    if (!near) return refuse(`It needs water within ${reach} tiles`);
+    const { reach, least } = rules.shore;
+    if (!hasWater(city, rules, building))
+      return refuse(`It needs water within ${reach} tiles, at least ${least} tiles of it together`);
   }
   return {
     price,
@@ -165,6 +176,11 @@ export function planClear(city: City, rules: Rules, what: ClearWhat, from: At, t
     const gone = city.buildings.filter((each) => plotOf(rules, each).some((i) => inIt.has(i)));
     const plots = gone.flatMap((each) => plotOf(rules, each));
     tiles = [...new Set([...all.filter((i) => city.use[i] !== Use.Empty), ...plots])];
+    const after: City = { ...city, use: city.use.slice() };
+    for (const i of tiles) after.use[i] = Use.Empty;
+    const cut = brokenBridge(city, rules, after);
+    if (cut !== undefined)
+      return refuse(`Clear the bridge at ${xOf(cut)}, ${yOf(cut)} from bank to bank`);
     for (const each of gone) upkeep -= rules.buildings[each.type].upkeep;
     for (const i of tiles) {
       if (isRoad(city, i)) upkeep -= roadUpkeep(city, rules, i) + busUpkeep(city, rules, i);

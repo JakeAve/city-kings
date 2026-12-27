@@ -102,11 +102,14 @@ export function watch(city: City, { price, upkeep }: Plan, rules: Rules): () => 
   };
 }
 
+const isGround = ({ name }: Patch) => name === "ground";
 /** The action only took things away. A stop is one bit of its byte. */
 const onlyCleared = ({ patches, lists }: Entry) =>
+  !patches.some(isGround) &&
   patches.every(({ name, before, after }) =>
     after.every((n, k) => n === before[k] || n === 0 || (name === "stops" && !(n & ~before[k]!))),
-  ) && lists.every(({ before, after }) => after.every((each) => before.includes(each)));
+  ) &&
+  lists.every(({ before, after }) => after.every((each) => before.includes(each)));
 
 /** The action only marked land on which nothing has been built. */
 const onlyMarked = ({ patches, lists }: Entry) =>
@@ -139,7 +142,11 @@ export function planUndo(city: City, rules: Rules): Plan {
   // A plant that ran for a week let homes grow, and they stay. With its price back it would have been free.
   const isCleared = onlyCleared(last);
   if (weeks && !isCleared && !onlyMarked(last))
-    return refuse("It has been in use for a week or more, so it can only be cleared");
+    return refuse(
+      last.patches.some(isGround)
+        ? "The ground has been like this for a week or more. Dredge it or fill it again"
+        : "It has been in use for a week or more, so it can only be cleared",
+    );
   // What was cleared comes back as if it had been there all the time, so its upkeep is still owed.
   const owed = isCleared ? (Math.max(0, -last.upkeep) * weeks) / (12 * WEEKS_A_MONTH) : 0;
 
