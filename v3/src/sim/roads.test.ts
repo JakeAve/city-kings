@@ -99,6 +99,11 @@ test("roads and rails cross straight, and never run along each other", () => {
   expect(quote(city, rail([20, 22], [20, 28])).why).toContain("straight");
   expect(quote(city, rail([51, 40], [51, 60])).why).toContain("on land");
   expect(quote(city, { do: "track", kind: "subway", from: [20, 22], to: [20, 28] }).ok).toBe(true);
+  // One tile after the other is no way around it.
+  all(city, [road("road", [12, 30], [12, 30])]);
+  expect(quote(city, road("road", [13, 30], [13, 30])).why).toContain("straight");
+  all(city, [rail([20, 24], [20, 24])]);
+  expect(quote(city, rail([20, 25], [20, 25])).why).toContain("straight");
   // A crossing can still get a better road.
   expect(quote(city, road("avenue", [20, 20], [20, 40])).ok).toBe(true);
 });

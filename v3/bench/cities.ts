@@ -564,7 +564,7 @@ function highways(p: Pen) {
     const block = (c: number, r: number): LotKind => {
       if ((c * 3 + r) % 11 === 4) return PARK;
       if ((c + r) % 4 === 0) return shops("medium");
-      return isWest || (c + 2 * r) % 5 === 0 ? homes("medium") : works("medium");
+      return isWest !== ((c + 2 * r) % 4 === 0) ? homes("medium") : works("medium");
     };
     const street = (n: number, down: boolean) => (down && n % 2 ? "avenue" : "road");
     for (const y of [1, 51]) p.grid(x, y, 6, 6, block, street);
@@ -578,7 +578,7 @@ function highways(p: Pen) {
       p.put("fire2", x + 18, y);
     }
   }
-  p.road(0, WAY, 112, WAY, "highway", true);
+  p.road(1, WAY, 112, WAY, "highway", true);
   put(p, {
     coal: [[114, 60]],
     gas: inColumn(114, [66, 70, 74]),

@@ -137,7 +137,8 @@ function begin(limit: number) {
     head = new Int32Array(limit + 1);
     tail = new Int32Array(limit + 1);
   }
-  head.fill(NONE);
+  // One search without a limit makes it long for good.
+  head.fill(NONE, 0, limit + 1);
 }
 function arrive(at: number, time: number, from: number) {
   if (size === queued.length) {

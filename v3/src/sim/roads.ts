@@ -170,19 +170,21 @@ function bridgeProblem(
   return null;
 }
 
-/** Roads and rails cross straight over each other on land. `isOther` finds the other one. */
-export const crossingProblem = (
-  city: City,
-  build: number[],
-  way: number,
-  isOther: (i: number) => boolean,
-) =>
-  build.some((i) => isOther(i) && (isWater(city, i) || nextTo(i, way).some(isOther)))
+/** Roads and rails cross straight over each other on land, once these new tiles have the road or the rail too. */
+export function crossingProblem(city: City, build: number[], what: "road" | "rail"): string | null {
+  const added = new Set(build);
+  const hasRoad = (i: number) => isRoad(city, i) || (what === "road" && added.has(i));
+  const hasRail = (i: number) => city.track[i] === Track.Rail || (what === "rail" && added.has(i));
+  const isBad = (i: number) =>
+    isWater(city, i) ||
+    [1, WIDTH].some((way) => nextTo(i, way).some(hasRoad) && nextTo(i, way).some(hasRail));
+  return build.some((i) => hasRoad(i) && hasRail(i) && isBad(i))
     ? "Roads and rails can only cross straight over each other, on land"
     : null;
+}
 
 /** The first problem, unless the line has none one of the ways it can run. */
-export function problemOf(tiles: number[], find: (way: number) => string | null): string | null {
+function problemOf(tiles: number[], find: (way: number) => string | null): string | null {
   const problems = waysOf(tiles).map(find);
   // Along a river there is no other side, so what is wrong across it says more.
   return problems.includes(null) ? null : (problems.find((each) => each !== NO_BANK) ?? NO_BANK);
@@ -214,13 +216,9 @@ export function planRoad(city: City, rules: Rules, kind: RoadKind, from: At, to:
     build.push(i);
   }
   if (!build.length) return refuse("There is already a road as good as this");
-  const isRail = (i: number) => city.track[i] === Track.Rail;
-  const problem = problemOf(
-    tiles,
-    (way) =>
-      bridgeProblem(city, rules, kind, tiles, build, way) ??
-      crossingProblem(city, build, way, isRail),
-  );
+  const problem =
+    problemOf(tiles, (way) => bridgeProblem(city, rules, kind, tiles, build, way)) ??
+    crossingProblem(city, build, "road");
   if (problem) return refuse(problem);
   // Changed rules can make a better road cheaper.
   plan.price = Math.max(0, plan.price);
