@@ -23,7 +23,6 @@ import {
   MINUTE,
   node,
   Places,
-  type Ride,
   rideAt,
   seek,
   tileOf,
@@ -193,6 +192,12 @@ export function lookForWork(city: City, rules: Rules, layout: Layout, onlyChange
   };
   const KINDS = ["work", "shop"] as const;
 
+  /** By node: 1 where drivers reach a place that is open. One look for all of them, because searches for nothing take longest. */
+  const isAnyOpen = {
+    work: withinReach(net, room.work, limits.work),
+    shop: withinReach(net, room.shop, limits.shop),
+  };
+
   /** Some of these people go where there is no room for all any more. */
   const isTooMany = (home: number) =>
     KINDS.some((kind) =>
@@ -225,16 +230,19 @@ export function lookForWork(city: City, rules: Rules, layout: Layout, onlyChange
         was?.count !== goers.work.car ||
         // A home that grew has jobs for its new drivers, but no Shops yet.
         city.shop.get(tripKey(home, true))?.count !== goers.shop.car ||
-        (!onlyChanged && was.left > 0) ||
+        (!onlyChanged && was.left > 0 && isAnyOpen.work[node(Layer.Foot, door)]) ||
         isTooMany(home);
       if (mustLook || isTheirTurn) looking.push(goers);
     }
     if (!looking.length) continue;
+    /** Places that the drivers give up now, so they can find that many again. */
+    const had = { work: 0, shop: 0 };
     for (const { home } of looking)
       for (const kind of KINDS)
         for (const hasCar of [false, true]) {
           const key = tripKey(home, hasCar);
           const before = city[kind].get(key)?.routes ?? [];
+          if (hasCar) for (const { count } of before) had[kind] += count;
           travel(net, before, -1);
           room[kind].giveBack(before);
           city[kind].delete(key);
@@ -243,17 +251,19 @@ export function lookForWork(city: City, rules: Rules, layout: Layout, onlyChange
       const counts = KINDS.map((kind) =>
         looking.map((each) => each[kind][hasCar ? "car" : "foot"]),
       );
-      const wants = KINDS.map((kind, n) => ({
-        places: room[kind],
-        count: counts[n]!.reduce((sum, count) => sum + count, 0),
-        limit: limits[kind],
-      }));
-      const found = seek(net, node(Layer.Foot, door), hasCar, wants);
+      const at = node(Layer.Foot, door);
+      const wants = KINDS.map((kind, n) => {
+        const all = counts[n]!.reduce((sum, count) => sum + count, 0);
+        // People on foot look first, and can always take what the drivers of their own street gave up.
+        const count = !hasCar || isAnyOpen[kind][at] ? all : Math.min(all, had[kind]);
+        return { places: room[kind], count, limit: limits[kind] };
+      });
+      const found = seek(net, at, hasCar, wants);
       KINDS.forEach((kind, n) => {
         travel(net, found[n]!.routes, 1);
         room[kind].take(found[n]!.routes);
-        dealOut(found[n]!, counts[n]!).forEach((trip, at) => {
-          if (trip.count) city[kind].set(tripKey(looking[at]!.home, hasCar), trip);
+        dealOut(found[n]!, counts[n]!).forEach((trip, of) => {
+          if (trip.count) city[kind].set(tripKey(looking[of]!.home, hasCar), trip);
         });
       });
     }
@@ -461,8 +471,6 @@ export interface Traffic {
   shoplessPeople: number;
 }
 
-const uses = (path: number[], ride: Ride) => path.some((at) => rideAt(at) === ride);
-
 export function countTrips(city: City, rules: Rules, layout: Layout): Traffic {
   const { streets } = layout;
   const { jobs, lotJobs, counters, homes, people, shopJobs } = jobsByDoor(city, rules, layout);
@@ -498,12 +506,21 @@ export function countTrips(city: City, rules: Rules, layout: Layout): Traffic {
     shoplessPeople: 0,
   };
   const { riders, boarded } = traffic;
-  // One fare for the whole trip, also for those who change.
-  const payFare = (count: number, path: number[]) => {
-    const stop = path.find(rideAt);
-    if (stop === undefined) return;
+  const [firstRide, firstFoot] = [node(Layer.TrainAcross, 0), node(Layer.Foot, 0)];
+  /** One fare for the whole trip, also for those who change. Gives what they ride. */
+  const ride = (count: number, path: number[]) => {
+    const used = { metro: false, bus: false, ferry: false };
+    let stop = -1;
+    for (const at of path) {
+      // Most of a way is by car or on foot, and there are millions of these.
+      if (at < firstRide || (at >= firstFoot && at < firstFoot + SIZE)) continue;
+      if (stop < 0) stop = at;
+      used[rideAt(at)!] = true;
+    }
+    if (stop < 0) return used;
     traffic.fares += count;
     boarded.set(stop, (boarded.get(stop) ?? 0) + count);
+    return used;
   };
   for (const i of streets.lots) {
     if (city.use[i] !== Use.Homes || !city.level[i]) continue;
@@ -526,17 +543,15 @@ export function countTrips(city: City, rules: Rules, layout: Layout): Traffic {
         working += count;
         time += count * long;
         traffic.staffed[tileOf(path.at(-1)!)]! += count;
-        const train = uses(path, "metro");
-        const [bus, ferry] = [uses(path, "bus"), uses(path, "ferry")];
-        if (train) riders.train += count;
+        const { metro, bus, ferry } = ride(count, path);
+        if (metro) riders.train += count;
         if (bus) riders.bus += count;
         if (ferry) riders.ferry += count;
-        payFare(count, path);
       }
       for (const { count, path } of shop?.routes ?? []) {
         buying += count;
         traffic.shoppers[tileOf(path.at(-1)!)]! += count;
-        payFare(count, path);
+        ride(count, path);
       }
     }
     const wantToBuy = shoppersOf(rules, living);

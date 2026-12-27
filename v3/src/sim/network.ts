@@ -24,14 +24,17 @@ export const RIDES = {
   ferry: [Layer.FerryRight, Layer.FerryLeft, Layer.FerryDown, Layer.FerryUp],
 } as const;
 export type Ride = keyof typeof RIDES;
-const RIDE_OF = new Map<Layer, Ride>(
-  (Object.keys(RIDES) as Ride[]).flatMap((ride) => RIDES[ride].map((layer) => [layer, ride])),
+const RIDE_OF = Object.values(Layer).map(
+  (layer) =>
+    (Object.keys(RIDES) as Ride[]).find((ride) =>
+      (RIDES[ride] as readonly Layer[]).includes(layer),
+    ) ?? null,
 );
 export const node = (layer: Layer, tile: number) => layer * SIZE + tile;
 export const layerOf = (at: number): Layer => Math.floor(at / SIZE) as Layer;
 export const tileOf = (at: number) => at % SIZE;
 /** What people ride at this node, or null on foot and by car. */
-export const rideAt = (at: number): Ride | null => RIDE_OF.get(layerOf(at)) ?? null;
+export const rideAt = (at: number): Ride | null => RIDE_OF[layerOf(at)]!;
 
 /** The network counts twelfths of a minute, so that every kind of road has a whole number. */
 export const MINUTE = 12;
@@ -42,6 +45,7 @@ export const travelTime = (rules: Rules, seconds: number) => timeOf(seconds * ru
 
 /** Two nodes people can go between, and the time that takes on top of the nodes themselves. */
 export interface Link {
+  /** With `needsCar`, where the car is, and `b` is where people are on foot. */
   a: number;
   b: number;
   time: number;
@@ -70,10 +74,25 @@ interface Compact {
   /** The links of place `n` are at `first[n]` up to `first[n + 1]`. Each is two numbers: where it leads, and the time that takes, with `CAR`. */
   first: Int32Array;
   links: Int32Array;
+  /** The links to trains and ferries come first, up to `ridesTo[n]`. */
+  ridesTo: Int32Array;
+  /** Where people park who are at this place on foot, or -2. */
+  parkedAt: Int32Array;
+  /**
+   * Roads without a choice: the tiles before and after this one, or -1 at a crossing, a ramp or an end. A driver goes on
+   * along these at once. `foot` is where one gets out here, or -1, `parking` the time that takes, and `rides` is 1 where a
+   * station or dock is near.
+   */
+  before: Int32Array;
+  after: Int32Array;
+  foot: Int32Array;
+  parking: Uint16Array;
+  rides: Uint8Array;
   now: Uint16Array;
 }
-/** The time a link takes, and this bit if it needs a car. */
+/** The time a link takes, this bit if it needs a car, and this one too where people park and no train or ferry is near. */
 const CAR = 1 << 16;
+const NO_RIDE = 1 << 17;
 
 /** Collects what each system adds to the network. */
 export class Links {
@@ -124,14 +143,54 @@ export function buildNetwork({ links, time, room }: Links, jam: Network["jam"]):
     pairs[at] = placeOf[b]!;
     pairs[at + 1] = cost;
   };
+  /** Who parks goes on by train or ferry. To a bus people walk from home: in no city did anybody drive to one. */
+  const isParkAndRide = ({ a, b }: Link) =>
+    [a, b].some((at) => rideAt(at) === "metro" || rideAt(at) === "ferry");
   for (const link of links) {
     if (link.time >= CAR) throw new Error("A way in the network takes too long");
-    const cost = link.time | (link.needsCar ? CAR : 0);
-    add(link.a, link.b, cost);
-    add(link.b, link.a, cost);
+    if (!isParkAndRide(link)) continue;
+    add(link.a, link.b, link.time);
+    add(link.b, link.a, link.time);
+  }
+  const ridesTo = next.slice(0, nodeAt.length);
+  const parkedAt = new Int32Array(nodeAt.length).fill(-2);
+  for (const link of links) {
+    if (isParkAndRide(link)) continue;
+    const { a, b, time, needsCar } = link;
+    if (needsCar) {
+      // From the car at `a` to the street at `b`.
+      const foot = placeOf[b]!;
+      parkedAt[foot] = placeOf[a]!;
+      add(a, b, time | CAR | (ridesTo[foot] === first[foot] ? NO_RIDE : 0));
+    } else add(a, b, time);
+    add(b, a, time | (needsCar ? CAR : 0));
   }
   const load = new Float64Array(SIZE * LAYERS);
-  const compact = { placeOf, nodeAt, first, links: pairs, now: nowOf(nodeAt, time) };
+  const before = new Int32Array(nodeAt.length).fill(NONE);
+  const after = before.slice();
+  const foot = before.slice();
+  const parking = new Uint16Array(nodeAt.length);
+  const rides = new Uint8Array(nodeAt.length);
+  nodeAt.forEach((at, n) => {
+    if (layerOf(at) !== Layer.Car) return;
+    const roads: number[] = [];
+    let isPlain = true;
+    for (let e = first[n]!; e < first[n + 1]!; e += 2) {
+      const [other, cost] = [pairs[e]!, pairs[e + 1]!];
+      if (cost < CAR) {
+        roads.push(other);
+        // Under a highway.
+        if (cost) isPlain = false;
+        continue;
+      }
+      foot[n] = other;
+      parking[n] = cost & (CAR - 1);
+      rides[n] = cost < NO_RIDE ? 1 : 0;
+    }
+    if (isPlain && roads.length === 2) [before[n], after[n]] = [roads[0]!, roads[1]!];
+  });
+  const ways = { ridesTo, parkedAt, before, after, foot, parking, rides };
+  const compact = { placeOf, nodeAt, first, links: pairs, ...ways, now: nowOf(nodeAt, time) };
   return { time, now: Uint16Array.from(time), room, load, jam, compact };
 }
 function nowOf(nodeAt: Int32Array, now: Uint16Array) {
@@ -251,8 +310,8 @@ function begin({ nodeAt, links }: Compact, limit: number) {
     best = new Uint16Array(nodeAt.length).fill(FAR);
     back = new Int32Array(nodeAt.length);
   }
-  // Each place goes on from its best time only, so each link brings somebody once at most.
-  const most = nodeAt.length + links.length / 2 + 1;
+  // Each place goes on from its best time only, so each link brings somebody once at most. Drivers pass a tile from both ends.
+  const most = 5 * nodeAt.length + links.length / 2 + 1;
   if (queued.length < most) {
     queued = new Int32Array(most);
     following = new Int32Array(most);
@@ -278,7 +337,7 @@ function explore(
   visit: (place: number, time: number) => boolean | void,
 ) {
   const [times, from, line, after, heads, tails] = [best, back, queued, following, head, tail];
-  const most = hasCar ? 2 * CAR : CAR;
+  const most = hasCar ? Infinity : CAR;
   let size = 0;
   for (let n = 0; n < starts.length; n++) {
     const place = starts[n]!;
@@ -345,10 +404,10 @@ export function seek({ compact }: Network, door: number, hasCar: boolean, wants:
   const start = compact.placeOf[door]!;
   if (limit < 0 || start < 0) return found;
   begin(compact, limit);
-  const { nodeAt, first, links, now } = compact;
+  const { nodeAt, first, links, ridesTo, parkedAt, now } = compact;
+  const { before, after: beyond, foot, parking, rides } = compact;
   const [times, from, line, after, heads, tails] = [best, back, queued, following, head, tail];
   const [a, b] = [wants[0]!.places.room, wants.at(-1)!.places.room];
-  const most = hasCar ? 2 * CAR : CAR;
 
   const settle = (at: number, time: number) =>
     wants.forEach(({ places, limit }, n) => {
@@ -369,6 +428,15 @@ export function seek({ compact }: Network, door: number, hasCar: boolean, wants:
   after[0] = NONE;
   heads[0] = tails[0] = 0;
   let size = 1;
+  const arrive = (at: number, time: number, by: number) => {
+    times[at] = time;
+    from[at] = by;
+    line[size] = at;
+    after[size] = NONE;
+    if (heads[time] === NONE) heads[time] = size;
+    else after[tails[time]!] = size;
+    tails[time] = size++;
+  };
   for (let time = 0; time <= limit; time++)
     for (let entry = heads[time]!; entry !== NONE; entry = after[entry]!) {
       const at = line[entry]!;
@@ -380,19 +448,40 @@ export function seek({ compact }: Network, door: number, hasCar: boolean, wants:
       }
       const leaves = time + now[at]!;
       if (leaves > limit) continue;
-      for (let e = first[at]!, end = first[at + 1]!; e < end; e += 2) {
+      // Who has just parked could have driven on, so they stay here or go on by train or ferry.
+      const end = from[at] === parkedAt[at] ? ridesTo[at]! : first[at + 1]!;
+      for (let e = first[at]!; e < end; e += 2) {
         const cost = links[e + 1]!;
-        if (cost >= most) continue;
         const other = links[e]!;
+        if (cost >= CAR && (!hasCar || (cost >= NO_RIDE && a[other]! <= 0 && b[other]! <= 0)))
+          continue;
         const arrives = leaves + (cost & (CAR - 1));
         if (arrives > limit || arrives >= times[other]!) continue;
-        times[other] = arrives;
-        from[other] = at;
-        line[size] = other;
-        after[size] = NONE;
-        if (heads[arrives] === NONE) heads[arrives] = size;
-        else after[tails[arrives]!] = size;
-        tails[arrives] = size++;
+        if (before[other] !== at && beyond[other] !== at) {
+          arrive(other, arrives, at);
+          continue;
+        }
+        // Along a road without a choice to its end, or until somebody was sooner. Somebody who comes later can still be
+        // sooner here: then they go on from here too, and what this one found is never looked at.
+        let [last, here, soon] = [at, other, arrives];
+        while (soon <= limit && soon < times[here]!) {
+          if (before[here]! < 0) {
+            arrive(here, soon, last);
+            break;
+          }
+          times[here] = soon;
+          from[here] = last;
+          // Only so that its time is forgotten at the end.
+          line[size++] = here;
+          soon += now[here]!;
+          const out = foot[here]!;
+          if (out >= 0 && (rides[here] || a[out]! > 0 || b[out]! > 0)) {
+            const parked = soon + parking[here]!;
+            if (parked <= limit && parked < times[out]!) arrive(out, parked, here);
+          }
+          const next = before[here] === last ? beyond[here]! : before[here]!;
+          [last, here] = [here, next];
+        }
       }
     }
   for (let entry = 0; entry < size; entry++) times[line[entry]!] = FAR;

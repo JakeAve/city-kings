@@ -16,7 +16,8 @@ function twoTowns(more: Action[] = []): City {
     ...more,
   ] as Action[])
     expect(act(city, action)).toMatchObject({ ok: true });
-  for (let n = 0; n < 30; n++) step(city);
+  // Until both towns have settled: while they grow, the Shops lack shoppers in some weeks only.
+  for (let n = 0; n < 60; n++) step(city);
   return city;
 }
 
