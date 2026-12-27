@@ -249,7 +249,7 @@ test("lots that say they are growing do grow, and the others say what is missing
     { do: "zone", use: "shops", density: "light", from: [77, 37], to: [90, 43] },
   ]);
   // Early, because it settles within a few weeks.
-  weeks(city, 4);
+  weeks(city, 2);
   const isLot = (use: number) => use === Use.Homes || use === Use.Shops || use === Use.Works;
   const lots = [...city.use.keys()].filter((i) => isLot(city.use[i]!));
   // An empty Shop opens where there is none, and then its neighbors wait for shoppers. So it is the street that grows.

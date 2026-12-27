@@ -251,11 +251,13 @@ export function withinReach(
   places: Places,
   limit: number,
   hasCar = true,
+  /** Only places with this much room. */
+  least = Number.MIN_VALUE,
 ): Uint8Array {
   const { first, to, extra, needsCar, now } = net;
   const reach = new Uint8Array(best.length);
   begin(limit);
-  for (let at = 0; at < reach.length; at++) if (places.room[at]! > 0) arrive(at, 0, NONE);
+  for (let at = 0; at < reach.length; at++) if (places.room[at]! >= least) arrive(at, 0, NONE);
   for (let time = 0; time <= limit; time++)
     for (let entry = head[time]!; entry !== NONE; entry = following[entry]!) {
       const at = queued[entry]!;

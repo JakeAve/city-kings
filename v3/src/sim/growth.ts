@@ -3,9 +3,9 @@ import { type City, density, roll, Use } from "./city";
 import { farm } from "./farms";
 import { putUpOf, rateOf } from "./income";
 import { type Shares, type Supply, supplyOf } from "./grid";
-import { Layer, node } from "./network";
+import { Layer, node, withinReach } from "./network";
 import { powerOf } from "./power";
-import { hire, jobsFor, sizeOf, forgetComers, wouldCome } from "./trips";
+import { hire, jobsFor, MINUTE, sizeOf, forgetComers, wouldCome } from "./trips";
 import { waterOf } from "./water";
 import type { Layout, Life } from "./world";
 
@@ -179,21 +179,28 @@ export function missingFor(...lot: LotAt): Need[] {
   return missing.some((need) => need !== "power" && need !== "water") ? missing : failed(false);
 }
 
-/** By street: the people who would move in, or into a bigger home, if there were jobs. Or a town would wait for jobs, and they for it. */
+/**
+ * By street: the people who would move in, or into a bigger home, if there were jobs. Or a town would wait for jobs, and they
+ * for it. Counting jobs for each home is slow, so one look for the whole city finds who is far from a place with many.
+ */
 function waitingForJobs(city: City, rules: Rules, layout: Layout, life: Life, totals: Totals) {
   const all = new Map<number, number>();
   const { homes } = rules.land.holds;
+  const limit = Math.round(rules.trips.workMinutes * MINUTE);
+  const many = withinReach(layout.net, life.traffic.openPlaces, limit, true, homes[1]! / 2);
   for (const i of layout.streets.lots) {
     if (city.use[i] !== Use.Homes) continue;
-    const limit = Object.values(putUpOf(city, rules, layout, life, i)).reduce((a, b) => a + b, 0);
-    const missing = missingFor(city, rules, layout, life, totals, i, limit);
-    if (!missing.length || missing.some((need) => need !== "jobs" && need !== "demand")) continue;
     const at = node(Layer.Foot, layout.streets.door[i]!);
+    if (many[at]) continue;
+    const putsUp = Object.values(putUpOf(city, rules, layout, life, i)).reduce((a, b) => a + b, 0);
+    const checks = checksFor(city, rules, layout, life, totals, i, putsUp, true);
+    if (checks.some(({ ok, need }) => !ok && need !== "jobs" && need !== "demand")) continue;
     const level = city.level[i]!;
     all.set(at, (all.get(at) ?? 0) + homes[level + 1]! - homes[level]!);
   }
   return all;
 }
+
 type LotAt = [
   city: City,
   rules: Rules,
