@@ -1,7 +1,17 @@
 import { expect, test } from "vite-plus/test";
-import { act, explain, newCity, tileAt, TOOLS } from "../sim";
+import { act, type Action, explain, newCity, tileAt, TOOLS } from "../sim";
 import { leaves } from "./rules";
-import { dollars, fareWords, label, line, number, outlook, tileWords, words } from "./words";
+import {
+  dollars,
+  fareWords,
+  label,
+  line,
+  number,
+  outlook,
+  tileWords,
+  undoWords,
+  words,
+} from "./words";
 
 test("money has cents under $100, and says when it runs out or a debt is paid back", () => {
   expect([0.5, 0.06, 12, 1_234.5].map(dollars)).toEqual(["$0.50", "$0.06", "$12", "$1,235"]);
@@ -51,4 +61,20 @@ test("a rule keeps its own name, also when a report uses that name for something
   expect(names).toContain("Sites, Airport, Runway, Long");
   expect(names).toContain("Buildings, Coal power plant, Price");
   expect(label("long")).toBe("Nine in ten travel less than, minutes");
+});
+
+test("undo says what it takes back, what goes with it and what is still owed", () => {
+  const say = (action: Action, weeks: number, lots: number, people: number, owed = 0) =>
+    undoWords({ action, weeks, lots, people, owed });
+  const homes = TOOLS.find(({ name }) => name === "homes: medium")!.action([40, 37], [54, 43]);
+  expect(say(homes, 3, 12, 1_400)).toBe(
+    "Homes: Medium from 40, 37 to 54, 43 is taken back, 3 weeks after it was done. The 12 buildings on it go too, and 1,400 people move out",
+  );
+  expect(say({ do: "build", type: "coal", at: [7, 8] }, 0, 0, 0)).toBe(
+    "Build: Coal power plant at 7, 8 is taken back, in the week it was done",
+  );
+  const clear: Action = { do: "clear", what: "surface", from: [1, 2], to: [1, 2] };
+  expect(say(clear, 1, 1, 0, 20)).toBe(
+    "Clear: Roads, lots and buildings at 1, 2 is taken back, 1 week after it was done. The building on it goes too. The upkeep for that time, $20, is still owed",
+  );
 });

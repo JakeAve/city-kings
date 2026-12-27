@@ -4,14 +4,21 @@ import {
   type Action,
   type At,
   type City,
+  density,
   newCity,
   pack,
   quote,
+  report,
   RULES,
   step,
+  tileAt,
+  toolOf,
   TOOLS,
   unpack,
+  Use,
 } from "./index";
+import { isOpen } from "./network";
+import { layoutOf, lifeOf } from "./world";
 
 const UNDO: Action = { do: "undo" };
 const TOWN: Action[] = [
@@ -52,17 +59,31 @@ function dice(seed: number) {
   };
 }
 
-test("undoing many random actions of every tool gives back exactly the same city", () => {
-  const city = town();
-  const twin = unpack(pack(city));
-  const roll = dice(1);
+/** What only the player changes. */
+const made = ({ ground, use, kind, heritage, track, powerLine, bus, stops, ...city }: City) =>
+  JSON.stringify([
+    [ground, use, kind, heritage, track, powerLine, bus, stops].map((bytes) => bytes.join("")),
+    city.buildings,
+    city.ferries,
+  ]);
+/** Tries every tool three times in random places, with `between` after each, and undoes a part of it on the way.
+ * After each undo, `look` must say the same as before the action. */
+function play(
+  city: City,
+  seed: number,
+  look: (city: City) => string,
+  between: (roll: (most: number) => number) => void = () => {},
+  check: () => void = () => {},
+) {
+  const roll = dice(seed);
   const worked = new Set<string>();
-  const cities = [pack(city)];
+  const cities = [look(city)];
   const at = (): At => [38 + roll(38), 30 + roll(32)];
   const undo = () => {
-    expect(act(city, UNDO).ok).toBe(true);
+    expect(act(city, UNDO)).toMatchObject({ ok: true });
     cities.pop();
-    expect(pack(city) === cities.at(-1)).toBe(true);
+    expect(look(city) === cities.at(-1)).toBe(true);
+    check();
   };
   for (let n = 0; n < 3 * TOOLS.length; n++) {
     const tool = TOOLS[n % TOOLS.length]!;
@@ -76,26 +97,75 @@ test("undoing many random actions of every tool gives back exactly the same city
     for (let tries = 0; tries < 500 && !quote(city, next).ok; tries++) next = action();
     if (act(city, next).ok) {
       worked.add(tool.name);
-      cities.push(pack(city));
+      cities.push(look(city));
     }
-    while (cities.length > 1 && (cities.length > RULES.undo.most || roll(4) === 0)) undo();
+    between(roll);
+    while (cities.length > 1 && roll(4) === 0) undo();
   }
   while (cities.length > 1) undo();
   expect(TOOLS.map(({ name }) => name).filter((name) => !worked.has(name))).toEqual([]);
   expect(act(city, UNDO).ok).toBe(false);
+}
+
+test("undoing many random actions of every tool gives back exactly the same city", () => {
+  const city = town();
+  const twin = unpack(pack(city));
+  play(city, 1, pack);
   // Also what was worked out from it is as before.
   expect(pack(pass(city, 6)) === pack(pass(twin, 6))).toBe(true);
 });
 
-test("undo takes back clears and big plots with the people and their ways to work", () => {
+/** Everything that people did fits what stands on the map. */
+function isSound(city: City) {
+  const { land } = RULES;
+  const { net, farms, streets } = layoutOf(city);
+  const wrong: string[] = [];
+  const check = (isRight: boolean, what: string, i: number) => {
+    if (!isRight) wrong.push(`${what} at ${i}`);
+  };
+  city.use.forEach((use, i) => {
+    const level = city.level[i]!;
+    if (use >= Use.Homes && use <= Use.Works)
+      check(level <= (city.heritage[i] || land[density(city, i)].top), "too big", i);
+    else if (use !== Use.Farm) check(!level, "a level", i);
+    // Nobody waits a week to look for work or Shops.
+    if (use === Use.Homes && level && streets.door[i]! >= 0)
+      check(city.work.has(2 * i) && city.shop.has(2 * i), "no trips", i);
+  });
+  for (const { tiles } of farms)
+    check(new Set(tiles.map((i) => city.level[i])).size === 1, "half a farm", tiles[0]!);
+  for (const trips of [city.work, city.shop])
+    for (const [key, { count, left, routes }] of trips) {
+      const [home, hasCar] = [key >> 1, key % 2 === 0];
+      check(city.use[home] === Use.Homes && city.level[home]! > 0, "trips of nobody", home);
+      check(count <= land.holds.homes[city.level[home]!]!, "trips of too many", home);
+      const going = routes.reduce((sum, route) => sum + route.count, 0);
+      check(left + going === count, "a wrong sum", home);
+      check(
+        routes.every(({ path }) => isOpen(net, path, hasCar)),
+        "a closed route",
+        home,
+      );
+    }
+  const { shopless, jobless } = lifeOf(city).traffic;
+  for (const part of [shopless, jobless])
+    part.forEach((n, i) => check(n > -1e-4 && n < 1 + 1e-4, "a wrong part", i));
+  if (city.stops.some(Boolean) || city.ferries.length) check(city.fare !== null, "no fare", 0);
+  expect(wrong).toEqual([]);
+}
+
+test("weeks between random actions and their undos leave a sound city", () => {
   const city = town();
-  const before = pack(city);
-  const all: Action = { do: "clear", what: "surface", from: [38, 30], to: [76, 60] };
-  expect(act(city, all).ok).toBe(true);
-  expect(city.work.size).toBe(0);
-  expect(act(city, UNDO).ok).toBe(true);
-  expect(city.work.size).toBeGreaterThan(0);
-  expect(pack(city)).toBe(before);
+  const { week } = city;
+  const pause = (roll: (most: number) => number) => {
+    // All of it within a year.
+    if (roll(3) === 0 && city.week < week + RULES.undo.weeks) step(city);
+  };
+  play(city, 2, made, pause, () => isSound(city));
+  expect(city.week).toBeGreaterThan(week + 20);
+  expect(report(city).people).toBeGreaterThan(0);
+  isSound(pass(city, 6));
+  expect(pack(unpack(pack(city)))).toBe(pack(city));
 });
 
 /** Undo is refused with this reason, and nothing changes. */
@@ -105,32 +175,59 @@ function refuses(city: City, why: string) {
   expect(pack(city)).toBe(before);
 }
 
-test("nothing used for a week gives its price back, or a plant that let homes grow would be free", () => {
+test("what was in use for a year gives its full price back, newest first", () => {
   const city = town(8);
-  for (const action of [
+  const before = made(city);
+  const actions: Action[] = [
     { do: "build", type: "coal", at: [80, 50] },
     { do: "road", kind: "avenue", from: [40, 40], to: [50, 40] },
     { do: "park", from: [80, 60], to: [81, 61] },
-  ] as Action[]) {
-    act(city, action);
-    step(city);
-    refuses(city, "in use");
+    { do: "track", kind: "subway", from: [80, 70], to: [90, 70] },
+    { do: "dredge", from: [90, 80], to: [91, 81] },
+  ];
+  const prices = actions.map((action) => act(city, action).price);
+  pass(city, RULES.undo.weeks);
+  for (const [n, action] of [...actions.entries()].reverse()) {
+    const { funds } = city;
+    expect(act(city, UNDO)).toMatchObject({
+      ok: true,
+      price: -prices[n]!,
+      undoes: { action, weeks: RULES.undo.weeks, owed: 0 },
+    });
+    expect(city.funds).toBeCloseTo(funds + prices[n]!);
   }
+  expect(made(city)).toBe(before);
 });
 
-test("empty lots can be undone later, but not where somebody has built", () => {
-  const city = town(8);
-  act(city, { do: "zone", use: "homes", density: "heavy", from: [100, 80], to: [104, 84] });
-  // A street far from everything, so that `income` changes on the empty lots but nobody comes.
-  pass(city, 5);
-  const { funds } = city;
-  expect(act(city, UNDO)).toMatchObject({ ok: true, price: -25 * RULES.land.heavy.price });
-  expect(city.funds).toBeCloseTo(funds + 25 * RULES.land.heavy.price);
-  expect(city.use[80 * 120 + 100]).toBe(0);
+test("undoing marked land takes the buildings and their people away with it", () => {
+  const city = town();
+  act(city, { do: "zone", use: "homes", density: "medium", from: [52, 31], to: [54, 36] });
+  pass(city, 12);
+  const homes = tileAt(54, 36);
+  const { undoes, price } = quote(city, UNDO);
+  expect(undoes!.lots).toBeGreaterThan(1);
+  expect(price).toBeLessThan(0);
+  const { people } = report(city);
+  act(city, UNDO);
+  expect(people - report(city).people).toBe(undoes!.people);
+  expect([city.use[homes], city.level[homes], city.work.has(2 * homes)]).toEqual([0, 0, false]);
+});
 
-  act(city, { do: "farm", from: [44, 34], to: [54, 36] });
-  pass(city, 3);
-  refuses(city, "has changed at");
+test("undoing a higher density keeps the buildings, as big as the old one allows", () => {
+  const city = town(8);
+  const [from, to]: At[] = [
+    [40, 37],
+    [54, 43],
+  ];
+  act(city, { do: "zone", use: "homes", density: "light", from, to });
+  act(city, { do: "zone", use: "homes", density: "heavy", from, to });
+  // As if they had grown in the weeks since.
+  city.use.forEach((use, i) => use === Use.Homes && (city.level[i] = 5));
+  step(city);
+  expect(act(city, UNDO)).toMatchObject({ ok: true, undoes: { lots: 0 } });
+  const levels = [...city.level].filter((_, i) => city.use[i] === Use.Homes);
+  expect(new Set(levels)).toEqual(new Set([RULES.land.light.top]));
+  isSound(city);
 });
 
 test("clearing for a while and undoing it saves no upkeep", () => {
@@ -161,3 +258,8 @@ test("undo pays back what was paid, also when prices have changed, and skips tax
 });
 
 test("an opened city has nothing to undo", () => refuses(unpack(pack(town(0))), "nothing to undo"));
+
+test("the tool of every action can be found again, to say what undo takes back", () => {
+  for (const tool of TOOLS) expect(toolOf(tool.action([5, 5], [5, 7]))?.name).toBe(tool.name);
+  expect(toolOf({ do: "fare", dollars: 5 })).toBeUndefined();
+});

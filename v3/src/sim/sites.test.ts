@@ -187,7 +187,7 @@ test("a stadium lets people put up with more tax, and fills Shops near it", () =
   expect(busy(city, 58)).toBe(0);
 });
 
-test("a new airport can be undone at once, but not after it was of use", () => {
+test("an airport can be undone at once, and also after it was of use", () => {
   const city = land();
   const { funds } = city;
   mark(city, "airport", [10, 41], [14, 45]);
@@ -195,5 +195,6 @@ test("a new airport can be undone at once, but not after it was of use", () => {
   expect([city.funds, report(city).sites.length]).toEqual([funds, 0]);
   mark(city, "airport", [10, 41], [14, 45]);
   step(city);
-  expect(act(city, { do: "undo" }).why).toContain("in use");
+  const { price } = act(city, { do: "undo" });
+  expect([price, report(city).sites.length]).toEqual([-25 * RULES.land.airport.price, 0]);
 });

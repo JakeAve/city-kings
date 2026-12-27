@@ -61,11 +61,13 @@ test("a lake and an island cost what the quote says, are saved, and undo gives t
 });
 
 test.each([dredge([20, 20], [24, 23]), fill([51, 20], [53, 22])])(
-  "after a week $do can't be undone, or a view would be free",
+  "$do can be undone weeks later",
   (action) => {
     const city = start(RIVER, [action]);
+    const { ground } = start(RIVER);
     step(city);
-    refuses(city, { do: "undo" }, "Dredge it or fill it again");
+    expect(act(city, { do: "undo" }).ok).toBe(true);
+    expect(city.ground).toEqual(ground);
   },
 );
 

@@ -29,7 +29,7 @@ import { type Harvest, percentOf } from "./farms";
 import { type RideInfo, rideOn } from "./lines";
 import { RUNS } from "./business";
 import { type Books, booksOf, dollarsAt, taxFrom } from "./money";
-import { nextSize } from "./needs";
+import { nextSize, shoplessWords } from "./needs";
 import { layerOf, Layer, RIDES, tileOf } from "./network";
 import { POWER, powerFrom } from "./power";
 import { count, floodFrom, parkReach, tilesOf } from "./sites";
@@ -271,6 +271,16 @@ export function explain(city: City, tile: number): Explain {
   const next = canGrow ? checksFor(city, rules, layout, life, totals, tile, limit) : [];
   const problem =
     isHome && street >= 0 ? workProblemOf(city, rules, layout, traffic, street) : null;
+  const lacksShoppers =
+    use === Use.Shops && !city.level[tile] && next.find(({ ok }) => !ok)?.need === "shoppers";
+  const shopless = lacksShoppers ? shoplessWords(city, rules, traffic) : null;
+  const needs =
+    answer.farm && street >= 0
+      ? farmNeeds(answer.farm)
+      : nextSize(city, rules, tile, next, problem, {
+          power: power?.lack.why,
+          water: water?.lack.why,
+        });
   answer.lot = {
     density: use === Use.Farm ? null : density(city, tile),
     level: city.level[tile]!,
@@ -284,13 +294,7 @@ export function explain(city: City, tile: number): Explain {
     putsUp,
     tax: rateOf(city, tile),
     next,
-    needs:
-      answer.farm && street >= 0
-        ? farmNeeds(answer.farm)
-        : nextSize(city, rules, tile, next, problem, {
-            power: power?.lack.why,
-            water: water?.lack.why,
-          }),
+    needs: shopless ? `${needs}. ${shopless}` : needs,
     crime: surroundings.crime[tile]!,
     pollution: surroundings.pollution[tile]!,
   };
