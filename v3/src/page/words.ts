@@ -2,7 +2,7 @@ import { type Explain, heldBack, MINUTE, type Riders, SIZE, xOf, yOf } from "../
 
 // Turns the engine's own names and numbers into text, so that new ones show up by themselves.
 
-/** Names that say too little by themselves. All others are only split into words. */
+/** Things whose name says too little by itself. All others are only split into words. */
 const PLAIN: Record<string, string> = {
   coal: "Coal power plant",
   gas: "Gas power plant",
@@ -31,6 +31,19 @@ const PLAIN: Record<string, string> = {
   low: "Low income",
   middle: "Middle income",
   high: "High income",
+
+  // What keeps people from work.
+  noJobs: "No job is open",
+  nothingOpen: "Nothing is open",
+  noWay: "No way leads there",
+  noStop: "No stop is near",
+  tooFar: "Too far away",
+  crowded: "Traffic is too slow",
+  bridgeFull: "A full bridge is in the way",
+  streetsFull: "Full streets are in the way",
+};
+/** Names of numbers in a report or a tile. Not for rules, where the same name can mean something else. */
+const LABELS: Record<string, string> = {
   is: "What is here",
   on: "Has it",
   lack: "What is wrong",
@@ -40,7 +53,6 @@ const PLAIN: Record<string, string> = {
   dry: "Lots without water",
   waiting: "Lots that wait only for this",
   idle: "Made for nobody",
-  filled: "Jobs taken",
   putsUp: "Highest tax they accept, %",
   valueParts: "Land value moves toward this sum",
   next: "Checks for the next level",
@@ -56,20 +68,9 @@ const PLAIN: Record<string, string> = {
   full: "Full tiles",
   fullest: "Fullest, where 1 is full",
   path: "To",
-
-  // What keeps people from work.
-  noJobs: "No job is open",
-  nothingOpen: "Nothing is open",
-  noWay: "No way leads there",
-  noStop: "No stop is near",
-  tooFar: "Too far away",
-  crowded: "Traffic is too slow",
-  bridgeFull: "A full bridge is in the way",
-  streetsFull: "Full streets are in the way",
 };
 export type Reason = Parameters<typeof heldBack>[1];
-/** What stops lots from growing. */
-export const REASONS: Record<Reason, string> = {
+const REASONS: Partial<Record<Reason, string>> = {
   density: "As big as their density allows",
   heritage: "Heritage sites keep their size",
   tax: "The tax is too high",
@@ -87,6 +88,8 @@ export const REASONS: Record<Reason, string> = {
   growing: "Nothing, they have all they need",
   noStreet: "No street near",
 };
+/** What stops lots from growing. */
+export const reasonWords = (reason: Reason) => REASONS[reason] ?? words(reason);
 /** What the numbers of a map layer mean, where "pale is 0" isn't enough. */
 export const LEGENDS: Record<string, string> = {
   traffic: "1 is a full road.",
@@ -136,6 +139,8 @@ export function outlook(funds: number, net: number, monthsLeft: number | null): 
 
 /** Longer lists are only counted, such as every home that uses a road. */
 const LONGEST_LIST = 12;
+/** The name of a number in a report or a tile. */
+export const label = (name: string) => LABELS[name] ?? words(name);
 const place = (tile: number) => `${xOf(tile)}, ${yOf(tile)}`;
 /** Numbers that only the engine needs. */
 export const HIDDEN = ["tile", "id"];

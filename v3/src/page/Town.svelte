@@ -28,7 +28,7 @@
     number,
     outlook,
     type Reason,
-    REASONS,
+    reasonWords,
     signed,
     tileWords,
     words,
@@ -209,7 +209,7 @@
           <option value="">City</option>
           {#each names as name (name)}<option value={name}>{words(name)}</option>{/each}
           {#each reasons as [reason, lots] (reason)}
-            <option value={WAITS + reason}>Lots: {REASONS[reason]}, {number(lots)}</option>
+            <option value={WAITS + reason}>Lots: {reasonWords(reason)}, {number(lots)}</option>
           {/each}
         </select>
       </label>
@@ -275,7 +275,7 @@
       <ul>
         {#each reasons as [reason, lots] (reason)}
           <li>
-            {REASONS[reason]}: {number(lots)} lots
+            {reasonWords(reason)}: {number(lots)} lots
             <button onclick={() => (layer = WAITS + reason)}>Show</button>
           </li>
         {/each}
