@@ -55,6 +55,8 @@ const EVERYTHING: Action[] = [
   { do: "build", type: "gas", at: [72, 36] },
   { do: "build", type: "wind", at: [76, 36] },
   { do: "build", type: "pump", at: [57, 56] },
+  { do: "build", type: "tower", at: [20, 20] },
+  { do: "build", type: "treatment", at: [24, 20] },
   { do: "build", type: "police1", at: [47, 45] },
   { do: "build", type: "fire2", at: [50, 44] },
   { do: "build", type: "stadium1", at: [47, 33] },

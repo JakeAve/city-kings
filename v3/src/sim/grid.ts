@@ -176,8 +176,16 @@ export function shareOut(
 export const supplyOf = (grid: Grid, shares: Shares, lot: number): Supply =>
   shares.nets[grid.uses[lot]!] ?? { makes: 0, uses: 0 };
 
-/** The shortest way to join each network without a source to one that has one, over tiles that are `open`. */
-export function gapsOf(grid: Grid, open: (i: number) => boolean): Map<number, Gap> {
+/**
+ * The shortest way to join each network without a source to one that has one, over tiles that are `open`. It never turns
+ * on a `straight` tile.
+ * ponytail: each tile is reached one way only, so a crossing behind another one can be missed. Bridge lengths aren't checked.
+ */
+export function gapsOf(
+  grid: Grid,
+  open: (i: number) => boolean,
+  straight: (i: number) => boolean = () => false,
+): Map<number, Gap> {
   const { net, near, fed } = grid;
   const from = new Int32Array(SIZE).fill(-1);
   const queue: number[] = [];
@@ -188,7 +196,7 @@ export function gapsOf(grid: Grid, open: (i: number) => boolean): Map<number, Ga
     }
   // A tile near a source needs nothing between them.
   for (let i = 0; i < SIZE; i++)
-    if (from[i] === -1 && near[i]! >= 0 && open(i)) {
+    if (from[i] === -1 && near[i]! >= 0 && open(i) && !straight(i)) {
       from[i] = i;
       queue.push(i);
     }
@@ -205,6 +213,7 @@ export function gapsOf(grid: Grid, open: (i: number) => boolean): Map<number, Ga
     }
     beside(i, (next) => {
       if (from[next] !== -1 || (net[next] === -1 && !open(next))) return;
+      if (straight(i) && next - i !== i - from[i]!) return;
       from[next] = i;
       queue.push(next);
     });

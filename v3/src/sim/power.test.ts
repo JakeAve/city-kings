@@ -36,8 +36,8 @@ test("each joined part has its own power, and never grows past it", () => {
     }
   }
   const { networks } = power(city);
-  const small = networks.find(({ plants }) => plants[0] === "wind")!;
-  const big = networks.find(({ plants }) => plants[0] === "coal")!;
+  const small = networks.find(({ sources }) => sources[0] === "wind")!;
+  const big = networks.find(({ sources }) => sources[0] === "coal")!;
   expect(small).toMatchObject({ makes: 30, uses: 30 });
   expect(small.waiting).toBeGreaterThan(20);
   expect(big.uses).toBeGreaterThan(60);

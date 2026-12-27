@@ -9,6 +9,8 @@ export const buildings = {
   waste: { size: 3, price: 3_000, upkeep: 40, pollution: 2 },
   biogas: { size: 2, price: 900, upkeep: 25, pollution: 0.5 },
   pump: { size: 2, price: 400, upkeep: 20, pollution: 0 },
+  tower: { size: 2, price: 300, upkeep: 15, pollution: 0 },
+  treatment: { size: 3, price: 2_000, upkeep: 80, pollution: 0 },
   police1: { size: 2, price: 250, upkeep: 60, pollution: 0 },
   police2: { size: 3, price: 500, upkeep: 100, pollution: 0 },
   police3: { size: 4, price: 1_200, upkeep: 200, pollution: 0 },

@@ -29,12 +29,14 @@ import { RUNS } from "./business";
 import { type Books, booksOf, dollarsAt } from "./money";
 import { nextSize } from "./needs";
 import { layerOf, Layer, tileOf } from "./network";
-import { powerAt, powerFrom, type PowerHere } from "./power";
+import { POWER, powerFrom } from "./power";
 import { count, floodFrom, parkReach, tilesOf } from "./sites";
 import { isRoad, roadUpkeep, streetsBy } from "./roads";
+import { supplyAt, type SupplyHere } from "./supply";
 import { trackKind } from "./transit";
 import { sizeOf, type WorkProblem, workProblemOf } from "./trips";
 import { type ValueParts, valueParts } from "./value";
+import { WATER, type WaterFrom, waterFrom } from "./water";
 import { layoutOf, lifeOf, rulesOf } from "./world";
 
 const NAMES = {
@@ -75,7 +77,11 @@ export interface Explain {
   };
   building?: { type: BuildingType; x: number; y: number; makesPower?: number };
   /** On every road, line and plant that carries power, and on every lot. */
-  power?: PowerHere;
+  power?: SupplyHere;
+  /** On every road and pump that carries water, and on every lot. */
+  water?: SupplyHere;
+  /** What a pump or tower gives, and why it isn't more. */
+  givesWater?: WaterFrom;
   /** Police and fire: with more people in reach than it serves, it works only for this share. */
   station?: { reach: number; serves: number; people: number; works: number };
   /** An airport or seaport. What it brings and costs is shared out over its tiles. */
@@ -163,12 +169,16 @@ export function explain(city: City, tile: number): Explain {
     answer.building = { ...building };
     const makesPower = powerFrom(city, rules, life, building);
     if (makesPower !== undefined) answer.building.makesPower = makesPower;
+    const givesWater = waterFrom(city, rules, life, building);
+    if (givesWater) answer.givesWater = givesWater;
   }
   if (building ?? site) answer.books = booksOf(city, rules, layout, life, (building ?? site)!);
   const isAnyLot = use >= Use.Homes && use <= Use.Farm;
   const totals = totalsOf(city, rules, layout, life);
-  if (isAnyLot || layout.power.net[tile]! >= 0)
-    answer.power = powerAt(city, layout, totals.power, tile);
+  const power = supplyAt(city, POWER, layout.power, totals.power, tile);
+  if (power) answer.power = power;
+  const water = supplyAt(city, WATER, layout.water, totals.water, tile);
+  if (water) answer.water = water;
   const station = surroundings.cover.stations.find((each) => each.building === building);
   if (station) {
     const { reach, serves, people } = station;
@@ -216,7 +226,10 @@ export function explain(city: City, tile: number): Explain {
     needs:
       use === Use.Farm && street >= 0
         ? "A field doesn't grow bigger"
-        : nextSize(city, rules, tile, next, problem, answer.power?.lack.why),
+        : nextSize(city, rules, tile, next, problem, {
+            power: power?.lack.why,
+            water: water?.lack.why,
+          }),
     crime: surroundings.crime[tile]!,
     pollution: surroundings.pollution[tile]!,
   };

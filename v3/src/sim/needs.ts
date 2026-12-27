@@ -23,12 +23,17 @@ export function nextSize(
   i: number,
   checks: readonly Check[],
   problem: WorkProblem | null,
-  /** What the power story says about this place. */
-  noPower?: string | null,
+  /** Why this place has too little power or water. */
+  lacks: { power?: string | null; water?: string | null },
 ): string {
   const { growth, roads, trips, land } = rules;
   const next = city.level[i]! + 1;
   const isHome = city.use[i] === Use.Homes;
+  const supply = (kind: "power" | "water") => (has: number, needs: number) => {
+    const more = needs > 0 ? `${needs} more ${kind}` : kind;
+    const why = lacks[kind];
+    return why ? `${more}. ${why}` : `${more}, and ${down(Math.max(0, has))} is left`;
+  };
   const words: Record<Exclude<Need, "density">, (has: number, needs: number) => string> = {
     tax: (has, needs) => `a tax under ${down(needs)}%, and it is ${up(has)}%`,
     landValue: (has, needs) => `a land value of ${up(needs)}, and it is ${down(has)}`,
@@ -50,11 +55,8 @@ export function nextSize(
       isHome
         ? `more jobs: the city has ${has} people, and enough jobs for ${Math.floor(needs)}`
         : `more people: Shops and Works have ${has} jobs, and there are people for ${Math.floor(needs)}`,
-    power: (has, needs) => {
-      const more = needs > 0 ? `${needs} more power` : "power";
-      return noPower ? `${more}. ${noPower}` : `${more}, and ${down(Math.max(0, has))} is left`;
-    },
-    water: (has, needs) => `${needs} more water, and ${down(Math.max(0, has))} is left`,
+    power: supply("power"),
+    water: supply("water"),
   };
   const failed = checks.find((check) => !check.ok);
   if (!checks.length) return `It needs a street within ${roads.reach} tiles`;
