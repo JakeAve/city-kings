@@ -5,7 +5,7 @@ export const trips = {
   /** The part of the people who go shopping each day. */
   shoppers: 0.5,
   /** Shops can serve this many shoppers a job at least, or this much more than there are shoppers. */
-  shoppersPerJob: 1.2,
+  shoppersPerJob: 0.9,
   spareCounters: 1.1,
   /** The part of the homes that look again each week. */
   lookAgain: 0.25,

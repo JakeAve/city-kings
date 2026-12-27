@@ -248,7 +248,8 @@ test("lots that say they are growing do grow, and the others say what is missing
     { do: "zone", use: "works", density: "light", from: [71, 37], to: [76, 43] },
     { do: "zone", use: "shops", density: "light", from: [77, 37], to: [90, 43] },
   ]);
-  weeks(city, 60);
+  // Early, because it settles within a few weeks.
+  weeks(city, 4);
   const isLot = (use: number) => use === Use.Homes || use === Use.Shops || use === Use.Works;
   const lots = [...city.use.keys()].filter((i) => isLot(city.use[i]!));
   // An empty Shop opens where there is none, and then its neighbors wait for shoppers. So it is the street that grows.
@@ -272,7 +273,7 @@ test("lots that say they are growing do grow, and the others say what is missing
     asked += streets.size;
     grew += ups.size;
   }
-  expect(said).toBeGreaterThan(0);
+  expect(said).toBeGreaterThan(20);
   expect(said / (6 * lots.length)).toBeLessThan(0.1);
   expect(grew / asked).toBeGreaterThan(0.7);
   expect(

@@ -7,7 +7,7 @@ export const growth = {
   },
   worksScore: 80,
   /** The chance each week that a lot with everything it needs grows, and that one in trouble shrinks. */
-  grow: 0.1,
+  grow: 0.13,
   shrink: 0.04,
   /** A building stays until it is this far under what its level needs. */
   slack: 8,
@@ -18,7 +18,7 @@ export const growth = {
   joblessLeave: 0.45,
   /** Shops and Works grow when this full of workers and shoppers, and shrink when emptier than the second pair. */
   workersGrow: 0.85,
-  shoppersGrow: 0.6,
+  shoppersGrow: 0.5,
   workersLeave: 0.5,
   shoppersLeave: 0.25,
   /** From this level on a lot needs fire cover, and from the other a paved road. */
