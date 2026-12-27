@@ -4,6 +4,7 @@ import type { City } from "./city";
 import { type Surroundings, surroundingsOf } from "./surroundings";
 import { buildNetwork, Links, type Network } from "./network";
 import { linkRoads, type Streets, streetsOf } from "./roads";
+import { type Site, sitesOf } from "./sites";
 import { linkTransit } from "./transit";
 import { countTrips, keepOpenRoutes, linkFeet, type Traffic } from "./trips";
 import { type Scenery, sceneryOf } from "./value";
@@ -12,6 +13,7 @@ import { type Scenery, sceneryOf } from "./value";
 export interface Layout {
   streets: Streets;
   scenery: Scenery;
+  sites: Site[];
   firms: Firm[];
   net: Network;
 }
@@ -47,11 +49,13 @@ export function layoutOf(city: City): Layout {
   linkFeet(city, rules, links);
   linkTransit(city, rules, links);
   const net = buildNetwork(links, rules.trips.jam);
+  const sites = sitesOf(city, rules);
   world.layout = {
     streets,
     net,
     scenery: sceneryOf(city, rules),
-    firms: findFirms(city, rules),
+    sites,
+    firms: findFirms(city, rules, sites),
   };
   keepOpenRoutes(city, world.layout);
   return world.layout;

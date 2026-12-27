@@ -41,12 +41,13 @@
     const month = Math.floor((city.week % WEEKS_A_YEAR) / WEEKS_A_MONTH) + 1;
     return `Year ${year}, month ${month}, week ${(city.week % WEEKS_A_MONTH) + 1}`;
   });
-  const costs = ({ ok, price, upkeep, why }: Quote) =>
-    ok
-      ? `${price < 0 ? `${dollars(-price)} back` : `${dollars(price)} now`}, ${signed(upkeep)} upkeep a month`
-      : (why ?? "");
+  const costs = ({ ok, price, upkeep, why, fits }: Quote) => {
+    const now = price < 0 ? `${dollars(-price)} back` : `${dollars(price)} now`;
+    const main = ok ? `${now}, ${signed(upkeep)} upkeep a month` : why;
+    return [main, fits].filter(Boolean).join(". ");
+  };
   const done = (answer: Quote) =>
-    void (said = answer.ok ? `Done: ${costs(answer)}` : `Not done. ${answer.why}`);
+    void (said = answer.ok ? `Done: ${costs(answer)}` : `Not done. ${costs(answer)}`);
 
   const undo = () => done(game.act({ do: "undo" }));
   function key(event: KeyboardEvent) {

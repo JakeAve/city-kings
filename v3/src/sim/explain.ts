@@ -20,8 +20,10 @@ import {
 import { type Check, checksFor, isLot, totalsOf } from "./growth";
 import { putUpOf, rateOf, type PutUp } from "./income";
 import { buildingAt } from "./land";
+import { RUNS } from "./business";
 import { jobTax, taxFrom, ticket, tileUpkeep } from "./money";
 import { layerOf, Layer, tileOf } from "./network";
+import { count, floodFrom, parkReach, tilesOf } from "./sites";
 import { trackKind } from "./transit";
 import { sizeOf } from "./trips";
 import { type ValueParts, valueParts } from "./value";
@@ -36,6 +38,8 @@ const NAMES = {
   [Use.Farm]: "farm",
   [Use.Park]: "park",
   [Use.Building]: "building",
+  [Use.Airport]: "airport",
+  [Use.Seaport]: "seaport",
 } as const;
 
 export interface Explain {
@@ -59,6 +63,22 @@ export interface Explain {
     homes: number[];
   };
   building?: { type: BuildingType; x: number; y: number };
+  /** Police and fire: with more people in reach than it serves, it works only for this share. */
+  station?: { reach: number; serves: number; people: number; works: number };
+  /** An airport or seaport. What it brings and costs is shared out over its tiles. */
+  site?: {
+    /** What stands on this tile, such as a runway. */
+    part: string | null;
+    tiles: number;
+    holds: string;
+    /** Flights or jobs' goods a day. */
+    serves: number;
+    /** What there is no room for, before it can hold more. */
+    short: string;
+    blocked: number;
+    street: number;
+  };
+  park?: { tiles: number; reach: number };
   lot?: {
     density: Density | null;
     level: number;
@@ -126,6 +146,34 @@ export function explain(city: City, tile: number): Explain {
       const visitors = served * share * ticket(city, rules, firm.business);
       answer.brings += (visitors + jobTax(city, rules, life, firm)) / 12;
     }
+  }
+  const station = surroundings.cover.stations.find((each) => each.building === building);
+  if (station) {
+    const { reach, serves, people } = station;
+    answer.station = { reach, serves, people, works: Math.min(1, serves / Math.max(1, people)) };
+  }
+  const site = layout.sites.find((each) => each.tiles.includes(tile));
+  if (site) {
+    const kind = RUNS[site.zone];
+    const { served, can } = businesses.trade[kind];
+    const serves = site.works * rules.business.sizes[kind].serves;
+    const firm = layout.firms.find((each) => each.site === site);
+    const visitors = serves ? ((served * serves) / can) * ticket(city, rules, kind) : 0;
+    const tax = firm ? jobTax(city, rules, life, firm) : 0;
+    answer.brings += (visitors + tax) / 12 / site.tiles.length;
+    answer.site = {
+      part: site.parts.find((part) => tilesOf(part).includes(tile))?.name ?? null,
+      tiles: site.tiles.length,
+      holds: count(site.units, kind),
+      serves,
+      short: site.short,
+      blocked: site.blocked,
+      street: site.door,
+    };
+  }
+  if (use === Use.Park) {
+    const tiles = floodFrom([tile], (i) => city.use[i] === Use.Park).size;
+    answer.park = { tiles, reach: parkReach(rules, tiles) };
   }
   if (use < Use.Homes || use > Use.Farm) return answer;
 

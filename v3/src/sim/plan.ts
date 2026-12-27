@@ -7,6 +7,8 @@ export interface Plan {
   /** Change in dollars a year. */
   upkeep: number;
   why: string | null;
+  /** What will stand on the land. */
+  fits?: string;
   apply: () => void;
 }
 export const refuse = (why: string): Plan => ({ price: 0, upkeep: 0, why, apply: () => {} });
@@ -30,9 +32,21 @@ export function area(from: At, to: At): number[] | null {
   return tiles;
 }
 
+/** Marked land that costs money by the tile. */
+const FIELDS = {
+  [Use.Farm]: "farm",
+  [Use.Park]: "park",
+  [Use.Airport]: "airport",
+  [Use.Seaport]: "seaport",
+} as const;
+export type Field = (typeof FIELDS)[keyof typeof FIELDS];
+export const fieldOn = (city: City, i: number): Field | undefined =>
+  FIELDS[city.use[i] as keyof typeof FIELDS];
 /** Upkeep of a field, which goes when something else is built there. */
-export const fieldUpkeep = (city: City, rules: Rules, i: number) =>
-  city.use[i] === Use.Farm ? rules.land.farm.upkeep : 0;
+export function fieldUpkeep(city: City, rules: Rules, i: number): number {
+  const field = fieldOn(city, i);
+  return field ? rules.land[field].upkeep : 0;
+}
 
 /** Takes away what stands on a tile, but not its tracks. */
 export function wipe(city: City, i: number) {

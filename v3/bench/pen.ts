@@ -21,7 +21,13 @@ import {
   yOf,
 } from "../src/sim/index";
 
-export type Lot = "homes" | "shops" | "works" | "farm" | "park";
+export type Lot = "homes" | "shops" | "works" | "farm" | "park" | "airport" | "seaport";
+/** What `put` finds a place for: a building, or square land for one runway or one pier. */
+export type Thing = BuildingType | "runway" | "pier";
+export const PLOTS = {
+  runway: { do: "airport", size: 6 },
+  pier: { do: "seaport", size: 4 },
+} as const;
 /** What is on a lot of a block, and its density. Null leaves it empty. */
 export type LotKind = readonly [Lot, Density?] | null;
 const USES = {
@@ -30,6 +36,8 @@ const USES = {
   works: Use.Works,
   farm: Use.Farm,
   park: Use.Park,
+  airport: Use.Airport,
+  seaport: Use.Seaport,
 } as const;
 const LOTS = Object.keys(USES) as Lot[];
 /** Streets are this far apart in a grid. */
@@ -105,8 +113,9 @@ export class Pen {
   }
 
   /** A building at the free spot nearest to x, y. */
-  put(type: BuildingType, x: number, y: number) {
-    const { size } = RULES.buildings[type];
+  put(type: Thing, x: number, y: number) {
+    const plot = type === "runway" || type === "pier" ? PLOTS[type] : null;
+    const size = plot?.size ?? RULES.buildings[type as BuildingType].size;
     let best: At | null = null;
     // Farther than this and the plan is wrong.
     let nearest = 20 ** 2 + 1;
@@ -124,9 +133,12 @@ export class Pen {
       this.use[i] = Use.Building;
       this.kind[i] = 0;
     }
-    this.built.push({ do: "build", type, at: best });
+    const [left, top] = best;
+    const end: At = [left + size - 1, top + size - 1];
+    if (plot) this.built.push({ do: plot.do, from: best, to: end });
+    else this.built.push({ do: "build", type: type as BuildingType, at: best });
   }
-  private fits(type: BuildingType, size: number, left: number, top: number) {
+  private fits(type: Thing, size: number, left: number, top: number) {
     const isDam = type === "hydro";
     for (let y = top; y < top + size; y++)
       for (let x = left; x < left + size; x++) {
@@ -171,7 +183,8 @@ export class Pen {
       const line = { from: atOf(from), to: atOf(i - 1) };
       if (use === Use.Road) land.push({ do: "road", kind: ROAD_KINDS[kind - 1]!, ...line });
       const lot = LOTS.find((each) => USES[each] === use);
-      if (lot === "farm" || lot === "park") land.push({ do: lot, ...line });
+      if (lot && lot !== "homes" && lot !== "shops" && lot !== "works")
+        land.push({ do: lot, ...line });
       else if (lot) land.push({ do: "zone", use: lot, density: DENSITIES[kind - 1]!, ...line });
     }
     const stations = [...this.stations].map((i): Action => ({ do: "station", at: atOf(i) }));
