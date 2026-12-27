@@ -332,8 +332,8 @@ export function shoppersNear(
   if (!near) {
     let [people, jobs] = [0, 0];
     const later = traffic.shopJobs ? undefined : waiting?.();
-    const door = node(Layer.Foot, street);
-    comersTo(net, door, true, rules.trips.shopMinutes * MINUTE, Infinity, (at) => {
+    const [door, limit] = [node(Layer.Foot, street), Math.round(rules.trips.shopMinutes * MINUTE)];
+    comersTo(net, door, true, limit, Infinity, (at) => {
       if (layerOf(at) !== Layer.Foot) return 0;
       people += traffic.livesAt[tileOf(at)]! + (later?.get(at) ?? 0);
       jobs += traffic.countersAt[tileOf(at)]!;
