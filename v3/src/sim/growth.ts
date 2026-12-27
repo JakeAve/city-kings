@@ -178,9 +178,11 @@ function checksAs(
       atLeast(
         "workers",
         traffic.staffed[door]!,
-        level || isOffice ? growth.workersGrow : growth.workersLeave,
+        level || (isOffice && traffic.lotJobsAt[door]) ? growth.workersGrow : growth.workersLeave,
       );
-    else if (!isQuick) atLeast("workers", first("work", growth.workersGrow), growth.workersGrow);
+    // That the few jobs of a bus stop are taken doesn't say that anybody would come to work in a Shop.
+    if (!level && !traffic.lotJobsAt[door] && !isQuick)
+      atLeast("workers", first("work", growth.workersGrow), growth.workersGrow);
     if (use === Use.Shops && !isOffice) {
       const visitors = businesses.visitors[i]!;
       if (level || traffic.countersAt[door])

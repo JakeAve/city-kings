@@ -17,6 +17,7 @@ import type { Visitors } from "./visitors";
 import { type FootProblem, footProblems } from "./withoutCar";
 import { layoutOf, lifeOf, rulesOf } from "./world";
 
+type Workplace = "shops" | "offices" | "works" | "farms" | "city" | "businesses" | "beyondMap";
 /** The whole city in numbers. Shares are from 0 to 1. */
 export interface Report {
   week: number;
@@ -33,7 +34,10 @@ export interface Report {
   /** The highest tax rate people put up with, on average. */
   putsUp: Record<Income, number>;
   jobs: number;
-  filled: { shops: number; offices: number; works: number; farms: number };
+  /** Jobs that are taken: on lots, for the city, in stadiums, airports and seaports, and beyond the map. */
+  filled: Record<Workplace, number>;
+  /** The share of everyone with a job who works there. */
+  worksAt: Record<Workplace, number>;
   jobless: number;
   shopless: number;
   /** The shares of them without a job and without a Shop, and how many have no job for which reason. */
@@ -103,13 +107,16 @@ export function report(city: City): Report {
   const budget = budgetOf(city, rules, layout, life);
   const incomes = { low: 0, middle: 0, high: 0 };
   const putsUp = { low: 0, middle: 0, high: 0 };
-  const filled = { shops: 0, offices: 0, works: 0, farms: 0 };
+  const filled = { shops: 0, offices: 0, works: 0, farms: 0, city: 0, businesses: 0, beyondMap: 0 };
   const heldBack: Report["heldBack"] = {};
   const noWork = Object.fromEntries(WORK_PROBLEMS.map((name) => [name, 0])) as Report["noWork"];
   const levels = rules.land.holds.homes.map(() => 0);
   const waiting = { power: [] as number[], water: [] as number[] };
   let [landValue, crime, pollution, bare] = [0, 0, 0, 0];
 
+  for (const { building, stop, business, door, jobs } of layout.firms)
+    filled[business ? "businesses" : building || stop !== undefined ? "city" : "beyondMap"] +=
+      jobs * traffic.staffed[door]!;
   const inReach = new Set(lots);
   city.use.forEach((use, i) => {
     if (isLot(use) && !inReach.has(i)) heldBack.noStreet = (heldBack.noStreet ?? 0) + 1;
@@ -149,6 +156,10 @@ export function report(city: City): Report {
   for (const income of ["low", "middle", "high"] as const)
     putsUp[income] /= Math.max(1, incomes[income]);
 
+  const working = Object.values(filled).reduce((sum, n) => sum + n, 0);
+  const worksAt = Object.fromEntries(
+    Object.entries(filled).map(([name, n]) => [name, n / Math.max(1, working)]),
+  ) as Report["worksAt"];
   const trips = [...city.work.values()].flatMap((trip) =>
     trip.routes.map(({ time, count }): [number, number] => [time / MINUTE, count]),
   );
@@ -178,6 +189,7 @@ export function report(city: City): Report {
     putsUp,
     jobs: traffic.jobs,
     filled,
+    worksAt,
     jobless: traffic.joblessPeople / people,
     shopless: traffic.shoplessPeople / Math.max(1, people * rules.trips.shoppers),
     withoutCar: {

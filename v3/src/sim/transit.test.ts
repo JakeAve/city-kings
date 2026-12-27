@@ -205,6 +205,8 @@ const BANKS: Action[] = [
   { do: "build", type: "gas", at: [62, 56] },
 ];
 const FERRY: Action = { do: "ferry", from: [50, 45], to: [50, 54] };
+/** So that nobody works on the bank where they live. */
+const WORKS_ONLY: RuleChanges = { cityJobs: { gas: 0, busStop: 0, dock: 0 } };
 /** One bus along the homes that turns to the dock, and one from the other dock along the Works. */
 const BUSES: Action[] = [
   { do: "bus", from: [40, 40], to: [50, 40] },
@@ -215,7 +217,7 @@ const BUSES: Action[] = [
 
 test("a town grows by ferry, and people change between bus and ferry in one trip for one fare", () => {
   const apart = weeks(build(RIVER, BANKS), 40);
-  const city = weeks(build(RIVER, [...BANKS, FERRY, ...BUSES]), 40);
+  const city = weeks(build(RIVER, [...BANKS, FERRY, ...BUSES], WORKS_ONLY), 40);
   const now = report(city);
   expect(now.people).toBeGreaterThan(2 * report(apart).people);
   const ferry = now.lines.find(({ kind }) => kind === "ferry")!;

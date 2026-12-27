@@ -22,6 +22,31 @@ export const buildings = {
   stadium3: { size: 6, price: 9_600, upkeep: 700, pollution: 0 },
 };
 /**
+ * Jobs that the city pays: its upkeep stands for their pay. For each building, station, bus stop (its drivers) and ferry
+ * dock. What isn't here has none, such as parks, wind mills and water towers. Stadiums, airports and seaports are in
+ * `business`.
+ */
+export const cityJobs = {
+  coal: 150,
+  gas: 60,
+  nuclear: 400,
+  solar: 10,
+  hydro: 40,
+  waste: 60,
+  biogas: 15,
+  pump: 10,
+  treatment: 40,
+  police1: 40,
+  police2: 100,
+  police3: 250,
+  fire1: 30,
+  fire2: 80,
+  fire3: 200,
+  station: 20,
+  busStop: 3,
+  dock: 10,
+};
+/**
  * Pumps and piers need water within `reach` tiles. For a pump or a dam it is one piece of at least `least` tiles, as all
  * water of a new map is, so that a hole in the ground is no river.
  */

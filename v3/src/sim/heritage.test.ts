@@ -112,15 +112,15 @@ test("no tool changes a heritage site, also when it is empty", () => {
 test("a mark can be undone later, but not onto a building that has grown", () => {
   const city = town();
   act(city, mark(true));
-  const kept = sizes(city);
   pass(city, 3);
   expect(act(city, { do: "undo" }).ok).toBe(true);
   expect(sizes(city)).toEqual([]);
 
   act(city, mark(true));
+  const kept = sizes(city);
   act(city, mark(false));
   expect(act(city, { do: "undo" }).ok).toBe(true);
-  expect(sizes(city).length).toBeGreaterThanOrEqual(kept.length);
+  expect(sizes(city)).toEqual(kept);
   act(city, mark(false));
   pass(city, 30);
   expect(act(city, { do: "undo" }).why).toContain("has changed at");
