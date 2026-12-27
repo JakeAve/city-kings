@@ -7,7 +7,7 @@ import type { Layout, Life } from "./world";
 
 /** What you can ride without changing. */
 export interface Line {
-  /** From where it runs, so a new line never renames another. */
+  /** For people, from where it runs. Only a second line in the same row or column can change it, so it is no key. */
   name: string;
   rail: number;
   subway: number;
