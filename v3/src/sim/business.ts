@@ -104,7 +104,8 @@ export function runBusinesses(
   const visitors = new Float32Array(SIZE).fill(flownIn);
   const { fans } = rules.business;
   for (const building of city.buildings.filter(isStadium)) {
-    const served = (trade.stadium.served * sizes[building.type as Size].serves) / trade.stadium.can;
+    const share = sizes[building.type as Size].serves / Math.max(1, trade.stadium.can);
+    const served = trade.stadium.served * share;
     const { size } = rules.buildings[building.type];
     const near = streets.lots.filter(
       (i) =>

@@ -9,10 +9,13 @@ import {
   quote,
   report,
   RULES,
+  step,
   tileAt,
+  Use,
   WIDTH,
 } from "./index";
 import { fill, tilesOf } from "./sites";
+import { lifeOf } from "./world";
 
 /** Land with a street along row 40, and maybe a river from edge to edge below row 60. */
 function land(hasRiver = false): City {
@@ -119,4 +122,67 @@ test("parts never overlap or leave their land, one part can serve many units, an
     expect(units).toBeGreaterThan(500);
     expect(parts.filter(({ name }) => name === "house").length).toBe(Math.ceil(units / 12));
   }
+});
+
+test("rules that make no sense don't stop the game", () => {
+  const city = land();
+  const runway = { long: 0, wide: 0, serves: 0 };
+  act(city, { do: "rules", changes: { sites: { airport: { runway } } } });
+  mark(city, "airport", [10, 41], [20, 50]);
+  expect(Number.isFinite(report(city).businesses.runway.can)).toBe(true);
+});
+
+/** The part of its work that a station can do in the middle of homes this many tiles to each side. */
+function share(side: number, type: "police1" | "police3" | "fire1" | "fire3") {
+  const city = newCity({ name: "Test", seed: 1, map: "empty", funds: 1e6 });
+  for (let y = 50 - side; y <= 50 + side; y += 4)
+    act(city, { do: "road", kind: "road", from: [60 - side, y], to: [60 + side, y] });
+  act(city, { do: "build", type, at: [59, 51 - side + Math.floor(side / 4) * 4] });
+  const [from, to]: [At, At] = [
+    [60 - side, 50 - side],
+    [60 + side, 50 + side],
+  ];
+  act(city, { do: "zone", use: "homes", density: "heavy", from, to });
+  city.use.forEach((use, i) => use === Use.Homes && (city.level[i] = 5));
+  const { serves, people } = report(city).stations[0]!;
+  return Math.min(1, serves / people);
+}
+test("a small station is enough for a town, and in a big city it thins more than a large one", () => {
+  for (const kind of ["police", "fire"] as const) {
+    expect(share(3, `${kind}1`)).toBe(1);
+    expect(share(24, `${kind}1`)).toBeLessThan(0.5);
+    const [small, large] = [RULES.buildings[`${kind}1`], RULES.buildings[`${kind}3`]];
+    expect(small.upkeep).toBeLessThan(large.upkeep);
+    expect(RULES.cover[`${kind}3`].serves / large.upkeep).toBeGreaterThan(
+      RULES.cover[`${kind}1`].serves / small.upkeep,
+    );
+  }
+});
+
+test("a big stadium is cheaper for each fan, and costs a town more than a small one", () => {
+  const { buildings, business } = RULES;
+  const each = (n: 1 | 2 | 3) =>
+    buildings[`stadium${n}`].upkeep / business.sizes[`stadium${n}`].serves;
+  expect(each(1)).toBeGreaterThan(each(2));
+  expect(each(2)).toBeGreaterThan(each(3));
+  expect(buildings.stadium1.upkeep).toBeLessThan(buildings.stadium2.upkeep);
+});
+
+test("a stadium lets people put up with more tax, and fills Shops near it", () => {
+  const start = () => {
+    const city = land();
+    act(city, { do: "zone", use: "homes", density: "light", from: [10, 41], to: [30, 42] });
+    act(city, { do: "zone", use: "shops", density: "light", from: [31, 41], to: [34, 42] });
+    act(city, { do: "zone", use: "shops", density: "light", from: [56, 41], to: [59, 42] });
+    for (let i = 0; i < 30; i++) step(city);
+    return city;
+  };
+  const [without, city] = [start(), start()];
+  act(city, { do: "build", type: "stadium1", at: [35, 41] });
+  const fun = (each: City) => explain(each, tileAt(12, 41)).lot!.putsUp.fun!;
+  expect(fun(without)).toBe(0);
+  expect(fun(city)).toBeGreaterThan(0.5);
+  const busy = (each: City, x: number) => lifeOf(each).businesses.visitors[tileAt(x, 41)]!;
+  expect(busy(city, 33)).toBeGreaterThan(0);
+  expect(busy(city, 58)).toBe(0);
 });

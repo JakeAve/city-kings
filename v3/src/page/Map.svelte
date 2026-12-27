@@ -2,7 +2,6 @@
   import {
     type At,
     type BuildingType,
-    explain,
     HEIGHT,
     inside,
     layers,
@@ -12,6 +11,8 @@
     type Tool,
     WIDTH,
     withChanges,
+    xOf,
+    yOf,
   } from "../sim";
   import { type Circle, draw, type Mark, paint, type View } from "./draw";
   import type { Game } from "./game.svelte";
@@ -88,7 +89,11 @@
       const half = buildings[type].size / 2;
       return [{ x: x + half, y: y + half, reach: cover[type as keyof typeof cover].reach }];
     };
-    const old = chosen === null ? undefined : explain(game.city, chosen).building;
+    const [a, b] = chosen === null ? [-1, -1] : [xOf(chosen), yOf(chosen)];
+    const old = game.city.buildings.find(({ type, x, y }) => {
+      const { size } = buildings[type];
+      return a >= x && b >= y && a < x + size && b < y + size;
+    });
     return [
       ...(old ? around(old.type, old.x, old.y) : []),
       ...(action?.do === "build" ? around(action.type, ...action.at) : []),
