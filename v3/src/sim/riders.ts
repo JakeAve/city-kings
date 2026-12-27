@@ -1,6 +1,6 @@
 import type { Rules } from "../balance";
 import { type City, tripKey, Use } from "./city";
-import { Layer, MINUTE, type Network, node, rideAt, seek, travel } from "./network";
+import { Layer, MINUTE, type Network, node, rideAt, seek, travel, withLonger } from "./network";
 import { fareTime } from "./transit";
 import { roomOf } from "./trips";
 import type { Layout, Life } from "./world";
@@ -14,13 +14,8 @@ export interface Riders {
 }
 
 /** The same network, where getting on and off feels this much longer. */
-function withFare(net: Network, more: number): Network {
-  const extra = net.extra.slice();
-  for (let at = 0; at + 1 < net.first.length; at++)
-    for (let e = net.first[at]!; e < net.first[at + 1]!; e++)
-      if ((rideAt(at) === null) !== (rideAt(net.to[e]!) === null)) extra[e]! += more;
-  return { ...net, extra };
-}
+const withFare = (net: Network, more: number) =>
+  withLonger(net, (a, b) => ((rideAt(a) === null) !== (rideAt(b) === null) ? more : 0));
 
 /** About how many would ride for another fare. It asks some homes where they would go, one by one, and moves nobody. */
 export function ridersWith(
@@ -51,7 +46,9 @@ export function ridersWith(
         travel(net, trip.routes, -1);
         room[kind].giveBack(trip.routes);
         const ridersOn = (each: Network) =>
-          seek(each, room[kind], node(Layer.Foot, door), trip.count, hasCar, limit)
+          seek(each, node(Layer.Foot, door), hasCar, [
+            { places: room[kind], count: trip.count, limit },
+          ])[0]!
             .routes.filter(({ path }) => path.some(rideAt))
             .reduce((sum, { count }) => sum + count, 0);
         before += ridersOn(net);

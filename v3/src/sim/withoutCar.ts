@@ -1,6 +1,16 @@
 import type { Rules } from "../balance";
 import { type City, tripKey, Use } from "./city";
-import { FAR, Layer, MINUTE, node, rideAt, type Ride, withinReach } from "./network";
+import {
+  FAR,
+  Layer,
+  MINUTE,
+  nextNodes,
+  node,
+  rideAt,
+  type Ride,
+  withinReach,
+  withTimes,
+} from "./network";
 import type { Layout, Life } from "./world";
 
 /** Why people without a car can't get to an open job, or to a Shop with room. `workProblemOf` says it for drivers. */
@@ -33,7 +43,7 @@ function reachOf(rules: Rules, { net }: Layout, { traffic }: Life, kind: Kind): 
   reaches.set(traffic, known);
   const places = kind === "work" ? traffic.openPlaces : traffic.openShops;
   const limit = minutesFor(rules, kind) * MINUTE;
-  const empty = { ...net, now: net.time };
+  const empty = withTimes(net, net.time);
   return (known[kind] ??= {
     now: withinReach(net, places, limit, false),
     empty: withinReach(empty, places, limit, false),
@@ -58,9 +68,7 @@ export function footProblemOf(
   if (now[door]) return null;
   if (empty[door]) return "crowded";
   if (!ever[door]) return "noWay";
-  const { first, to } = layout.net;
-  for (let e = first[door]!; e < first[door + 1]!; e++) if (rideAt(to[e]!)) return "tooFar";
-  return "noStop";
+  return nextNodes(layout.net, door).some(rideAt) ? "tooFar" : "noStop";
 }
 
 function say(rules: Rules, kind: Kind, problem: FootProblem | null): string {

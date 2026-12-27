@@ -30,6 +30,7 @@ import {
   travel,
   travelTime,
   withinReach,
+  withTimes,
 } from "./network";
 import { isRoad, isStreet, pairs, waysOut } from "./roads";
 import type { Layout } from "./world";
@@ -148,7 +149,7 @@ export function roomOf(city: City, rules: Rules, layout: Layout): Room {
   const each = shopJobs
     ? Math.max(shoppersPerJob, ((people * shoppers) / shopJobs) * spareCounters)
     : 0;
-  const room: Room = { work: new Places(), shop: new Places() };
+  const room: Room = { work: new Places(layout.net), shop: new Places(layout.net) };
   for (let i = 0; i < SIZE; i++) {
     if (jobs[i]) room.work.add(node(Layer.Foot, i), jobs[i]!);
     if (counters[i]) room.shop.add(node(Layer.Foot, i), Math.floor(counters[i]! * each));
@@ -179,7 +180,8 @@ export function lookForWork(city: City, rules: Rules, layout: Layout, onlyChange
     if (!count) return;
     const minutes = kind === "work" ? workMinutes : shopMinutes;
     const door = node(Layer.Foot, streets.door[home]!);
-    const { routes, left } = seek(net, places, door, count, hasCar, Math.round(minutes * MINUTE));
+    const limit = Math.round(minutes * MINUTE);
+    const { routes, left } = seek(net, door, hasCar, [{ places, count, limit }])[0]!;
     travel(net, routes, 1);
     places.take(routes);
     trips.set(key, { count, left, routes });
@@ -191,7 +193,7 @@ export function lookForWork(city: City, rules: Rules, layout: Layout, onlyChange
     [true, false].some((hasCar) =>
       city[kind]
         .get(tripKey(home, hasCar))
-        ?.routes.some(({ path }) => room[kind].room[path.at(-1)!]! < 0),
+        ?.routes.some(({ path }) => room[kind].at(path.at(-1)!) < 0),
     );
 
   for (const i of streets.lots) {
@@ -248,7 +250,9 @@ export function jobsFor(
   if (known < needs) return { has: known, needs, routes: [] };
   const limit = Math.round(rules.trips.workMinutes * MINUTE);
   const door = node(Layer.Foot, street);
-  const { routes, left } = seek(net, traffic.openPlaces, door, count, true, limit);
+  const { routes, left } = seek(net, door, true, [
+    { places: traffic.openPlaces, count, limit },
+  ])[0]!;
   if (left) traffic.tooFew.set(street, count - left);
   return { has: count - left, needs, routes };
 }
@@ -294,6 +298,8 @@ export function wouldCome(
   if (known !== undefined) return known;
   const trips = (traffic.wanting ??= tripsByStreet(city, streets));
   const door = node(Layer.Foot, street);
+  // Before the search, because it searches too.
+  const movers = waiting();
   let count = 0;
   for (const hasCar of [true, false])
     count += comersTo(
@@ -303,7 +309,7 @@ export function wouldCome(
       rules.trips.workMinutes * MINUTE,
       enough - count,
       (at, time) => {
-        let sum = hasCar ? (waiting().get(at) ?? 0) : 0;
+        let sum = hasCar ? (movers.get(at) ?? 0) : 0;
         for (const { left, routes } of trips.get(tripKey(at, hasCar)) ?? []) {
           sum += left;
           for (const route of routes) if (route.time > time + MINUTE) sum += route.count;
@@ -516,7 +522,7 @@ function reachOf(city: City, rules: Rules, { net }: Layout, traffic: Traffic): R
   if (reach) return reach;
   const limit = Math.round(rules.trips.workMinutes * MINUTE);
   const look = (now: Uint16Array, most: number) =>
-    withinReach({ ...net, now }, traffic.openPlaces, most);
+    withinReach(withTimes(net, now), traffic.openPlaces, most);
   const onBridge = (at: number) => isWater(city, tileOf(at)) && isRoad(city, tileOf(at));
   reach = {
     // As if nobody else were on the bridges, or on any road.
