@@ -19,7 +19,7 @@ import {
 } from "./city";
 import { Layer, type Links, node } from "./network";
 import { line, type Plan, refuse } from "./plan";
-import { isRoad, isStreet, pairs } from "./roads";
+import { crossingProblem, isRoad, isStreet, pairs, problemOf } from "./roads";
 
 const TRACKS = { rail: Track.Rail, subway: Track.Subway } as const;
 export const trackKind = (city: City, i: number): TrackKind =>
@@ -106,9 +106,15 @@ export const ferryUpkeep = (rules: Rules, ferry: Ferry) =>
   2 * rules.transit.ferry.dockUpkeep + lengthOf(ferry) * rules.transit.ferry.upkeep;
 
 export function planTrack(city: City, rules: Rules, kind: TrackKind, from: At, to: At): Plan {
-  const tiles = line(from, to)?.filter((i) => city.track[i]! < TRACKS[kind]);
-  if (!tiles) return refuse("Tracks are drawn in a straight line on the map");
+  const all = line(from, to);
+  const tiles = all?.filter((i) => city.track[i]! < TRACKS[kind]);
+  if (!all || !tiles) return refuse("Tracks are drawn in a straight line on the map");
   if (!tiles.length) return refuse("There is already a track here");
+  const problem =
+    kind === "rail"
+      ? problemOf(all, (way) => crossingProblem(city, tiles, way, (i) => isRoad(city, i)))
+      : null;
+  if (problem) return refuse(problem);
   const { price, overWater, upkeep, station, stationUpkeep } = rules.transit[kind];
   let total = 0;
   let change = 0;

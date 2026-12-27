@@ -345,10 +345,10 @@ function metro(p: Pen) {
     },
     (n) => (n % 4 === 2 ? "avenue" : "road"),
   );
-  p.track(8, 43, 113, 43, "rail", spread(15, 106, 7));
-  p.track(36, 43, 85, 43, "subway");
-  p.track(57, 3, 57, 90, "rail", spread(8, 85, 7));
-  p.track(57, 22, 57, 71, "subway");
+  p.track(8, 44, 113, 44, "rail", spread(15, 106, 7));
+  p.track(36, 44, 85, 44, "subway");
+  p.track(58, 3, 58, 90, "rail", spread(8, 85, 7));
+  p.track(58, 22, 58, 71, "subway");
   p.put("nuclear", 9, 86);
   p.put("hydro", 1, 40);
   p.put("gas", 107, 86);
@@ -555,6 +555,39 @@ function crossing(p: Pen) {
   });
 }
 
+/** Homes and jobs on two banks, 20 tiles apart: only a highway reaches across. Streets end at it, or pass under it. */
+function highways(p: Pen) {
+  const [WAY, BANKS] = [47, [3, 70]] as const;
+  p.water(48, 0, 67, 99);
+  for (const x of BANKS) {
+    const isWest = x === BANKS[0];
+    const block = (c: number, r: number): LotKind => {
+      if ((c * 3 + r) % 11 === 4) return PARK;
+      if ((c + r) % 4 === 0) return shops("medium");
+      return isWest || (c + 2 * r) % 5 === 0 ? homes("medium") : works("medium");
+    };
+    const street = (n: number, down: boolean) => (down && n % 2 ? "avenue" : "road");
+    for (const y of [1, 51]) p.grid(x, y, 6, 6, block, street);
+    // Ways down to the highway and up to it, and two streets that go straight on under it.
+    for (const c of [1, 5]) p.road(x + c * 7, 43, x + c * 7, WAY - 1, "avenue");
+    for (const c of [0, 3]) p.road(x + c * 7, WAY + 1, x + c * 7, 51, "avenue");
+    for (const c of [2, 4]) p.road(x + c * 7, 43, x + c * 7, 51);
+    for (const y of [22, 72]) p.bus(x, y, x + 42, y);
+    for (const y of [16, 65]) {
+      p.put("police2", x + 15, y);
+      p.put("fire2", x + 18, y);
+    }
+  }
+  p.road(0, WAY, 112, WAY, "highway", true);
+  put(p, {
+    coal: [[114, 60]],
+    gas: inColumn(114, [66, 70, 74]),
+    wind: inColumn(114, [80, 84]),
+    pump: [...inColumn(45, [3, 10, 17, 24, 31, 38]), ...inColumn(68, [55, 62])],
+    stadium2: [[4, 9]],
+  });
+}
+
 /** Rich and green: light homes, many parks, a lake, small Shops, no dirty Works. */
 function garden(p: Pen) {
   p.water(44, 40, 58, 48);
@@ -651,6 +684,7 @@ export const CITIES: readonly Plan[] = [
   { id: "compact", name: "Compact metro city", draw: compact },
   { id: "factory", name: "Factory town", draw: factory },
   { id: "islands", name: "Four islands", draw: islands },
+  { id: "highways", name: "City on highways", draw: highways },
   { id: "harbor", name: "Harbor city", draw: harbor },
   { id: "metro", name: "Metro city", draw: metro },
   { id: "island", name: "Island metropolis", draw: island },

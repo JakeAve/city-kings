@@ -119,7 +119,8 @@ export class Places {
   }
 }
 
-const FAR = 65_535;
+/** No time is this long. */
+export const FAR = 65_535;
 const NONE = -1;
 const best = new Uint16Array(SIZE * LAYERS).fill(FAR);
 const back = new Int32Array(SIZE * LAYERS);

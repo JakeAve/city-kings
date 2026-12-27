@@ -23,7 +23,7 @@ import { buildingAt } from "./land";
 import { jobTax, taxFrom, ticket, tileUpkeep } from "./money";
 import { layerOf, Layer, tileOf } from "./network";
 import { trackKind } from "./transit";
-import { sizeOf } from "./trips";
+import { sizeOf, type WorkProblem, workProblemOf } from "./trips";
 import { type ValueParts, valueParts } from "./value";
 import { layoutOf, lifeOf, rulesOf } from "./world";
 
@@ -81,7 +81,13 @@ export interface Explain {
     pollution: number;
   };
   /** Where the people of a home go. */
-  work?: { minutes: number; jobless: number; routes: Route[] };
+  work?: {
+    minutes: number;
+    jobless: number;
+    /** What keeps its drivers from the jobs that are open, or null if they can get to one. */
+    problem: WorkProblem | null;
+    routes: Route[];
+  };
 }
 
 /** Everything about one tile. */
@@ -154,6 +160,7 @@ export function explain(city: City, tile: number): Explain {
     answer.work = {
       minutes: traffic.minutes[tile]!,
       jobless: traffic.jobless[tile]!,
+      problem: street < 0 ? null : workProblemOf(city, rules, layout, traffic, street),
       routes: [true, false].flatMap((car) => city.work.get(tripKey(tile, car))?.routes ?? []),
     };
   return answer;
