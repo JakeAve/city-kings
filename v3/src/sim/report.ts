@@ -17,7 +17,7 @@ import type { Visitors } from "./visitors";
 import { type FootProblem, footProblems } from "./withoutCar";
 import { layoutOf, lifeOf, rulesOf } from "./world";
 
-type Workplace = "shops" | "works" | "farms" | "city" | "businesses" | "beyondMap";
+type Workplace = "shops" | "offices" | "works" | "farms" | "city" | "businesses" | "beyondMap";
 /** The whole city in numbers. Shares are from 0 to 1. */
 export interface Report {
   week: number;
@@ -107,7 +107,7 @@ export function report(city: City): Report {
   const budget = budgetOf(city, rules, layout, life);
   const incomes = { low: 0, middle: 0, high: 0 };
   const putsUp = { low: 0, middle: 0, high: 0 };
-  const filled = { shops: 0, works: 0, farms: 0, city: 0, businesses: 0, beyondMap: 0 };
+  const filled = { shops: 0, offices: 0, works: 0, farms: 0, city: 0, businesses: 0, beyondMap: 0 };
   const heldBack: Report["heldBack"] = {};
   const noWork = Object.fromEntries(WORK_PROBLEMS.map((name) => [name, 0])) as Report["noWork"];
   const levels = rules.land.holds.homes.map(() => 0);
@@ -140,7 +140,7 @@ export function report(city: City): Report {
         ? workProblemOf(city, rules, layout, traffic, door[i]!)
         : null;
     if (problem) noWork[problem]++;
-    if (use === Use.Shops) filled.shops += working;
+    if (use === Use.Shops) filled[city.office[i] ? "offices" : "shops"] += working;
     else if (use === Use.Works) filled.works += working;
     else if (size) {
       const income = incomeOf(city, i);

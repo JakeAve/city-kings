@@ -34,7 +34,7 @@ export function surroundingsOf(
     const [use, level] = [city.use[i], city.level[i]!];
     if (use === Use.Works) dirty[i] = level * dirt.works[density(city, i)];
     if (use === Use.Homes || use === Use.Shops) levels[i] = level;
-    if (use === Use.Shops) shopLevels[i] = level;
+    if (use === Use.Shops && !city.office[i]) shopLevels[i] = level;
   }
   for (const building of city.buildings)
     for (const i of plotOf(rules, building)) dirty[i] = rules.buildings[building.type].pollution;

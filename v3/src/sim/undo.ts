@@ -9,9 +9,9 @@ import { lookForWork, sizeOf } from "./trips";
 import { changed, layoutOf } from "./world";
 
 /** Bytes that describe one thing together, so they come back together. */
-const SURFACE = ["use", "kind", "level", "income", "natural"];
+const SURFACE = ["use", "kind", "level", "income", "natural", "office"];
 /** These change by themselves every week. Everything else is as the last action left it. */
-const DRIFTS = ["level", "income", "natural"];
+const DRIFTS = ["level", "income", "natural", "office"];
 
 /** Tiles of one of the city's arrays. */
 interface Patch {

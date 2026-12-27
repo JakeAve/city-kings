@@ -74,8 +74,17 @@ export function totalsOf(city: City, rules: Rules, layout: Layout, life: Life): 
 }
 
 /** Land value with the boost of businesses. Works don't care about land value. */
-function scoreOf(city: City, rules: Rules, { businesses }: Life, i: number, use: Lot): number {
+function scoreOf(
+  city: City,
+  rules: Rules,
+  { businesses }: Life,
+  i: number,
+  use: Lot,
+  isOffice: boolean,
+): number {
   const base = use === Use.Works ? rules.growth.worksScore : city.value[i]!;
+  if (isOffice)
+    return (base + rules.growth.officeLand[density(city, i)]) * (1 + businesses.boost.shops);
   return base * (1 + businesses.boost[LOT[use]]);
 }
 
@@ -93,6 +102,28 @@ export function checksFor(
   i: number,
   putsUp: number,
   isQuick = false,
+): Check[] {
+  return tryLot(city, rules, layout, life, totals, i, putsUp, isQuick).checks;
+}
+
+/** An open lot keeps its kind. An empty one on Shops land opens as a Shop if it can, and else as an office. */
+function tryLot(...lot: [...LotAt, isQuick: boolean]): { checks: Check[]; isOffice: boolean } {
+  const [city, , , , , i] = lot;
+  if (city.use[i] !== Use.Shops || city.level[i]) {
+    const isOffice = city.office[i] === 1;
+    return { checks: checksAs(isOffice, ...lot), isOffice };
+  }
+  const shop = checksAs(false, ...lot);
+  if (shop.every(({ ok }) => ok)) return { checks: shop, isOffice: false };
+  const office = checksAs(true, ...lot);
+  return office.every(({ ok }) => ok)
+    ? { checks: office, isOffice: true }
+    : { checks: shop, isOffice: false };
+}
+
+function checksAs(
+  isOffice: boolean,
+  ...[city, rules, layout, life, totals, i, putsUp, isQuick]: [...LotAt, isQuick: boolean]
 ): Check[] {
   const { growth, land } = rules;
   const { traffic, businesses, surroundings } = life;
@@ -112,8 +143,8 @@ export function checksFor(
   below("tax", rateOf(city, i), putsUp - growth.taxMargin);
   atLeast(
     use === Use.Works ? "boost" : "landValue",
-    scoreOf(city, rules, life, i, use),
-    growth.needs[LOT[use]][next]!,
+    scoreOf(city, rules, life, i, use, isOffice),
+    growth.needs[isOffice ? "offices" : LOT[use]][next]!,
   );
   if (next >= growth.fireFrom) atLeast("fire", surroundings.cover.fire[i]!, growth.fireCover);
   if (next >= growth.pavedFrom) atLeast("pavedRoad", layout.streets.paved[i]!, 1);
@@ -144,11 +175,15 @@ export function checksFor(
         () => (traffic.waiting ??= waitingForJobs(city, rules, layout, life, totals)),
       ) / holds;
     if (level || traffic.jobsAt[door])
-      atLeast("workers", traffic.staffed[door]!, level ? growth.workersGrow : growth.workersLeave);
+      atLeast(
+        "workers",
+        traffic.staffed[door]!,
+        level || (isOffice && traffic.lotJobsAt[door]) ? growth.workersGrow : growth.workersLeave,
+      );
     // That the few jobs of a bus stop are taken doesn't say that anybody would come to work in a Shop.
     if (!level && !traffic.lotJobsAt[door] && !isQuick)
       atLeast("workers", first("work", growth.workersGrow), growth.workersGrow);
-    if (use === Use.Shops) {
+    if (use === Use.Shops && !isOffice) {
       const visitors = businesses.visitors[i]!;
       if (level || traffic.countersAt[door])
         atLeast(
@@ -228,12 +263,12 @@ function isInTrouble(
   const use = city.use[i]! as Lot;
   const door = layout.streets.door[i]!;
   if (rateOf(city, i) > putsUp + growth.taxMargin) return true;
-  const needs = growth.needs[LOT[use]][city.level[i]!]!;
-  if (scoreOf(city, rules, life, i, use) < needs - growth.slack) return true;
+  const needs = growth.needs[city.office[i] ? "offices" : LOT[use]][city.level[i]!]!;
+  if (scoreOf(city, rules, life, i, use, city.office[i] === 1) < needs - growth.slack) return true;
   if (use === Use.Homes) return traffic.jobless[i]! > growth.joblessLeave;
   if (traffic.staffed[door]! < growth.workersLeave) return true;
   const shoppers = traffic.shoppers[door]! + businesses.visitors[i]!;
-  return use === Use.Shops && shoppers < growth.shoppersLeave;
+  return use === Use.Shops && !city.office[i] && shoppers < growth.shoppersLeave;
 }
 
 /** A week of building and leaving. */
@@ -251,8 +286,9 @@ export function grow(city: City, rules: Rules, layout: Layout, life: Life, putsU
       if (use === Use.Homes) {
         if (!hire(city, rules, layout, life.traffic, i, more)) continue;
       } else if (!level) {
-        const all = checksFor(city, rules, layout, life, totals, i, putsUp[i]!);
-        if (!all.every((check) => check.ok)) continue;
+        const all = tryLot(city, rules, layout, life, totals, i, putsUp[i]!, false);
+        if (!all.checks.every((check) => check.ok)) continue;
+        city.office[i] = all.isOffice ? 1 : 0;
       }
       city.level[i] = level + 1;
       totals[LOT[use]] += more;
@@ -263,7 +299,9 @@ export function grow(city: City, rules: Rules, layout: Layout, life: Life, putsU
       level &&
       isInTrouble(city, rules, layout, life, totals, i, putsUp[i]!) &&
       roll(city) < rules.growth.shrink
-    )
+    ) {
       city.level[i] = level - 1;
+      if (level === 1) city.office[i] = 0;
+    }
   }
 }

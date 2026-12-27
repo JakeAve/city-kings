@@ -116,6 +116,8 @@ export interface City {
   /** Who lives in a home, from 1, and who would by land value alone. */
   income: Uint8Array;
   natural: Uint8Array;
+  /** 1 where an open lot on Shops land is an office. An empty lot has no kind until it opens: see `growth.ts`. */
+  office: Uint8Array;
   value: Float32Array;
   track: Uint8Array;
   /** 1 where a power line runs, also below what was built there later. */

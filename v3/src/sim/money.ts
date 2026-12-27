@@ -27,7 +27,7 @@ import { type Layout, layoutOf, type Life, lifeOf, rulesOf } from "./world";
 
 const BRINGS = [
   ...INCOMES,
-  ...(["shops", "works", "farms", "fares"] as const),
+  ...(["shops", "offices", "works", "farms", "fares"] as const),
   ...(["stadium", "runway", "pier", "businessJobs"] as const),
 ];
 const COSTS = [
@@ -55,7 +55,7 @@ export function taxFrom(city: City, rules: Rules, layout: Layout, life: Life, i:
     case Use.Homes:
       return thousands * pays[income] * taxes[income];
     case Use.Shops:
-      return filled * pays.shops * taxes.shops * (1 + boost.shops);
+      return filled * pays[city.office[i] ? "offices" : "shops"] * taxes.shops * (1 + boost.shops);
     case Use.Works:
       return filled * pays.works * taxes.works * (1 + boost.works);
     case Use.Farm:
@@ -111,7 +111,9 @@ export function ledgerOf(city: City, rules: Rules, layout: Layout, life: Life): 
   };
   const LOTS = { [Use.Shops]: "shops", [Use.Works]: "works", [Use.Farm]: "farms" } as const;
   for (const i of layout.streets.lots) {
-    const line = LOTS[city.use[i] as keyof typeof LOTS] ?? incomeOf(city, i);
+    const line = city.office[i]
+      ? "offices"
+      : (LOTS[city.use[i] as keyof typeof LOTS] ?? incomeOf(city, i));
     add("brings", line, i, taxFrom(city, rules, layout, life, i));
   }
   for (const [stop, people] of life.traffic.boarded)
@@ -244,7 +246,8 @@ export function booksOf(
   const books: Books = { visitors: 0, jobTax: 0, upkeep: 0, net: 0, boost, moreTax: 0 };
   for (const each of ledgerNow(city)) {
     const dollars = each.dollars / 12;
-    if (each.line === "shops") books.moreTax += (dollars * boost.shops) / (1 + all.shops);
+    if (each.line === "shops" || each.line === "offices")
+      books.moreTax += (dollars * boost.shops) / (1 + all.shops);
     if (each.side === "brings" && (each.line === "works" || each.line === "farms"))
       books.moreTax += (dollars * boost.works) / (1 + all.works);
     if (each.of !== of) continue;

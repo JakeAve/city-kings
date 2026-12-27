@@ -59,9 +59,10 @@ function firmPutsUp(city: City, rules: Rules, layout: Layout, life: Life, i: num
   const door = layout.streets.door[i]!;
   const isShops = city.use[i] === Use.Shops;
   const staffed = life.traffic.staffed[door]!;
-  const full = isShops
-    ? Math.min(staffed, life.traffic.shoppers[door]! + life.businesses.visitors[i]!)
-    : staffed;
+  const full =
+    isShops && !city.office[i]
+      ? Math.min(staffed, life.traffic.shoppers[door]! + life.businesses.visitors[i]!)
+      : staffed;
   return {
     base,
     taste: taste(city, rules, i),

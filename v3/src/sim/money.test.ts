@@ -101,6 +101,7 @@ const everything = () => unpack(saved);
 
 test("every dollar of the budget belongs to one thing on the map, for a city with everything", () => {
   const city = everything();
+  city.office[city.use.findIndex((use, i) => use === Use.Shops && city.level[i]! > 0)] = 1;
   const { budget, fares } = report(city);
   // Worked out in other places than the budget, so a dollar without an owner shows up here.
   expect(sum(budget.costs)).toBeCloseTo(quoted, 6);

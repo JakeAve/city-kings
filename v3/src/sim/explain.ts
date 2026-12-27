@@ -60,7 +60,7 @@ export interface Explain {
   x: number;
   y: number;
   isWater: boolean;
-  is: (typeof NAMES)[Use];
+  is: (typeof NAMES)[Use] | "offices";
   track: TrackKind | null;
   hasStation: boolean;
   /** The lines over this tile, who rides them and why not, and what a station here serves. */
@@ -184,7 +184,7 @@ export function explain(city: City, tile: number): Explain {
     x: xOf(tile),
     y: yOf(tile),
     isWater: isWater(city, tile),
-    is: NAMES[use],
+    is: city.office[tile] ? "offices" : NAMES[use],
     track: city.track[tile] === Track.None ? null : trackKind(city, tile),
     hasStation: (city.stops[tile]! & Stop.Station) !== 0,
     metro: rideOn(city, rules, layout, life, "metro", tile),
