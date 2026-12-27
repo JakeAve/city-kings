@@ -172,10 +172,9 @@ export function shareOut(
   return { nets, dark };
 }
 
-const NOTHING: Supply = { makes: 0, uses: 0 };
 /** The supply of the network a lot uses. */
 export const supplyOf = (grid: Grid, shares: Shares, lot: number): Supply =>
-  shares.nets[grid.uses[lot]!] ?? NOTHING;
+  shares.nets[grid.uses[lot]!] ?? { makes: 0, uses: 0 };
 
 /** The shortest way to join each network without a source to one that has one, over tiles that are `open`. */
 export function gapsOf(grid: Grid, open: (i: number) => boolean): Map<number, Gap> {

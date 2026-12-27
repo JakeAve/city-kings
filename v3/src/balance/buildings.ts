@@ -1,12 +1,12 @@
 /** `size` is the side of the square plot. Upkeep is dollars a year. `pollution` is for each of its tiles. */
 export const buildings = {
   coal: { size: 4, price: 3_000, upkeep: 120, pollution: 6 },
-  gas: { size: 3, price: 3_500, upkeep: 180, pollution: 1.5 },
+  gas: { size: 3, price: 2_000, upkeep: 180, pollution: 1.5 },
   nuclear: { size: 4, price: 10_000, upkeep: 350, pollution: 0 },
-  solar: { size: 4, price: 4_500, upkeep: 40, pollution: 0 },
+  solar: { size: 4, price: 3_000, upkeep: 40, pollution: 0 },
   wind: { size: 2, price: 400, upkeep: 8, pollution: 0 },
   hydro: { size: 4, price: 6_000, upkeep: 60, pollution: 0 },
-  waste: { size: 3, price: 3_500, upkeep: 90, pollution: 2 },
+  waste: { size: 3, price: 3_000, upkeep: 40, pollution: 2 },
   biogas: { size: 2, price: 900, upkeep: 25, pollution: 0.5 },
   pump: { size: 2, price: 400, upkeep: 20, pollution: 0 },
   police1: { size: 2, price: 250, upkeep: 60, pollution: 0 },
