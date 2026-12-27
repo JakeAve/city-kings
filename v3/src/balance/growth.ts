@@ -1,8 +1,10 @@
 export const growth = {
-  /** Land value a home or Shops need for each level, and the score Works need out of `worksScore`. */
+  /** Land value homes, Shops and offices need for each level, and the score Works need out of `worksScore`. */
   needs: {
     homes: [0, 20, 50, 75, 95, 110],
     shops: [0, 10, 30, 60, 80, 95],
+    /** A lot on Shops land that opens where shoppers are missing. */
+    offices: [0, 80, 90, 100, 110, 120],
     works: [0, 15, 45, 65, 75, 85],
   },
   worksScore: 80,

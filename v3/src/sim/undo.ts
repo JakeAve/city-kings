@@ -4,7 +4,7 @@ import { type Plan, refuse } from "./plan";
 import { WEEKS_A_MONTH } from "./step";
 
 /** Bytes that describe one thing together, so they come back together. */
-const SURFACE = ["use", "kind", "level", "income", "natural"];
+const SURFACE = ["use", "kind", "level", "income", "natural", "office"];
 /** These change every week, also on empty lots, so a change in them doesn't matter. */
 const DRIFTS = ["income", "natural"];
 

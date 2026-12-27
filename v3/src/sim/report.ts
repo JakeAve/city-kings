@@ -33,7 +33,7 @@ export interface Report {
   /** The highest tax rate people put up with, on average. */
   putsUp: Record<Income, number>;
   jobs: number;
-  filled: { shops: number; works: number; farms: number };
+  filled: { shops: number; offices: number; works: number; farms: number };
   jobless: number;
   shopless: number;
   /** The shares of them without a job and without a Shop, and how many have no job for which reason. */
@@ -103,7 +103,7 @@ export function report(city: City): Report {
   const budget = budgetOf(city, rules, layout, life);
   const incomes = { low: 0, middle: 0, high: 0 };
   const putsUp = { low: 0, middle: 0, high: 0 };
-  const filled = { shops: 0, works: 0, farms: 0 };
+  const filled = { shops: 0, offices: 0, works: 0, farms: 0 };
   const heldBack: Report["heldBack"] = {};
   const noWork = Object.fromEntries(WORK_PROBLEMS.map((name) => [name, 0])) as Report["noWork"];
   const levels = rules.land.holds.homes.map(() => 0);
@@ -133,7 +133,7 @@ export function report(city: City): Report {
         ? workProblemOf(city, rules, layout, traffic, door[i]!)
         : null;
     if (problem) noWork[problem]++;
-    if (use === Use.Shops) filled.shops += working;
+    if (use === Use.Shops) filled[city.office[i] ? "offices" : "shops"] += working;
     else if (use === Use.Works) filled.works += working;
     else if (size) {
       const income = incomeOf(city, i);

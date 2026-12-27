@@ -28,7 +28,7 @@ export const business = {
     reach: 10,
     by: { road: 0.5, rail: 3_000, flight: 4 },
   },
-  /** Flights a day for each filled Shops job and each resident. */
+  /** Flights a day for each filled job in Shops or offices and each resident. */
   flights: { shops: 0.1, low: 0.01, middle: 0.03, high: 0.1 },
   /** Works sell this much to each filled Shops job at home. The rest goes by sea. */
   soldHome: 0.3,

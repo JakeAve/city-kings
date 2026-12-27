@@ -30,6 +30,7 @@ const COLORS: Record<number, Color> = {
   [Use.Airport]: [200, 190, 215],
   [Use.Seaport]: [175, 200, 215],
 };
+const OFFICES: Color = [40, 60, 140];
 /** From dirt to highway. */
 const ROADS: Color[] = [
   [175, 145, 110],
@@ -80,7 +81,7 @@ function colorOf(city: City, i: number): Color {
   const use = city.use[i]!;
   if (use === Use.Road) return ROADS[city.kind[i]! - 1]!;
   if (use === Use.Empty) return city.ground[i] === Ground.Water ? WATER : LAND;
-  const color = COLORS[use]!;
+  const color = city.office[i] ? OFFICES : COLORS[use]!;
   const isLot = use >= Use.Homes && use <= Use.Farm;
   // Land that is still empty is pale, and gets stronger with each level.
   return isLot ? mix(LAND, color, 0.35 + (city.heritage[i] || city.level[i]!) * 0.16) : color;
@@ -167,7 +168,11 @@ export function draw(
       if (zoom < LETTERS_FROM || use === Use.Empty || use >= Use.Building) continue;
       const isRoad = use === Use.Road;
       const isLot = use >= Use.Homes && use <= Use.Works;
-      const letter = isRoad ? ROAD_LETTERS[city.kind[i]! - 1]! : LETTERS[use]!;
+      const letter = isRoad
+        ? ROAD_LETTERS[city.kind[i]! - 1]!
+        : city.office[i]
+          ? "O"
+          : LETTERS[use]!;
       on.fillStyle = isRoad ? "#fff" : "#000";
       // A heritage site that isn't full also says its size.
       const now = city.level[i]!;

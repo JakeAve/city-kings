@@ -104,19 +104,24 @@ export function runBusinesses(
   const { flights, soldHome, sizes } = rules.business;
   const venues = venuesOf(city, rules, layout);
   const people = { low: 0, middle: 0, high: 0 };
-  let [shops, works] = [0, 0];
+  let [shops, offices, works] = [0, 0, 0];
   for (const i of streets.lots) {
     const size = sizeOf(city, rules, i);
     const staffed = traffic.staffed[streets.door[i]!]!;
     if (city.use[i] === Use.Homes) people[incomeOf(city, i)] += size;
-    if (city.use[i] === Use.Shops) shops += size * staffed;
+    if (city.use[i] === Use.Shops)
+      if (city.office[i]) offices += size * staffed;
+      else shops += size * staffed;
     if (city.use[i] === Use.Works) works += size * staffed;
   }
   const { low, middle, high } = people;
   const wants = {
     stadium: low + middle + high,
     runway:
-      shops * flights.shops + low * flights.low + middle * flights.middle + high * flights.high,
+      (shops + offices) * flights.shops +
+      low * flights.low +
+      middle * flights.middle +
+      high * flights.high,
     pier: Math.max(0, works - shops * soldHome),
   };
   const boost = { homes: 0, shops: 0, works: 0 };
@@ -139,6 +144,7 @@ export function runBusinesses(
     const near = streets.lots.filter(
       (i) =>
         city.use[i] === Use.Shops &&
+        !city.office[i] &&
         Math.max(building.x - xOf(i), xOf(i) - building.x - size + 1) <= fans.reach &&
         Math.max(building.y - yOf(i), yOf(i) - building.y - size + 1) <= fans.reach,
     );

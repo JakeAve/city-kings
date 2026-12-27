@@ -127,7 +127,7 @@ function jobsByDoor(city: City, rules: Rules, { streets, firms }: Layout) {
     const door = streets.door[i]!;
     if (city.use[i] === Use.Homes) people += size;
     else jobs[door]! += size;
-    if (city.use[i] === Use.Shops) {
+    if (city.use[i] === Use.Shops && !city.office[i]) {
       counters[door]! += size;
       shopJobs += size;
     }
