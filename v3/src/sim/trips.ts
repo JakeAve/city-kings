@@ -1,5 +1,15 @@
 import type { Rules } from "../balance";
-import { type City, DENSITIES, incomeOf, isWater, roll, SIZE, tripKey, Use } from "./city";
+import {
+  type City,
+  DENSITIES,
+  incomeOf,
+  isWater,
+  roll,
+  type Route,
+  SIZE,
+  tripKey,
+  Use,
+} from "./city";
 import { spread } from "./fields";
 import {
   FAR,
@@ -139,8 +149,8 @@ function roomOf(city: City, rules: Rules, layout: Layout): Room {
   return room;
 }
 
-/** A turn for homes to find work and Shops: those who must, and some of the others. Gives what room is left. */
-export function lookForWork(city: City, rules: Rules, layout: Layout): Room {
+/** A turn for homes to find work and Shops: those who must, and some of the others. */
+export function lookForWork(city: City, rules: Rules, layout: Layout) {
   const { net, streets } = layout;
   const { workMinutes, shopMinutes, lookAgain } = rules.trips;
   const room = roomOf(city, rules, layout);
@@ -197,45 +207,59 @@ export function lookForWork(city: City, rules: Rules, layout: Layout): Room {
     go("work", i, true, driving);
     go("shop", i, true, driveToShop);
   }
-  return room;
 }
 
-/** Lets homes grow only when their new people find jobs, which they take at once. For one week. */
-export function hiring(
+/** Drivers among the people who would move in. The others look for work once they live there. */
+function newDrivers(city: City, rules: Rules, home: number, newPeople: number): number {
+  const people = sizeOf(city, rules, home);
+  const driving = (all: number) => all - withoutCar(city, rules, home, all);
+  return driving(people + newPeople) - driving(people);
+}
+
+/** Open jobs that the new people of a home can drive to in time, and how many of them it takes for the home to grow. */
+export function jobsFor(
   city: City,
   rules: Rules,
-  { net, streets }: Layout,
-  { work: jobs }: Room,
+  layout: Layout,
   traffic: Traffic,
-) {
-  // Jobs only get fewer within a week, so where too few were found nobody has to look again.
-  const found = new Map<number, number>();
+  home: number,
+  newPeople: number,
+): { has: number; needs: number; routes: Route[] } {
+  const { net, streets } = layout;
+  const count = newDrivers(city, rules, home, newPeople);
+  const needs = Math.ceil(count * (1 - rules.growth.joblessGrow));
+  const street = streets.door[home]!;
+  if (!traffic.openJobs[street]) return { has: 0, needs, routes: [] };
+  const known = traffic.tooFew.get(street) ?? Infinity;
+  if (known < needs) return { has: known, needs, routes: [] };
   const limit = Math.round(rules.trips.workMinutes * MINUTE);
+  const door = node(Layer.Foot, street);
+  const { routes, left } = seek(net, traffic.openPlaces, door, count, true, limit);
+  if (left) traffic.tooFew.set(street, count - left);
+  return { has: count - left, needs, routes };
+}
 
-  return (home: number, newPeople: number): boolean => {
-    const people = sizeOf(city, rules, home);
-    const driving = (all: number) => all - withoutCar(city, rules, home, all);
-    const count = driving(people + newPeople) - driving(people);
-    const most = count * rules.growth.joblessGrow;
-    const door = node(Layer.Foot, streets.door[home]!);
-    if (count - (found.get(door) ?? count) > most) return false;
-    // Streets only get busier and jobs fewer while homes grow, so what was out of reach stays so this week.
-    if (count > most && !traffic.openJobs[streets.door[home]!]) return false;
-    const { routes, left } = seek(net, jobs, door, count, true, limit);
-    if (left > most) {
-      found.set(door, count - left);
-      return false;
-    }
-    travel(net, routes, 1);
-    jobs.take(routes);
-    const key = tripKey(home, true);
-    const trip = city.work.get(key) ?? { count: 0, left: 0, routes: [] };
-    trip.count += count;
-    trip.left += left;
-    trip.routes.push(...routes);
-    city.work.set(key, trip);
-    return true;
-  };
+/** The new people of a home take their jobs at once. False, and nothing happens, if there are too few in reach. */
+export function hire(
+  city: City,
+  rules: Rules,
+  layout: Layout,
+  traffic: Traffic,
+  home: number,
+  newPeople: number,
+): boolean {
+  const { has, needs, routes } = jobsFor(city, rules, layout, traffic, home, newPeople);
+  if (has < needs) return false;
+  const count = newDrivers(city, rules, home, newPeople);
+  travel(layout.net, routes, 1);
+  traffic.openPlaces.take(routes);
+  const key = tripKey(home, true);
+  const trip = city.work.get(key) ?? { count: 0, left: 0, routes: [] };
+  trip.count += count;
+  trip.left += count - has;
+  trip.routes.push(...routes);
+  city.work.set(key, trip);
+  return true;
 }
 
 export interface Traffic {
@@ -252,6 +276,11 @@ export interface Traffic {
   /** By street: 1 where a driver can reach a job that is still open. */
   openJobs: Uint8Array;
   openPlaces: Places;
+  /** By street, where a search found fewer jobs than it wanted: how many. Jobs only get fewer while homes grow, so nobody looks again. */
+  tooFew: Map<number, number>;
+  /** By street: jobs, and those of them in Shops. */
+  jobsAt: Float64Array;
+  countersAt: Float64Array;
   shoppers: Float64Array;
   /** People a day by the way they go to work. Someone can use more than one. */
   riders: { train: number; bus: number; ferry: number };
@@ -283,6 +312,9 @@ export function countTrips(city: City, rules: Rules, layout: Layout): Traffic {
       Math.round(rules.trips.workMinutes * MINUTE),
     ).slice(node(Layer.Foot, 0), node(Layer.Foot, SIZE)),
     openPlaces,
+    tooFew: new Map(),
+    jobsAt: jobs,
+    countersAt: counters,
     shoppers: new Float64Array(SIZE),
     riders: { train: 0, bus: 0, ferry: 0 },
     fares: 0,

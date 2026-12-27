@@ -3,7 +3,7 @@ import { incomeOf, Use, xOf, yOf } from "./city";
 import type { Zone } from "./sites";
 import type { Trade } from "./business";
 import type { Station } from "./cover";
-import { checksFor, isLot, type Need, type Supply, totalsOf } from "./growth";
+import { isLot, type Need, reasonOf, type Supply, totalsOf } from "./growth";
 import { putUpOf } from "./income";
 import { type Budget, budgetOf } from "./money";
 import { MINUTE, sizeOf, WORK_PROBLEMS, type WorkProblem, workProblemOf } from "./trips";
@@ -98,10 +98,12 @@ export function report(city: City): Report {
       continue;
     }
     const limit = Object.values(putUpOf(city, rules, layout, life, i)).reduce((a, b) => a + b, 0);
-    const checks = checksFor(city, rules, layout, life, totals, i, limit);
-    const first = checks.find((check) => !check.ok)?.need ?? "growing";
+    const first = reasonOf(city, rules, layout, life, totals, i, limit);
     heldBack[first] = (heldBack[first] ?? 0) + 1;
-    const problem = first === "jobs" ? workProblemOf(city, rules, layout, traffic, door[i]!) : null;
+    const problem =
+      first === "jobs" || first === "jobless"
+        ? workProblemOf(city, rules, layout, traffic, door[i]!)
+        : null;
     if (problem) noWork[problem]++;
     if (use === Use.Shops) filled.shops += working;
     else if (use === Use.Works) filled.works += working;
