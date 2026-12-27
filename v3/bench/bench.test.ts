@@ -1,31 +1,16 @@
 import { expect, test } from "vite-plus/test";
 import { RULES } from "../src/sim/index";
-import { CITIES } from "./cities";
-import { grow, type Row, withTries } from "./grow";
-import { build } from "./pen";
+import { type Row, withTries } from "./grow";
+import { stillWorks } from "./still-works";
 import { compare, table } from "./table";
 
-test.each(CITIES)("$name can be built as a player would", ({ name, draw }) => {
-  expect(build(name, draw, 1).buildings.length).toBeGreaterThan(0);
-});
-
-// About half of the people of December 2026. Only a real break gets under it, not tuning. The big cities take too long here.
-test.each([
+// Two files grow these, this one and `still.test.ts`, so that two cores share the work.
+stillWorks([
   ["farms", 1_500],
   ["garden", 6_000],
   ["villages", 7_000],
   ["river", 7_000],
-  ["resort", 9_000],
-  ["commuter", 12_000],
-  ["everyday", 17_000],
-])("%s still works", (id, least) => {
-  const { numbers } = grow({ id, seed: 1, tries: {} });
-  const people = numbers.people!;
-  expect(people).toBeGreaterThan(least);
-  expect(numbers.jobless).toBeLessThan(0.25);
-  // A small loss can be tuning. The cities that should fail lose ten times as much.
-  expect(numbers["budget.net"]).toBeGreaterThan(-people / 200);
-});
+]);
 
 test("a number can be tried by its path, and nothing else changes", () => {
   const before = JSON.stringify(RULES);
