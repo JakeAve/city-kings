@@ -59,6 +59,7 @@ const EVERYTHING: Action[] = [
   { do: "build", type: "fire2", at: [50, 44] },
   { do: "build", type: "stadium1", at: [47, 33] },
   { do: "build", type: "stadium1", at: [57, 33] },
+  { do: "powerLine", from: [66, 60], to: [66, 66] },
   { do: "bus", from: [40, 40], to: [70, 40] },
   { do: "track", kind: "subway", from: [54, 38], to: [54, 72] },
   { do: "station", at: [54, 41] },

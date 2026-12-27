@@ -6,6 +6,7 @@ export { explain, type Explain } from "./explain";
 export type { Check, Need, Supply } from "./growth";
 export { type Books, type Budget, type Line, opened, type Side, type Thing } from "./money";
 export { heldBack, layers } from "./layers";
+export type { Lack, PowerHere, PowerNetwork, PowerReport } from "./power";
 export { newCity, type NewCity } from "./new";
 export { FORMAT, pack, unpack } from "./pack";
 export { report, type Report } from "./report";

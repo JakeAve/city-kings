@@ -27,6 +27,7 @@ const TOWN: Action[] = [
   { do: "build", type: "gas", at: [72, 36] },
   { do: "build", type: "police1", at: [47, 45] },
   { do: "bus", from: [40, 40], to: [70, 40] },
+  { do: "powerLine", from: [72, 44], to: [72, 52] },
   { do: "track", kind: "subway", from: [55, 22], to: [55, 68] },
   { do: "station", at: [55, 41] },
   { do: "station", at: [55, 58] },

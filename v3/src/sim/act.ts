@@ -3,6 +3,7 @@ import type { At, BuildingType, Business, City, Density, RoadKind, Taxes, TrackK
 import { type ClearWhat, type LotUse, planBuilding, planClear, planLots } from "./land";
 import { netIf } from "./money";
 import { free, type Plan, refuse } from "./plan";
+import { planPowerLine } from "./power";
 import { planRoad } from "./roads";
 import { planBus, planBusStop, planFerry, planStation, planTrack } from "./transit";
 import { planUndo, watch } from "./undo";
@@ -18,6 +19,7 @@ export type Action =
   | { do: "airport" | "seaport"; from: At; to: At }
   /** `at` is the top left tile. */
   | { do: "build"; type: BuildingType; at: At }
+  | { do: "powerLine"; from: At; to: At }
   | { do: "track"; kind: TrackKind; from: At; to: At }
   | { do: "station"; at: At }
   /** `every` is the distance between stops, 0 for none. Without it the rules decide. */
@@ -62,6 +64,8 @@ function planFor(city: City, rules: Rules, action: Action): Plan {
       return planLots(city, rules, action.do, null, action.from, action.to);
     case "build":
       return planBuilding(city, rules, action.type, action.at);
+    case "powerLine":
+      return planPowerLine(city, rules, action.from, action.to);
     case "track":
       return planTrack(city, rules, action.kind, action.from, action.to);
     case "station":

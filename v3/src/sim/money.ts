@@ -17,6 +17,7 @@ import {
 } from "./city";
 import { plotOf } from "./land";
 import { tileOf } from "./network";
+import { lineUpkeep } from "./power";
 import { fieldOn, fieldUpkeep } from "./plan";
 import { isRoad, roadUpkeep, streetsBy } from "./roads";
 import { groupsOf, type Site, zoneOf } from "./sites";
@@ -133,6 +134,7 @@ export function ledgerOf(city: City, rules: Rules, layout: Layout, life: Life): 
     if (field && !zoneOf(city.use[i])) add("costs", LINES[field], i, fieldUpkeep(city, rules, i));
     add("costs", "metro", i, trackUpkeep(city, rules, i));
     add("costs", "buses", i, busUpkeep(city, rules, i));
+    add("costs", "power", i, lineUpkeep(city, rules, i));
   }
   for (const site of layout.sites) {
     const upkeep = rules.land[site.zone].upkeep * site.tiles.length;
@@ -263,6 +265,7 @@ export interface Thing {
 export function opened(city: City, side: Side, line: Line): Thing[] {
   const street = streetsBy((i) => (isRoad(city, i) ? city.kind[i]! : 0));
   const track = streetsBy((i) => city.track[i]!);
+  const powerLine = streetsBy((i) => city.powerLine[i]!);
   const bus = streetsBy((i) => city.bus[i]! && 1);
   const park = new Map<number, number[]>();
   for (const use of [Use.Park, Use.Farm])
@@ -274,6 +277,7 @@ export function opened(city: City, side: Side, line: Line): Thing[] {
     if (of && "type" in of) return [of, of.type];
     if (of && "zone" in of) return [of, of.zone];
     if (of) return [of, `ferry to ${xOf(of.to)}, ${yOf(of.to)}`];
+    if (line === "power") return [powerLine(tile), "power line"];
     if (line === "fares") return [tile, "stop"];
     if (line === "roads") return [street(tile), roadKind(city, tile)];
     if (line === "metro")
