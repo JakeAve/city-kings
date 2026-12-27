@@ -108,7 +108,7 @@ export const PLACES: readonly Place[] = [
     id: "works town",
     best: "coal",
     at: [28, 50],
-    wants: 620,
+    wants: 650,
     draw(p) {
       p.water(69, 0, 75, 99);
       p.grid(40, 22, 4, 8, mixed("medium"));
@@ -120,9 +120,11 @@ export const PLACES: readonly Place[] = [
     id: "river town",
     best: "hydro",
     at: [30, 38],
-    wants: 900,
+    wants: 880,
     draw(p) {
       p.water(0, 20, 119, 27);
+      // Without it the town would need a bit more than one dam gives.
+      p.zone(86, 66, 91, 71, "park");
       p.grid(36, 30, 8, 6, mixed("medium"));
       for (const x of [58, 65, 72]) p.put("pump", x, 31);
       p.powerLine(16, 37, 35, 37);

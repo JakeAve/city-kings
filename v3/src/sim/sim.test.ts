@@ -170,5 +170,7 @@ test("a price, a chance or a size can't be set below 0, but points that take awa
   expect(() => newCity({ ...start, rules: { land: { park: { price: -1 } } } })).toThrow("price");
   const holds = { homes: [0, 18, -36, 62, 89, 133] };
   expect(() => newCity({ ...start, rules: { land: { holds } } })).toThrow("holds.homes");
-  newCity({ ...start, rules: { value: { highway: { points: -20 } } } });
+  const city = newCity({ ...start, rules: { value: { highway: { points: -20 } } } });
+  const free: Action = { do: "rules", changes: { land: { park: { price: -1 } } } };
+  expect(act(city, free)).toMatchObject({ ok: false });
 });
