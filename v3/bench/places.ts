@@ -111,7 +111,7 @@ export const PLACES: readonly Place[] = [
     wants: 620,
     draw(p) {
       p.water(69, 0, 75, 99);
-      p.grid(40, 22, 4, 7, mixed("medium"));
+      p.grid(40, 22, 4, 8, mixed("medium"));
       for (const y of [35, 45, 55]) p.put("pump", 66, y);
       p.powerLine(20, 50, 39, 50);
     },
@@ -123,7 +123,7 @@ export const PLACES: readonly Place[] = [
     wants: 900,
     draw(p) {
       p.water(0, 20, 119, 27);
-      p.grid(36, 30, 7, 6, mixed("medium"));
+      p.grid(36, 30, 8, 6, mixed("medium"));
       for (const x of [58, 65, 72]) p.put("pump", x, 31);
       p.powerLine(16, 37, 35, 37);
     },

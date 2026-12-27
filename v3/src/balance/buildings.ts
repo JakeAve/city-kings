@@ -6,7 +6,7 @@ export const buildings = {
   solar: { size: 4, price: 3_000, upkeep: 40, pollution: 0 },
   wind: { size: 2, price: 400, upkeep: 8, pollution: 0 },
   hydro: { size: 4, price: 6_000, upkeep: 60, pollution: 0 },
-  waste: { size: 3, price: 3_000, upkeep: 40, pollution: 2 },
+  waste: { size: 3, price: 2_800, upkeep: 40, pollution: 2 },
   biogas: { size: 2, price: 900, upkeep: 25, pollution: 0.5 },
   pump: { size: 2, price: 400, upkeep: 20, pollution: 0 },
   tower: { size: 2, price: 300, upkeep: 15, pollution: 0 },
