@@ -1,7 +1,15 @@
 // A simple player. It lays a grid of streets with blocks of 6 by 6 tiles between them, and fills it outward from the middle.
 // It only has a `Seat`: the map, prices, and what the city says about itself.
 
-import { type Action, type At, type BuildingType, HEIGHT, type Report, WIDTH } from "../src/sim";
+import {
+  type Action,
+  type At,
+  type BuildingType,
+  HEIGHT,
+  type Report,
+  ROAD_KINDS,
+  WIDTH,
+} from "../src/sim";
 import type { Seat } from "./game";
 import type { Habits, LotUse } from "./habits";
 
@@ -131,7 +139,9 @@ export function robot(seat: Seat, habits: Habits): (now: Report) => Outcome {
       line([x, y], [x, bottom]),
       line([right, y], [right, bottom]),
     ].flatMap((side) => {
-      if (side.tiles.filter(isWet).length <= GAP) return [side];
+      const wet = side.tiles.filter(isWet).length;
+      // A refused street has no price. One that ends in the water is refused.
+      if (!wet || (wet <= GAP && seat.quote(roadFor(side)).price)) return [side];
       const pieces: number[][] = [[]];
       for (const tile of side.tiles)
         if (isWet(tile)) pieces.push([]);
@@ -156,10 +166,20 @@ export function robot(seat: Seat, habits: Habits): (now: Report) => Outcome {
       for (const { tiles } of next) for (const tile of tiles) known.add(tile);
     }
   }
-  const roadFor = ({ from, to }: Line): Action => ({ do: "road", kind: habits.road, from, to });
-  function pave(sides: Line[]) {
+  const roadFor = ({ from, to }: Line, kind = habits.road): Action => ({
+    do: "road",
+    kind,
+    from,
+    to,
+  });
+  /** The cheapest road, from its usual one up, that reaches over the water of this line. */
+  const kindOver = (over: Line) =>
+    ROAD_KINDS.slice(ROAD_KINDS.indexOf(habits.road)).find(
+      (kind) => seat.quote(roadFor(over, kind)).price,
+    );
+  function pave(sides: Line[], kind = habits.road) {
     for (const side of sides) {
-      if (side.tiles.every((tile) => streets.has(tile)) || !act(roadFor(side))) continue;
+      if (side.tiles.every((tile) => streets.has(tile)) || !act(roadFor(side, kind))) continue;
       for (const tile of side.tiles) streets.add(tile);
       lines.push(side);
     }
@@ -187,7 +207,10 @@ export function robot(seat: Seat, habits: Habits): (now: Report) => Outcome {
           const [a, b] = [cornerX + dx * n, cornerY + dy * n];
           if (a < 0 || b < 0 || a >= WIDTH || b >= HEIGHT) break;
           if (!streets.has(key(a, b))) continue;
-          return dx + dy > 0 ? line([cornerX, cornerY], [a, b]) : line([a, b], [cornerX, cornerY]);
+          const over =
+            dx + dy > 0 ? line([cornerX, cornerY], [a, b]) : line([a, b], [cornerX, cornerY]);
+          if (kindOver(over)) return over;
+          break;
         }
     }
     return null;
@@ -228,14 +251,14 @@ export function robot(seat: Seat, habits: Habits): (now: Report) => Outcome {
       let bridge: Line | null = null;
       block = free.find((b) => (bridge = bridgeTo(b)));
       if (!block || !bridge) return null;
-      const quote = seat.quote(roadFor(bridge));
-      if (!canPay(quote.price)) return null;
-      pave([bridge]);
+      const kind = kindOver(bridge);
+      if (!kind || !canPay(seat.quote(roadFor(bridge, kind)).price)) return null;
+      pave([bridge], kind);
       sides = joined(sidesOf(block));
       if (!sides.length) return null;
     }
     const actions = actionsFor(block, use);
-    if (!canPay(priceOf([...sides.map(roadFor), ...actions]))) return null;
+    if (!canPay(priceOf([...sides.map((side) => roadFor(side)), ...actions]))) return null;
     pave(sides);
     used.set(block, use);
     for (const action of actions) act(action);
@@ -272,7 +295,7 @@ export function robot(seat: Seat, habits: Habits): (now: Report) => Outcome {
       const shore = good.filter((b) => !used.has(b) && spotIn(b)).sort(near)[0];
       if (!shore) return false;
       const sides = joined(sidesOf(shore));
-      if (!canPay(price + priceOf(sides.map(roadFor)))) return false;
+      if (!canPay(price + priceOf(sides.map((side) => roadFor(side))))) return false;
       used.set(shore, "service");
       pave(sides);
       return act({ do: "build", type, at: spotIn(shore)! });

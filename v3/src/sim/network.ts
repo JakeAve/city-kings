@@ -125,7 +125,8 @@ export class Places {
   }
 }
 
-const FAR = 65_535;
+/** No time is this long. */
+export const FAR = 65_535;
 const NONE = -1;
 const best = new Uint16Array(SIZE * LAYERS).fill(FAR);
 const back = new Int32Array(SIZE * LAYERS);
@@ -142,7 +143,8 @@ function begin(limit: number) {
     head = new Int32Array(limit + 1);
     tail = new Int32Array(limit + 1);
   }
-  head.fill(NONE);
+  // One search without a limit makes it long for good.
+  head.fill(NONE, 0, limit + 1);
 }
 function arrive(at: number, time: number, from: number) {
   if (size === queued.length) {

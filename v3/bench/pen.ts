@@ -48,6 +48,7 @@ export class Pen {
   readonly use = new Uint8Array(SIZE);
   readonly kind = new Uint8Array(SIZE);
   readonly wet = new Uint8Array(SIZE);
+  private readonly bridges: Action[] = [];
   private readonly built: Action[] = [];
   private readonly transit: Action[] = [];
   private readonly stations = new Set<number>();
@@ -61,6 +62,7 @@ export class Pen {
   /** A straight road. It leaves out water, unless it is a bridge. */
   road(x0: number, y0: number, x1: number, y1: number, kind: RoadKind = "road", bridge = false) {
     const rank = ROAD_KINDS.indexOf(kind) + 1;
+    if (bridge) this.bridges.push({ do: "road", kind, from: [x0, y0], to: [x1, y1] });
     for (const i of along(x0, y0, x1, y1)) {
       if (this.wet[i] && !bridge) continue;
       if (this.use[i] === Use.Building) throw new Error(`A road runs into a building at ${say(i)}`);
@@ -166,16 +168,16 @@ export class Pen {
   actions(): Action[] {
     const land: Action[] = [];
     for (let i = 0; i < SIZE;) {
-      const [use, kind, from] = [this.use[i]!, this.kind[i]!, i];
-      while (++i % WIDTH && this.use[i] === use && this.kind[i] === kind);
+      const [use, kind, wet, from] = [this.use[i]!, this.kind[i]!, this.wet[i]!, i];
+      while (++i % WIDTH && this.use[i] === use && this.kind[i] === kind && this.wet[i] === wet);
       const line = { from: atOf(from), to: atOf(i - 1) };
-      if (use === Use.Road) land.push({ do: "road", kind: ROAD_KINDS[kind - 1]!, ...line });
+      if (use === Use.Road && !wet) land.push({ do: "road", kind: ROAD_KINDS[kind - 1]!, ...line });
       const lot = LOTS.find((each) => USES[each] === use);
       if (lot === "farm" || lot === "park") land.push({ do: lot, ...line });
       else if (lot) land.push({ do: "zone", use: lot, density: DENSITIES[kind - 1]!, ...line });
     }
     const stations = [...this.stations].map((i): Action => ({ do: "station", at: atOf(i) }));
-    return [...land, ...this.built, ...this.transit, ...stations];
+    return [...land, ...this.bridges, ...this.built, ...this.transit, ...stations];
   }
 }
 
