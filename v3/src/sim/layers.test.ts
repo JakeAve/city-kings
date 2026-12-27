@@ -22,7 +22,7 @@ function twoTowns(more: Action[] = []): City {
 
 test("homes without a Shop in reach stand out from other homes and from land without people", () => {
   const city = twoTowns([
-    { do: "zone", use: "shops", density: "light", from: [5, 8], to: [22, 9] },
+    { do: "zone", use: "shops", density: "light", from: [5, 7], to: [30, 9] },
   ]);
   const lived = [...city.level.keys()].filter((i) => city.use[i] === 2 && city.level[i]);
   const { homesWithoutShop: shop, homesWithoutWork: work } = layers(city);

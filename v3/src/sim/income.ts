@@ -63,11 +63,13 @@ function firmPutsUp(city: City, rules: Rules, layout: Layout, life: Life, i: num
     isShops && !city.office[i]
       ? Math.min(staffed, life.traffic.shoppers[door]! + life.businesses.visitors[i]!)
       : staffed;
+  // An empty lot goes by the open ones on its street, or it would open and then find the tax too high.
+  const isKnown = city.level[i] || life.traffic[isShops ? "countersAt" : "lotJobsAt"][door];
   return {
     base,
     taste: taste(city, rules, i),
     safe: safe * Math.max(-1, 1 - life.surroundings.crime[i]! / rules.income.at.crime),
-    busy: busy * (city.level[i] ? Math.min(1, full) : rules.income.unknown),
+    busy: busy * (isKnown ? Math.min(1, full) : rules.income.unknown),
     trade: trade * 100 * life.businesses.boost[isShops ? "shops" : "works"],
   };
 }

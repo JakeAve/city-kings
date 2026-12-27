@@ -24,14 +24,14 @@ export function nextSize(
   i: number,
   checks: readonly Check[],
   problem: WorkProblem | null,
+  /** No Shop or workplace on its street is open yet, so it asks who would come. */
+  isFirst: boolean,
   /** Why this place has too little power or water. */
   lacks: { power?: string | null; water?: string | null },
 ): string {
   const { growth, roads, trips, land } = rules;
   const next = city.level[i]! + 1;
   const isHome = city.use[i] === Use.Homes;
-  // The first Shop or workplace on its street has nobody yet. It needs as many as one that grows.
-  const isFirst = (needs: number, toGrow: number) => !city.level[i] && needs === toGrow;
   const supply = (kind: "power" | "water") => (has: number, needs: number) => {
     const more = needs > 0 ? `${needs} more ${kind}` : kind;
     const why = lacks[kind];
@@ -54,13 +54,11 @@ export function nextSize(
     jobs: (has, needs) =>
       `${needs} open jobs within ${trips.workMinutes} minutes by car, and there are ${has}${problem ? `: ${FAR_JOBS[problem]}` : ""}`,
     workers: (has, needs) =>
-      isFirst(needs, growth.workersGrow)
+      isFirst && needs === growth.workersGrow
         ? `people who would come to work here for ${share(needs)} of its jobs, and there are enough for ${share(has)}`
         : `${share(needs)} of the jobs on its street taken, and it is ${share(has)}`,
     shoppers: (has, needs) =>
-      isFirst(needs, growth.shoppersGrow)
-        ? `${needs} people for each of its jobs who would come to shop here, and there are ${Math.floor(has * 100) / 100}`
-        : `${needs} shoppers for each job on its street, and there are ${Math.floor(has * 100) / 100}`,
+      `${needs} shoppers within ${trips.shopMinutes} minutes by car for each Shops job there, and with its new jobs there are ${Math.floor(has * 100) / 100}`,
     demand: (has, needs) =>
       isHome
         ? `more jobs: the city has ${has} people, and enough jobs for ${Math.floor(needs)}`

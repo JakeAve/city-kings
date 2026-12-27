@@ -100,7 +100,7 @@ const REASONS: Partial<Record<Reason, string>> = {
   jobless: "Too many people without a job",
   jobs: "Too few open jobs in reach",
   workers: "Too few workers",
-  shoppers: "Too few shoppers",
+  shoppers: "Too few shoppers in reach",
   demand: "The city needs more jobs or people",
   power: "Too little power",
   water: "Too little water",
