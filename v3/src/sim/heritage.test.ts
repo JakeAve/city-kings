@@ -97,6 +97,8 @@ test("no tool changes a heritage site, also when it is empty", () => {
     { do: "zone", use: "shops", density: "heavy", from: [x, y], to: [x, y] },
     { do: "road", kind: "road", from: [x, y], to: [x, y] },
     { do: "build", type: "police1", at: [x, y] },
+    { do: "powerLine", from: [x, y], to: [x, y] },
+    { do: "track", kind: "rail", from: [x, y], to: [x, y] },
   ] as Action[])
     expect(quote(city, next).why).toContain(`heritage site is in the way at ${x}, ${y}`);
 

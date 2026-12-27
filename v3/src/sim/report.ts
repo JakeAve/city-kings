@@ -62,6 +62,7 @@ export interface Report {
   /** Pieces of farm land with a farmhouse, those that are worked, their fields, and the mean harvest in percent. */
   farms: { all: number; worked: number; fields: number; harvest: number };
 
+  /** Buildings that keep their size for good. */
   heritage: HeritageSite[];
 
   /** Lots by what holds them back first. `growing` has all it needs, `noStreet` is out of reach of one. */

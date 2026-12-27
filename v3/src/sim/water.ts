@@ -80,7 +80,7 @@ export const WATER: Kind = {
   sources: "pumps and towers",
   way: "paved road",
   // A dirt road is in the way of nothing: it becomes a paved one.
-  isOpen: (city, i) => city.use[i]! < Use.Park && city.level[i] === 0,
+  isOpen: (city, i) => city.use[i]! < Use.Park && city.level[i] === 0 && !city.heritage[i],
   isStraight: isWater,
 };
 
