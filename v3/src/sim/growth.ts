@@ -187,7 +187,7 @@ function waitingForJobs(city: City, rules: Rules, layout: Layout, life: Life, to
   const all = new Map<number, number>();
   const { homes } = rules.land.holds;
   const limit = Math.round(rules.trips.workMinutes * MINUTE);
-  const many = withinReach(layout.net, life.traffic.openPlaces, limit, true, homes[1]! / 2);
+  const many = withinReach(layout.net, life.traffic.openPlaces, limit, true, rules.growth.manyJobs);
   for (const i of layout.streets.lots) {
     if (city.use[i] !== Use.Homes) continue;
     const at = node(Layer.Foot, layout.streets.door[i]!);

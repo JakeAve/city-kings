@@ -29,4 +29,6 @@ export const growth = {
   peoplePerJob: 1.05,
   jobsPerPerson: 1.15,
   jobsAhead: 600,
+  /** Homes that reach no place with this many open jobs wait for new ones. A new workplace counts on them. */
+  manyJobs: 72,
 };
