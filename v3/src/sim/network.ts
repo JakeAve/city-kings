@@ -42,10 +42,16 @@ export interface Network {
 /** Collects what each system adds to the network. */
 export class Links {
   readonly links: Link[] = [];
+  /** Nodes that one vehicle goes between, so people stay in it. They make the lines: see `lines.ts`. */
+  readonly rides: [number, number][] = [];
   readonly time = new Uint16Array(SIZE * LAYERS);
   readonly room = new Float64Array(SIZE * LAYERS).fill(Infinity);
   join(a: number, b: number, time = 0, needsCar = false) {
     this.links.push({ a, b, time, needsCar });
+  }
+  ride(a: number, b: number) {
+    this.join(a, b);
+    this.rides.push([a, b]);
   }
   cross(at: number, time: number, room = Infinity) {
     this.time[at] = time;
