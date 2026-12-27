@@ -5,6 +5,7 @@ import { free, type Plan, refuse } from "./plan";
 import { planPowerLine } from "./power";
 import { planRoad } from "./roads";
 import { planBus, planBusStop, planFerry, planStation, planTrack } from "./transit";
+import { planUndo, watch } from "./undo";
 import { changed, forget, layoutOf, rulesOf } from "./world";
 
 /** Everything a player can do. Plain data: it can be written to a file and played again. */
@@ -26,6 +27,8 @@ export type Action =
   | { do: "taxes"; rates: Partial<Taxes> }
   | { do: "fare"; dollars: number }
   | { do: "price"; business: Business; share: number }
+  /** Takes back the last action that changed the map. */
+  | { do: "undo" }
   /** Replaces all changes to the rules. `{}` puts them back. */
   | { do: "rules"; changes: RuleChanges };
 
@@ -86,6 +89,8 @@ function planFor(city: City, rules: Rules, action: Action): Plan {
       if (!isIn(action.share, 0, 1) || !(action.business in city.prices))
         return refuse("A price is between 0 and 1");
       return free(() => (city.prices[action.business] = action.share));
+    case "undo":
+      return planUndo(city, rules);
     case "rules":
       try {
         withChanges(action.changes);
@@ -111,13 +116,17 @@ export const quote = (city: City, action: Action): Quote =>
 
 /** Does an action and pays for it, or says why not and changes nothing. */
 export function act(city: City, action: Action): Quote {
-  const plan = planFor(city, rulesOf(city), action);
+  const rules = rulesOf(city);
+  const plan = planFor(city, rules, action);
   const answer = read(city, plan);
   if (!answer.ok) return answer;
-  plan.apply();
+  const remember = action.do === "undo" ? null : watch(city, plan, rules);
   city.funds -= plan.price;
+  plan.apply();
   changed(city, action.do === "taxes" || action.do === "price" ? "people" : "map");
   // These can close routes. People must notice at once, or it would matter when somebody next looks at the city.
-  if (city.work.size && ["road", "track", "clear", "rules"].includes(action.do)) layoutOf(city);
+  if (city.work.size && ["road", "track", "clear", "rules", "undo"].includes(action.do))
+    layoutOf(city);
+  remember?.();
   return answer;
 }
