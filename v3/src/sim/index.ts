@@ -12,7 +12,7 @@ export type { WaterFrom, WaterReport } from "./water";
 export { newCity, type NewCity } from "./new";
 export { FORMAT, pack, unpack } from "./pack";
 export { report, type Report } from "./report";
-export { WORK_PROBLEMS, type WorkProblem } from "./trips";
+export { MINUTE, WORK_PROBLEMS, type WorkProblem } from "./trips";
 export { type Tool, TOOLS } from "./tools";
 export { sites } from "./sites";
 export type { Riders } from "./riders";

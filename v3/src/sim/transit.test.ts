@@ -68,7 +68,9 @@ test("the first stop asks for a fare, once, and nothing is built or chosen befor
     const asked = quote(city, action);
     expect(asked).toMatchObject({ ok: false, asks: "fare" });
     expect(asked.price).toBeGreaterThan(0);
-    expect(act(city, action)).toEqual({ ...asked });
+    // Only the quote says who could walk to it, and it does so before the fare is chosen too.
+    expect(asked.serves !== undefined).toBe(action.do === "station");
+    expect(act(city, action)).toEqual({ ...asked, serves: undefined });
   }
   expect(pack(city)).toBe(before);
   // A route without stops is no stop.

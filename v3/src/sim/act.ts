@@ -184,7 +184,7 @@ function read(city: City, action: Action, plan: Plan): Quote {
 export function quote(city: City, action: Action): Quote {
   const rules = rulesOf(city);
   const answer = read(city, action, planFor(city, rules, action));
-  if ((action.do === "station" || action.do === "busStop") && answer.ok) {
+  if ((action.do === "station" || action.do === "busStop") && (answer.ok || answer.asks)) {
     const kind = action.do === "station" ? "metro" : "bus";
     answer.serves = servesOf(city, rules, layoutOf(city), kind, tileAt(...action.at));
   }

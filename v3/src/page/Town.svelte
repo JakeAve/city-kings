@@ -11,6 +11,7 @@
     type Tool,
     TOOLS,
     WEEKS_A_MONTH,
+    withChanges,
   } from "../sim";
   import { topOf } from "./draw";
   import { type Game, SPEEDS, WEEKS_A_YEAR } from "./game.svelte";
@@ -20,11 +21,21 @@
   import Rules from "./Rules.svelte";
   import Setting from "./Setting.svelte";
   import Tree from "./Tree.svelte";
-  import { dollars, fareWords, number, outlook, signed, words } from "./words";
+  import {
+    dollars,
+    fareWords,
+    LEGENDS,
+    number,
+    outlook,
+    type Reason,
+    reasonWords,
+    signed,
+    tileWords,
+    words,
+  } from "./words";
 
   let { game, onleave }: { game: Game; onleave: () => void } = $props();
 
-  type Reason = Parameters<typeof heldBack>[1];
   /** Before a reason, among the names of the map's layers. */
   const WAITS = "waits: ";
 
@@ -35,6 +46,12 @@
   /** What the last action did, or why not. */
   let said = $state("");
   let isReportOpen = $state(true);
+
+  let aside: HTMLElement;
+  // What a tile says is at the top, and "Show" may be far below.
+  $effect(() => {
+    if (chosen !== null) aside.scrollTop = 0;
+  });
 
   // The city changes in place, so everything that reads it reads the turn first.
   const city = $derived((void game.turn, { ...game.city }));
@@ -59,31 +76,41 @@
     const month = Math.floor((city.week % WEEKS_A_YEAR) / WEEKS_A_MONTH) + 1;
     return `Year ${year}, month ${month}, week ${(city.week % WEEKS_A_MONTH) + 1}`;
   });
+  const reach = $derived((void game.turn, withChanges(game.city.rules).roads.reach));
   const costs = ({ ok, price, upkeep, why, fits, net, serves, riders, asks }: Quote) => {
     if (ok && riders) return fareWords(riders);
     if (ok && net !== undefined)
-      return `the city then has ${signed(net)} a month, before anybody moves`;
+      return `The city then has ${signed(net)} a month, before anybody moves`;
     const now = price < 0 ? `${dollars(-price)} back` : `${dollars(price)} now`;
     const main = ok || asks ? `${now}, ${signed(upkeep)} upkeep a month` : why;
-    const reach =
+    const near =
       serves && `In reach of ${number(serves.people)} people and ${number(serves.jobs)} jobs`;
-    return [main, fits, reach].filter(Boolean).join(". ");
+    return [main, fits, near].filter(Boolean).join(". ");
   };
   /** What waits until the player has chosen the fare. */
   let waiting: Action | null = $state.raw(null);
   function chooseFare(fare: Action | null) {
     const action = waiting;
     waiting = null;
-    if (fare && action && game.act(fare).ok) done(game.act(action));
+    if (fare && action && game.act(fare).ok) done(game.act(action), doing);
+    else said = "Nothing was built.";
   }
   function built(answer: Quote, action: Action) {
     if (answer.asks) waiting = action;
-    else done(answer);
+    else done(answer, doing);
   }
-  const done = (answer: Quote) =>
-    void (said = answer.ok ? `Done: ${costs(answer)}` : `Not done. ${costs(answer)}`);
+  const doing = $derived.by(() => (tool ? words(tool.name) : ""));
+  function done(answer: Quote, what: string) {
+    const { ok, price, upkeep, net } = answer;
+    const isFree = !price && !upkeep && net === undefined;
+    said = `${ok ? "Done" : "Not done"}: ${what}. ${ok && isFree ? "" : `${costs(answer)}.`}`;
+  }
+  function choose(next: Tool | null) {
+    tool = next;
+    said = "";
+  }
 
-  const undo = () => done(game.act({ do: "undo" }));
+  const undo = () => done(game.act({ do: "undo" }), "Undo");
   function key(event: KeyboardEvent) {
     const isUndo = (event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey;
     if (!isUndo || event.key.toLowerCase() !== "z") return;
@@ -112,7 +139,15 @@
 <svelte:document onvisibilitychange={() => document.hidden && void game.save()} />
 
 {#snippet setting(name: string, value: number, action: (n: number) => Action, step: string)}
-  <Setting {game} {name} {value} {step} {action} say={costs} ondone={done} />
+  <Setting
+    {game}
+    {name}
+    {value}
+    {step}
+    {action}
+    say={costs}
+    ondone={(answer) => done(answer, name)}
+  />
 {/snippet}
 
 {#if waiting}<FareChoice onchoose={chooseFare} />{/if}
@@ -157,10 +192,10 @@
   {/if}
 
   <nav aria-label="Tools">
-    <button aria-pressed={!tool} onclick={() => (tool = null)}>Look</button>
+    <button aria-pressed={!tool} onclick={() => choose(null)}>Look</button>
     <button title="Cmd+Z or Ctrl+Z" onclick={undo}>Undo</button>
     {#each TOOLS as each (each.name)}
-      <button aria-pressed={tool === each} onclick={() => (tool = each)}>{each.name}</button>
+      <button aria-pressed={tool === each} onclick={() => choose(each)}>{words(each.name)}</button>
     {/each}
   </nav>
 
@@ -174,26 +209,34 @@
           <option value="">City</option>
           {#each names as name (name)}<option value={name}>{words(name)}</option>{/each}
           {#each reasons as [reason, lots] (reason)}
-            <option value={WAITS + reason}>Lots: {words(reason)}, {number(lots)}</option>
+            <option value={WAITS + reason}>Lots: {reasonWords(reason)}, {number(lots)}</option>
           {/each}
         </select>
       </label>
-      {#if heat}Pale is 0, dark is {number(topOf(heat))}.{/if}
+      {#if heat}Pale is 0, dark is {number(topOf(heat))}. {LEGENDS[layer]}{/if}
       <output>
         {#if tool}
-          {tool.name}: {offer ? costs(offer) : "point at the map"}.
+          {doing}:
+          {offer
+            ? costs(offer)
+            : "point at the map. Drag with the right mouse button to move it, scroll to zoom"}.
+        {:else if !now.people}
+          Start with a paved road, and mark land for homes, Shops and Works within {reach} tiles of
+          it. They need each other. To grow bigger they need a power plant and water, also next to a
+          paved road.
         {:else}
           Click a tile to read about it. Drag to move the map, scroll to zoom.
         {/if}
-        {said}
+        {#if said}<br />{said}{/if}
       </output>
     </p>
   </main>
 
-  <aside>
+  <aside bind:this={aside}>
     {#if tile}
       <details open>
         <summary>Tile {tile.x}, {tile.y}</summary>
+        {#each tileWords(tile) as sentence, n (n)}<p>{sentence}.</p>{/each}
         <Tree value={tile} />
       </details>
     {/if}
@@ -201,7 +244,7 @@
       <summary>Taxes, fare and prices</summary>
       {#each Object.entries(city.taxes) as [key, rate] (key)}
         {@render setting(
-          `${words(key)}, %`,
+          key in now.incomes ? `Tax on homes, ${key} income, %` : `Tax on ${words(key)}, %`,
           rate,
           (n) => ({ do: "taxes", rates: { [key as keyof Taxes]: n } }),
           "0.5",
@@ -210,7 +253,12 @@
       {#if city.fare === null}
         <p>Fare: the city asks when you build its first stop.</p>
       {:else}
-        {@render setting("Fare, $", city.fare, (dollars) => ({ do: "fare", dollars }), "5")}
+        {@render setting(
+          "Fare, $ a year for 1,000 riders a day",
+          city.fare,
+          (dollars) => ({ do: "fare", dollars }),
+          "5",
+        )}
       {/if}
       {#each Object.entries(city.prices) as [key, share] (key)}
         {@render setting(
@@ -227,7 +275,7 @@
       <ul>
         {#each reasons as [reason, lots] (reason)}
           <li>
-            {words(reason)}: {number(lots)} lots
+            {reasonWords(reason)}: {number(lots)} lots
             <button onclick={() => (layer = WAITS + reason)}>Show</button>
           </li>
         {/each}
@@ -239,7 +287,7 @@
     </details>
     <details>
       <summary>Rules of this city</summary>
-      <Rules {game} ondone={done} />
+      <Rules {game} ondone={(answer) => done(answer, "Rules")} />
     </details>
   </aside>
 </div>

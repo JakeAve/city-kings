@@ -15,6 +15,7 @@ import {
   xOf,
   yOf,
 } from "../sim";
+import { words } from "./words";
 
 type Color = [red: number, green: number, blue: number];
 const WATER: Color = [96, 150, 200];
@@ -180,7 +181,13 @@ export function draw(
   for (const { type, x, y } of city.buildings) {
     const side = buildings[type].size * zoom;
     on.strokeRect(x * zoom, y * zoom, side, side);
-    if (side > 30) on.fillText(type, x * zoom + side / 2, y * zoom + side / 2, side);
+    if (side <= 30) continue;
+    const name = words(type).split(" ");
+    const high = side / 3;
+    name.forEach((word, n) => {
+      const down = (n - (name.length - 1) / 2) * Math.min(high, 14);
+      on.fillText(word, x * zoom + side / 2, y * zoom + side / 2 + down, side);
+    });
   }
   // What stands on an airport, seaport or farm.
   for (const { parts } of sites(city))

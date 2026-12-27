@@ -114,7 +114,7 @@ export function planBuilding(city: City, rules: Rules, type: BuildingType, at: A
         (i) => isWater(city, i) && city.use[i] === Use.Empty && city.track[i] !== Track.Rail,
       )
     )
-      return refuse("A dam stands in open water");
+      return refuse(`A dam needs ${size} by ${size} tiles of open water`);
     if (city.ferries.some((ferry) => ferryTiles(ferry).some((i) => tiles.includes(i))))
       return refuse("A ferry sails here");
     if (!hasWater(city, rules, building))
