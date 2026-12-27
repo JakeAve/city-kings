@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { act, type Action, type City, explain, layers, newCity, step } from "./index";
+import { act, type Action, type City, explain, layers, newCity, pack, report, step } from "./index";
 
 /** Two rows of homes with Works, far from each other. Only the left one may have Shops. */
 function twoTowns(more: Action[] = []): City {
@@ -43,4 +43,16 @@ test("homes without a Shop in reach stand out from other homes and from land wit
   for (const needs of said)
     expect(needs).toMatch(/\. Most people without a Shop in reach live around (8\d|90), 8[12]$/);
   expect(explain(city, lived[0]!).lot!.needs).not.toContain("without a Shop");
+});
+
+test("asking about a city never changes what happens next", () => {
+  const [asked, left] = [twoTowns(), twoTowns()];
+  for (let n = 0; n < 20; n++) {
+    report(asked);
+    layers(asked);
+    for (const i of asked.use.keys()) if (asked.use[i]) explain(asked, i);
+    step(asked);
+    step(left);
+  }
+  expect(pack(asked)).toBe(pack(left));
 });

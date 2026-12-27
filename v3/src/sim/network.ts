@@ -484,6 +484,8 @@ export function seek({ compact }: Network, door: number, hasCar: boolean, wants:
         }
       }
     }
+  // What doesn't fit is lost without a word, and would spoil every later search.
+  if (size > line.length) throw new Error("A search visited more places than it has room for");
   for (let entry = 0; entry < size; entry++) times[line[entry]!] = FAR;
   return found;
 }
