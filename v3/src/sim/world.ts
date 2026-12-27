@@ -10,6 +10,7 @@ import { type Site, sitesOf } from "./sites";
 import { linkTransit } from "./transit";
 import { countTrips, keepOpenRoutes, linkFeet, type Traffic } from "./trips";
 import { type Scenery, sceneryOf } from "./value";
+import { waterGridOf } from "./water";
 
 /** What the map alone decides. It is worked out again after an action changes the map. */
 export interface Layout {
@@ -20,6 +21,7 @@ export interface Layout {
   net: Network;
   rides: Links["rides"];
   power: Grid;
+  water: Grid;
 }
 /** What the people and buildings decide. It is worked out again after each week. */
 export interface Life {
@@ -59,6 +61,7 @@ export function layoutOf(city: City): Layout {
     net,
     rides: links.rides,
     power: powerGridOf(city, rules, streets),
+    water: waterGridOf(city, rules, streets),
     scenery: sceneryOf(city, rules),
     sites,
     firms: findFirms(city, rules, sites),

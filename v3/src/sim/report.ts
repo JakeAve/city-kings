@@ -3,12 +3,14 @@ import { incomeOf, Use, xOf, yOf } from "./city";
 import type { Zone } from "./sites";
 import type { Trade } from "./business";
 import type { Station } from "./cover";
-import { checksFor, isLot, type Need, type Supply, totalsOf } from "./growth";
+import { checksFor, isLot, type Need, totalsOf } from "./growth";
 import { putUpOf } from "./income";
 import { type BusyStation, busiestOf, type Line, linesOf } from "./lines";
 import { type Budget, budgetOf } from "./money";
-import { type PowerReport, reportPower } from "./power";
+import { reportPower } from "./power";
+import type { SupplyReport } from "./supply";
 import { MINUTE, sizeOf, WORK_PROBLEMS, type WorkProblem, workProblemOf } from "./trips";
+import { reportWater, type WaterReport } from "./water";
 import { layoutOf, lifeOf, rulesOf } from "./world";
 
 /** The whole city in numbers. Shares are from 0 to 1. */
@@ -43,8 +45,8 @@ export interface Report {
   lines: Line[];
   busiest: BusyStation[];
 
-  power: PowerReport;
-  water: Supply;
+  power: SupplyReport;
+  water: WaterReport;
   /** Averages over the people. */
   landValue: number;
   crime: number;
@@ -88,7 +90,7 @@ export function report(city: City): Report {
   const heldBack: Report["heldBack"] = {};
   const noWork = Object.fromEntries(WORK_PROBLEMS.map((name) => [name, 0])) as Report["noWork"];
   const levels = rules.land.holds.homes.map(() => 0);
-  const waiting: number[] = [];
+  const waiting = { power: [] as number[], water: [] as number[] };
   let [landValue, crime, pollution, bare] = [0, 0, 0, 0];
 
   const inReach = new Set(lots);
@@ -106,8 +108,9 @@ export function report(city: City): Report {
     const limit = Object.values(putUpOf(city, rules, layout, life, i)).reduce((a, b) => a + b, 0);
     const checks = checksFor(city, rules, layout, life, totals, i, limit);
     const first = checks.find((check) => !check.ok)?.need ?? "growing";
-    if (first !== "growing" && checks.every(({ need, ok }) => ok || need === "power"))
-      waiting.push(i);
+    const failed = new Set(checks.filter(({ ok }) => !ok).map(({ need }) => need));
+    if (failed.size === 1)
+      for (const need of ["power", "water"] as const) if (failed.has(need)) waiting[need].push(i);
     heldBack[first] = (heldBack[first] ?? 0) + 1;
     const problem = first === "jobs" ? workProblemOf(city, rules, layout, traffic, door[i]!) : null;
     if (problem) noWork[problem]++;
@@ -166,8 +169,8 @@ export function report(city: City): Report {
     roads,
     lines: metro.lines,
     busiest: busiestOf(city, metro),
-    power: reportPower(city, rules, layout, totals.power, waiting),
-    water: totals.water,
+    power: reportPower(city, rules, layout, totals.power, waiting.power),
+    water: reportWater(city, rules, layout, life, totals.water, waiting.water),
     landValue: landValue / people,
     crime: crime / people,
     pollution: pollution / people,

@@ -70,7 +70,7 @@ const LINES = {
   seaport: "businesses",
 } as const;
 function costOf(type: string): keyof Budget["costs"] {
-  if (type === "pump") return "water";
+  if (type === "pump" || type === "tower" || type === "treatment") return "water";
   if (type.startsWith("police") || type.startsWith("fire")) return "policeAndFire";
   if (type.startsWith("stadium")) return "businesses";
   return "power";

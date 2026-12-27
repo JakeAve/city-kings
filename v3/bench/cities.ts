@@ -96,7 +96,7 @@ function river(p: Pen) {
     p.bus(x, 19, x, 40);
     p.bus(x, 55, x, 76);
   }
-  put(p, { gas: [[84, 57]], wind: [[84, 62]], pump: [[47, 44]] });
+  put(p, { gas: [[84, 57]], wind: [[84, 62]], pump: [[50, 44]] });
   p.road(81, 55, 93, 55);
   p.put("stadium1", 90, 57);
   p.put("police1", 54, 34);
@@ -548,7 +548,7 @@ function crossing(p: Pen) {
   }
   put(p, {
     gas: inColumn(84, [57, 61]),
-    pump: inRow([44, 47], 37),
+    pump: inRow([41, 50], 37),
     stadium1: [[84, 65]],
     police2: [[47, 20]],
     fire2: [[61, 20]],
@@ -707,6 +707,7 @@ function resort(p: Pen) {
   };
   p.water(0, 70, 119, 99);
   p.grid(20, 41, 11, 4, block, (n, down) => (!down && n === 3 ? "avenue" : "road"));
+  p.road(97, 69, 106, 69);
   put(p, {
     runway: [[98, 42]],
     stadium1: [[98, 58]],
