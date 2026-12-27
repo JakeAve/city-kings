@@ -5,7 +5,7 @@ import { putUpOf, rateOf } from "./income";
 import { type Shares, type Supply, supplyOf } from "./grid";
 import { Layer, node, withinReach } from "./network";
 import { powerOf } from "./power";
-import { hire, jobsFor, MINUTE, sizeOf, forgetComers, wouldCome, marketAt } from "./trips";
+import { hire, jobsFor, MINUTE, sizeOf, forgetComers, shoppersNear, wouldCome } from "./trips";
 import { waterOf } from "./water";
 import type { Layout, Life } from "./world";
 
@@ -90,8 +90,8 @@ function scoreOf(
 
 /**
  * Everything a lot needs for its next level, most telling first. `putsUp` is the highest tax rate it stands.
- * `isQuick` leaves out what is slow to count: whether enough jobs are open for a home, and who would come to the first Shop
- * or workplace on a street.
+ * `isQuick` leaves out what is slow to count: whether enough jobs are open for a home, and who would come to work at the
+ * first Shop or workplace on a street.
  */
 export function checksFor(
   city: City,
@@ -161,35 +161,33 @@ function checksAs(
     const all = jobs + totals.farm + totals.otherJobs;
     below("demand", totals.homes, all * growth.peoplePerJob);
   } else {
-    // An empty lot opens where it would last. The first on its street asks who would come, which is slow.
-    const holds = land.holds[LOT[use]][1]!;
-    const first = (kind: "work" | "shop", part: number) =>
-      wouldCome(
-        city,
-        rules,
-        layout,
-        traffic,
-        kind,
-        door,
-        part * holds,
-        () => (traffic.waiting ??= waitingForJobs(city, rules, layout, life, totals)),
-      ) / holds;
+    const waiting = () => (traffic.waiting ??= waitingForJobs(city, rules, layout, life, totals));
+    const open = traffic.lotJobsAt[door]!;
+    const { workersGrow, workersLeave } = growth;
+    // With the jobs of a lot that opens, enough of all jobs on its street are still taken, or it would soon close again.
+    const toOpen = open
+      ? Math.min(workersGrow, workersLeave * (1 + land.holds[LOT[use]][1]! / open))
+      : workersLeave;
     if (level || traffic.jobsAt[door])
       atLeast(
         "workers",
         traffic.staffed[door]!,
-        level || (isOffice && traffic.lotJobsAt[door]) ? growth.workersGrow : growth.workersLeave,
+        level || (isOffice && open) ? workersGrow : toOpen,
       );
     // That the few jobs of a bus stop are taken doesn't say that anybody would come to work in a Shop.
-    if (!level && !traffic.lotJobsAt[door] && !isQuick)
-      atLeast("workers", first("work", growth.workersGrow), growth.workersGrow);
+    if (!level && !open && !isQuick) {
+      // An empty lot opens where it would last. The first on its street asks who would come, which is slow.
+      const holds = land.holds[LOT[use]][1]!;
+      const enough = growth.workersGrow * holds;
+      const come = wouldCome(city, rules, layout, traffic, door, enough, waiting);
+      atLeast("workers", come / holds, growth.workersGrow);
+    }
     if (use === Use.Shops && !isOffice) {
-      const visitors = businesses.visitors[i]!;
       const more = land.holds.shops[next]! - land.holds.shops[level]!;
       atLeast(
         "shoppers",
-        marketAt(rules, layout, traffic, door, more) + visitors,
-        level ? growth.marketGrow : growth.marketOpen,
+        shoppersNear(rules, layout, traffic, door, more, waiting) + businesses.visitors[i]!,
+        level ? growth.shoppersGrow : growth.shoppersOpen,
       );
     }
     below("demand", jobs, totals.homes * growth.jobsPerPerson + growth.jobsAhead);
@@ -265,10 +263,9 @@ function isInTrouble(
   if (scoreOf(city, rules, life, i, use, city.office[i] === 1) < needs - growth.slack) return true;
   if (use === Use.Homes) return traffic.jobless[i]! > growth.joblessLeave;
   if (traffic.staffed[door]! < growth.workersLeave) return true;
-  const shoppers =
-    (use === Use.Shops && !city.office[i] ? marketAt(rules, layout, traffic, door, 0) : 0) +
-    businesses.visitors[i]!;
-  return use === Use.Shops && !city.office[i] && shoppers < growth.marketLeave;
+  if (use !== Use.Shops || city.office[i]) return false;
+  const shoppers = shoppersNear(rules, layout, traffic, door, 0) + businesses.visitors[i]!;
+  return shoppers < growth.shoppersLeave;
 }
 
 /** A week of building and leaving. */
@@ -279,8 +276,11 @@ export function grow(city: City, rules: Rules, layout: Layout, life: Life, putsU
   for (const i of layout.streets.lots) {
     const [use, level] = [city.use[i], city.level[i]!];
     if (!isLot(use)) continue;
-    const checks = checksFor(city, rules, layout, life, totals, i, putsUp[i]!, true);
-    if (checks.every((check) => check.ok) && roll(city) < rules.growth.grow) {
+    // Chance comes first, because it leaves few lots to look at, and looking is slow.
+    if (
+      roll(city) < rules.growth.grow &&
+      checksFor(city, rules, layout, life, totals, i, putsUp[i]!, true).every(({ ok }) => ok)
+    ) {
       const holds = rules.land.holds[LOT[use]];
       const more = holds[level + 1]! - holds[level]!;
       if (use === Use.Homes) {
@@ -297,8 +297,8 @@ export function grow(city: City, rules: Rules, layout: Layout, life: Life, putsU
           rules[need].uses[level + 1]! - rules[need].uses[level]!;
     } else if (
       level &&
-      isInTrouble(city, rules, layout, life, totals, i, putsUp[i]!) &&
-      roll(city) < rules.growth.shrink
+      roll(city) < rules.growth.shrink &&
+      isInTrouble(city, rules, layout, life, totals, i, putsUp[i]!)
     ) {
       city.level[i] = level - 1;
       if (level === 1) city.office[i] = 0;

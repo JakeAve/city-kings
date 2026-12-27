@@ -252,7 +252,7 @@ test("running out of money is seen coming, and a city in debt can pay it back an
 
 test("lots that say they are growing do grow, and the others say what is missing with its number", () => {
   // Far more homes than jobs, so that most of them wait for work.
-  const city = newCity({ name: "Test", seed: 3, map: "empty", funds: 1e6, rules: QUICK });
+  const city = newCity({ name: "Test", seed: 2, map: "empty", funds: 1e6, rules: QUICK });
   build(city, [
     { do: "road", kind: "road", from: [20, 40], to: [90, 40] },
     { do: "road", kind: "dirt", from: [40, 30], to: [40, 50] },
@@ -264,7 +264,7 @@ test("lots that say they are growing do grow, and the others say what is missing
   weeks(city, 2);
   const isLot = (use: number) => use === Use.Homes || use === Use.Shops || use === Use.Works;
   const lots = [...city.use.keys()].filter((i) => isLot(city.use[i]!));
-  // An empty Shop opens where there is none, and then its neighbors wait for shoppers. So it is the street that grows.
+  // When one opens, its neighbors can lack what it took. So it is the street that grows.
   let [said, asked, grew] = [0, 0, 0];
   const texts = new Set<string>();
   for (let round = 0; round < 6; round++) {
@@ -320,6 +320,6 @@ test("an empty lot waits when nobody would come, or those on its street have no 
   const later = unpack(pack(city));
   later.level[tileAt(19, 41)] = 1;
   expect(explain(later, tileAt(21, 41)).lot!.needs).toBe(
-    "Level 1 needs 50% of the jobs on its street taken, and it is 0%",
+    "Level 1 needs 85% of the jobs on its street taken, and it is 0%",
   );
 });

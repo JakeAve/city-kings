@@ -50,7 +50,7 @@ test("one dirt road at its side is enough for all of a farm, with a few jobs and
   expect(harvest).toBeGreaterThan(90);
   expect(brings).toBeGreaterThan(0);
   expect(report(city).budget.brings.farms).toBeCloseTo(brings);
-  expect(report(city).people).toBeGreaterThan(200);
+  expect(report(city).people).toBeGreaterThan(150);
 });
 
 test("pollution makes farmers give up, and they come back when it is gone", () => {

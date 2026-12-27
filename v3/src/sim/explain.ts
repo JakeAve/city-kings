@@ -296,7 +296,7 @@ export function explain(city: City, tile: number): Explain {
   const needs =
     answer.farm && street >= 0
       ? farmNeeds(answer.farm)
-      : nextSize(city, rules, tile, next, problem, {
+      : nextSize(city, rules, tile, next, problem, !traffic.lotJobsAt[street], {
           power: power?.lack.why,
           water: water?.lack.why,
         });
