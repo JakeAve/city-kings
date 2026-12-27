@@ -1,11 +1,12 @@
 import { type RuleChanges, type Rules, withChanges } from "../balance";
 import type { At, BuildingType, Business, City, Density, RoadKind, Taxes, TrackKind } from "./city";
 import { type ClearWhat, type LotUse, planBuilding, planClear, planLots } from "./land";
+import { netIf } from "./money";
 import { free, type Plan, refuse } from "./plan";
 import { planRoad } from "./roads";
 import { planBus, planBusStop, planFerry, planStation, planTrack } from "./transit";
 import { planUndo, watch } from "./undo";
-import { changed, forget, layoutOf, rulesOf } from "./world";
+import { changed, forget, layoutOf, lifeOf, rulesOf } from "./world";
 
 /** Everything a player can do. Plain data: it can be written to a file and played again. */
 export type Action =
@@ -40,6 +41,8 @@ export interface Quote {
   upkeep: number;
   /** Why it isn't allowed. Null when it is. */
   why: string | null;
+  /** The city's money a month with this tax, fare or price, before anybody comes or leaves because of it. */
+  net?: number;
   /** What the whole piece of land will hold: "1 runway", or what it is too small for. For airports, seaports and parks. */
   fits?: string;
 }
@@ -106,22 +109,50 @@ function planFor(city: City, rules: Rules, action: Action): Plan {
   }
 }
 
-function read(city: City, { price, upkeep, why, fits }: Plan): Quote {
-  const short = why === null && price > 0 && price > city.funds;
-  const reason = short ? `It costs $${price} and the city has $${Math.floor(city.funds)}` : why;
-  const answer: Quote = { ok: reason === null, price, upkeep: upkeep / 12, why: reason };
-  return fits ? { ...answer, fits } : answer;
+/**
+ * Below $0 the city owes money. It costs nothing extra and nobody leaves for it, but until it is paid back the city
+ * can't take on anything that costs. Taxes, fares, prices, clearing and undo stay free, so there is always a way out.
+ */
+function lackOfMoney({ funds }: City, { price, upkeep }: Plan, isUndo: boolean): string | null {
+  const costs = price > 0 || (upkeep > 0 && !isUndo);
+  if (funds < 0 && costs)
+    return `The city owes $${Math.ceil(-funds)}. It has to pay that back first`;
+  if (price <= 0 || price <= funds) return null;
+  return `It costs $${price} and the city has $${Math.floor(funds)}`;
+}
+
+/** What the city would earn a month with other taxes, fares or prices. */
+function netWith(city: City, action: Action): number | undefined {
+  const change =
+    action.do === "taxes"
+      ? { taxes: { ...city.taxes, ...action.rates } }
+      : action.do === "fare"
+        ? { fare: action.dollars }
+        : action.do === "price"
+          ? { prices: { ...city.prices, [action.business]: action.share } }
+          : null;
+  return change ? netIf(city, rulesOf(city), layoutOf(city), lifeOf(city), change) : undefined;
+}
+
+function read(city: City, action: Action, plan: Plan): Quote {
+  const { price, upkeep, fits } = plan;
+  const why = plan.why ?? lackOfMoney(city, plan, action.do === "undo");
+  const answer: Quote = { ok: why === null, price, upkeep: upkeep / 12, why };
+  if (fits) answer.fits = fits;
+  const net = why === null ? netWith(city, action) : undefined;
+  if (net !== undefined) answer.net = net;
+  return answer;
 }
 
 /** What an action would cost, and why it isn't allowed. Changes nothing. */
 export const quote = (city: City, action: Action): Quote =>
-  read(city, planFor(city, rulesOf(city), action));
+  read(city, action, planFor(city, rulesOf(city), action));
 
 /** Does an action and pays for it, or says why not and changes nothing. */
 export function act(city: City, action: Action): Quote {
   const rules = rulesOf(city);
   const plan = planFor(city, rules, action);
-  const answer = read(city, plan);
+  const answer = read(city, action, plan);
   if (!answer.ok) return answer;
   const remember = action.do === "undo" ? null : watch(city, plan, rules);
   city.funds -= plan.price;

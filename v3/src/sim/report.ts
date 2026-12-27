@@ -17,7 +17,7 @@ export interface Report {
   budget: Budget;
   /** What the last month really brought. Null in the first month. */
   lastMonth: number | null;
-  /** Until the money is gone. Null when the city doesn't lose money. */
+  /** Until the money is gone, 0 when it is. Null when the city doesn't lose money. */
   monthsLeft: number | null;
 
   people: number;
@@ -141,7 +141,7 @@ export function report(city: City): Report {
     funds: city.funds,
     budget,
     lastMonth: city.lastMonth,
-    monthsLeft: budget.net < 0 ? Math.max(0, city.funds / -budget.net) : null,
+    monthsLeft: budget.net < 0 ? Math.max(0, (city.funds + city.monthSoFar) / -budget.net) : null,
     people: traffic.people,
     incomes,
     putsUp,

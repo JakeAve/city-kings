@@ -284,8 +284,9 @@ export interface Traffic {
   shoppers: Float64Array;
   /** People a day by the way they go to work. Someone can use more than one. */
   riders: { train: number; bus: number; ferry: number };
-  /** Everyone who pays a fare, to work and to Shops. */
+  /** Everyone who pays a fare, to work and to Shops, and by the node of the stop where they get on first. */
   fares: number;
+  boarded: Map<number, number>;
   withoutCar: { people: number; jobless: number };
   joblessPeople: number;
   shoplessPeople: number;
@@ -318,11 +319,19 @@ export function countTrips(city: City, rules: Rules, layout: Layout): Traffic {
     shoppers: new Float64Array(SIZE),
     riders: { train: 0, bus: 0, ferry: 0 },
     fares: 0,
+    boarded: new Map(),
     withoutCar: { people: 0, jobless: 0 },
     joblessPeople: 0,
     shoplessPeople: 0,
   };
-  const { riders } = traffic;
+  const { riders, boarded } = traffic;
+  // One fare for the whole trip, also for those who change.
+  const payFare = (count: number, path: number[]) => {
+    const stop = path.find((at) => layerOf(at) !== Layer.Car && layerOf(at) !== Layer.Foot);
+    if (stop === undefined) return;
+    traffic.fares += count;
+    boarded.set(stop, (boarded.get(stop) ?? 0) + count);
+  };
   for (const i of streets.lots) {
     if (city.use[i] !== Use.Homes || !city.level[i]) continue;
     const living = sizeOf(city, rules, i);
@@ -345,13 +354,12 @@ export function countTrips(city: City, rules: Rules, layout: Layout): Traffic {
         if (train) riders.train += count;
         if (bus) riders.bus += count;
         if (ferry) riders.ferry += count;
-        if (train || bus || ferry) traffic.fares += count;
+        payFare(count, path);
       }
       for (const { count, path } of shop?.routes ?? []) {
         buying += count;
         traffic.shoppers[tileOf(path.at(-1)!)]! += count;
-        if (uses(path, Layer.TrainAcross, Layer.TrainDown, Layer.Bus, Layer.Ferry))
-          traffic.fares += count;
+        payFare(count, path);
       }
     }
     const wantToBuy = shoppersOf(rules, living);

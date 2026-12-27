@@ -10,6 +10,14 @@ export const number = (n: number) =>
 export const dollars = (n: number) => `${n < 0 ? "−" : ""}$${number(Math.abs(n))}`;
 export const signed = (n: number) => (n < 0 ? "" : "+") + dollars(n);
 
+/** The money a month, and when it runs out or a debt is paid back. */
+export function outlook(funds: number, net: number, monthsLeft: number | null): string {
+  const months = (n: number) => `${number(Math.ceil(n))} month${Math.ceil(n) === 1 ? "" : "s"}`;
+  const now = `${signed(net)} a month`;
+  if (funds < 0) return `${now}. In debt${net > 0 ? `, paid back in ${months(-funds / net)}` : ""}`;
+  return monthsLeft === null ? now : `${now}. Runs out in ${months(monthsLeft)}`;
+}
+
 /** Longer lists are only counted, such as every home that uses a road. */
 const LONGEST_LIST = 12;
 /** A value as one line, or null if it has parts to show below each other. */

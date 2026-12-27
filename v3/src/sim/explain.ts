@@ -1,19 +1,24 @@
+import type { Rules } from "../balance";
 import {
+  type At,
   type BuildingType,
   type City,
   density,
   type Density,
   type Income,
+  HEIGHT,
   incomeOf,
   isWater,
   type RoadKind,
   roadKind,
   type Route,
   Stop,
+  tileAt,
   Track,
   type TrackKind,
   tripKey,
   Use,
+  WIDTH,
   xOf,
   yOf,
 } from "./city";
@@ -21,9 +26,11 @@ import { type Check, checksFor, isLot, totalsOf } from "./growth";
 import { putUpOf, rateOf, type PutUp } from "./income";
 import { buildingAt } from "./land";
 import { RUNS } from "./business";
-import { jobTax, taxFrom, ticket, tileUpkeep } from "./money";
+import { type Books, booksOf, dollarsAt } from "./money";
+import { nextSize } from "./needs";
 import { layerOf, Layer, tileOf } from "./network";
 import { count, floodFrom, parkReach, tilesOf } from "./sites";
+import { isRoad, roadUpkeep, streetsBy } from "./roads";
 import { trackKind } from "./transit";
 import { sizeOf, type WorkProblem, workProblemOf } from "./trips";
 import { type ValueParts, valueParts } from "./value";
@@ -51,7 +58,7 @@ export interface Explain {
   track: TrackKind | null;
   hasStation: boolean;
   hasBusStop: boolean;
-  /** Dollars a month of everything on this tile, or of the whole building. Fares and ferries aren't in it. */
+  /** Dollars a month of everything on this tile, or of the whole building. A ferry costs half at each dock, and a fare is paid where people get on first. */
   brings: number;
   costs: number;
   road?: {
@@ -61,6 +68,8 @@ export interface Explain {
     room: number;
     /** The homes whose people use it, on foot or by bus too. */
     homes: number[];
+    /** The whole street in a straight line. A crossing belongs to the longer one. Costs are dollars a month. */
+    street: { from: At; to: At; tiles: number; costs: number };
   };
   building?: { type: BuildingType; x: number; y: number };
   /** Police and fire: with more people in reach than it serves, it works only for this share. */
@@ -78,6 +87,8 @@ export interface Explain {
     blocked: number;
     street: number;
   };
+  /** What a stadium, airport or seaport earns and costs as a whole. */
+  books?: Books;
   park?: { tiles: number; reach: number };
   lot?: {
     density: Density | null;
@@ -95,8 +106,9 @@ export interface Explain {
     /** The highest tax rate they put up with, as a sum, and the rate now. */
     putsUp: PutUp;
     tax: number;
-    /** What its next level needs. */
+    /** What its next level needs, and the first thing that is missing as a sentence. */
     next: Check[];
+    needs: string;
     crime: number;
     pollution: number;
   };
@@ -113,8 +125,10 @@ export interface Explain {
 /** Everything about one tile. */
 export function explain(city: City, tile: number): Explain {
   const [rules, layout, life] = [rulesOf(city), layoutOf(city), lifeOf(city)];
-  const { traffic, surroundings, businesses } = life;
+  const { traffic, surroundings } = life;
   const use = city.use[tile]! as Use;
+  const building = buildingAt(city, rules, tile);
+  const site = layout.sites.find((each) => each.tiles.includes(tile));
   const answer: Explain = {
     tile,
     x: xOf(tile),
@@ -124,8 +138,7 @@ export function explain(city: City, tile: number): Explain {
     track: city.track[tile] === Track.None ? null : trackKind(city, tile),
     hasStation: (city.stops[tile]! & Stop.Station) !== 0,
     hasBusStop: (city.stops[tile]! & Stop.Bus) !== 0,
-    brings: taxFrom(city, rules, layout, life, tile) / 12,
-    costs: tileUpkeep(city, rules, tile) / 12,
+    ...dollarsAt(city, tile, building ?? site),
   };
   if (use === Use.Road) {
     const homes = new Set<number>();
@@ -138,35 +151,19 @@ export function explain(city: City, tile: number): Explain {
       traffic: layout.net.load[tile]!,
       room: layout.net.room[tile]!,
       homes: [...homes],
+      street: wholeStreet(city, rules, tile),
     };
   }
-  const building = buildingAt(city, rules, tile);
-  if (building) {
-    answer.building = { ...building };
-    answer.costs += rules.buildings[building.type].upkeep / 12;
-    const firm = layout.firms.find((each) => each.building === building);
-    if (firm?.business) {
-      const { served, can } = businesses.trade[firm.business];
-      const sizes = rules.business.sizes;
-      const share = sizes[building.type as keyof typeof sizes].serves / can;
-      const visitors = served * share * ticket(city, rules, firm.business);
-      answer.brings += (visitors + jobTax(city, rules, life, firm)) / 12;
-    }
-  }
+  if (building) answer.building = { ...building };
+  if (building ?? site) answer.books = booksOf(city, rules, layout, life, (building ?? site)!);
   const station = surroundings.cover.stations.find((each) => each.building === building);
   if (station) {
     const { reach, serves, people } = station;
     answer.station = { reach, serves, people, works: Math.min(1, serves / Math.max(1, people)) };
   }
-  const site = layout.sites.find((each) => each.tiles.includes(tile));
   if (site) {
     const kind = RUNS[site.zone];
-    const { served, can } = businesses.trade[kind];
     const serves = site.works * rules.business.sizes[kind].serves;
-    const firm = layout.firms.find((each) => each.site === site);
-    const visitors = serves ? ((served * serves) / can) * ticket(city, rules, kind) : 0;
-    const tax = firm ? jobTax(city, rules, life, firm) : 0;
-    answer.brings += (visitors + tax) / 12 / site.tiles.length;
     answer.site = {
       part: site.parts.find((part) => tilesOf(part).includes(tile))?.name ?? null,
       tiles: site.tiles.length,
@@ -189,6 +186,9 @@ export function explain(city: City, tile: number): Explain {
   const limit = Object.values(putsUp).reduce((sum, n) => sum + n, 0);
   const totals = totalsOf(city, rules, layout, life);
   const canGrow = isLot(use) && street >= 0;
+  const next = canGrow ? checksFor(city, rules, layout, life, totals, tile, limit) : [];
+  const problem =
+    isHome && street >= 0 ? workProblemOf(city, rules, layout, traffic, street) : null;
   answer.lot = {
     density: use === Use.Farm ? null : density(city, tile),
     level: city.level[tile]!,
@@ -200,7 +200,11 @@ export function explain(city: City, tile: number): Explain {
     valueParts: valueParts(city, rules, layout, life, tile),
     putsUp,
     tax: rateOf(city, tile),
-    next: canGrow ? checksFor(city, rules, layout, life, totals, tile, limit) : [],
+    next,
+    needs:
+      use === Use.Farm && street >= 0
+        ? "A field doesn't grow bigger"
+        : nextSize(city, rules, tile, next, problem),
     crime: surroundings.crime[tile]!,
     pollution: surroundings.pollution[tile]!,
   };
@@ -208,10 +212,26 @@ export function explain(city: City, tile: number): Explain {
     answer.work = {
       minutes: traffic.minutes[tile]!,
       jobless: traffic.jobless[tile]!,
-      problem: street < 0 ? null : workProblemOf(city, rules, layout, traffic, street),
+      problem,
       routes: [true, false].flatMap((car) => city.work.get(tripKey(tile, car))?.routes ?? []),
     };
   return answer;
 }
 const STREET: Layer[] = [Layer.Car, Layer.Foot, Layer.Bus];
 const isOnStreet = (at: number) => STREET.includes(layerOf(at));
+
+function wholeStreet(city: City, rules: Rules, tile: number) {
+  const streetAt = streetsBy((i) => (isRoad(city, i) ? city.kind[i]! : 0));
+  const street = streetAt(tile);
+  const [x, y] = [xOf(tile), yOf(tile)];
+  const line = Array.from({ length: street < 0 ? HEIGHT : WIDTH }, (_, n) =>
+    street < 0 ? tileAt(x, n) : tileAt(n, y),
+  ).filter((i) => isRoad(city, i) && streetAt(i) === street);
+  const at = (i: number): At => [xOf(i), yOf(i)];
+  return {
+    from: at(line[0]!),
+    to: at(line.at(-1)!),
+    tiles: line.length,
+    costs: line.reduce((sum, i) => sum + roadUpkeep(city, rules, i), 0) / 12,
+  };
+}

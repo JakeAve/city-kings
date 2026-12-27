@@ -3,8 +3,10 @@
     type Action,
     type Business,
     explain,
+    heldBack,
     layers,
     type Quote,
+    quote,
     report,
     type Taxes,
     type Tool,
@@ -13,12 +15,17 @@
   } from "../sim";
   import { topOf } from "./draw";
   import { type Game, SPEEDS, WEEKS_A_YEAR } from "./game.svelte";
+  import Budget from "./Budget.svelte";
   import Map from "./Map.svelte";
   import Rules from "./Rules.svelte";
   import Tree from "./Tree.svelte";
-  import { dollars, number, signed, words } from "./words";
+  import { dollars, number, outlook, signed, words } from "./words";
 
   let { game, onleave }: { game: Game; onleave: () => void } = $props();
+
+  type Reason = Parameters<typeof heldBack>[1];
+  /** Before a reason, among the names of the map's layers. */
+  const WAITS = "waits: ";
 
   let tool: Tool | null = $state.raw(null);
   let layer = $state("");
@@ -32,7 +39,14 @@
   const city = $derived((void game.turn, { ...game.city }));
   const now = $derived((void game.turn, report(game.city)));
   const tile = $derived((void game.turn, chosen === null ? null : explain(game.city, chosen)));
-  const maps = $derived((void game.turn, layer ? layers(game.city) : null));
+  const reasons = $derived(
+    Object.entries(now.heldBack).sort((a, b) => b[1] - a[1]) as [Reason, number][],
+  );
+  const heat = $derived.by(() => {
+    void game.turn;
+    if (layer.startsWith(WAITS)) return heldBack(game.city, layer.slice(WAITS.length) as Reason);
+    return layer ? layers(game.city)[layer]! : null;
+  });
   // Which layers there are never changes.
   const names = $derived(Object.keys(layers(game.city)));
 
@@ -41,7 +55,8 @@
     const month = Math.floor((city.week % WEEKS_A_YEAR) / WEEKS_A_MONTH) + 1;
     return `Year ${year}, month ${month}, week ${(city.week % WEEKS_A_MONTH) + 1}`;
   });
-  const costs = ({ ok, price, upkeep, why, fits }: Quote) => {
+  const costs = ({ ok, price, upkeep, why, fits, net }: Quote) => {
+    if (ok && net !== undefined) return `the city then has ${signed(net)} a month`;
     const now = price < 0 ? `${dollars(-price)} back` : `${dollars(price)} now`;
     const main = ok ? `${now}, ${signed(upkeep)} upkeep a month` : why;
     return [main, fits].filter(Boolean).join(". ");
@@ -59,11 +74,18 @@
     if (!event.repeat) undo();
   }
 
-  /** A number the player sets. If it is refused, the box shows the old one again. */
-  function set(input: HTMLInputElement, action: (n: number) => Action, before: number) {
-    const answer = game.act(action(input.valueAsNumber));
+  /** The number a player is typing for a tax, fare or price, and what it would do. */
+  let trial: { name: string; n: number; action: Action } | null = $state.raw(null);
+  const outcome = $derived.by(() => {
+    void game.turn;
+    return trial && quote(game.city, trial.action);
+  });
+  function agree(event: SubmitEvent) {
+    event.preventDefault();
+    if (!trial) return;
+    const answer = game.act(trial.action);
     done(answer);
-    if (!answer.ok) input.value = String(before);
+    if (answer.ok) trial = null;
   }
   async function leave() {
     if (await game.close(false)) return onleave();
@@ -84,16 +106,25 @@
 <svelte:document onvisibilitychange={() => document.hidden && void game.save()} />
 
 {#snippet setting(name: string, value: number, action: (n: number) => Action, step: string)}
-  <label>
-    {name}
-    <input
-      type="number"
-      min="0"
-      {step}
-      {value}
-      onchange={(event) => set(event.currentTarget, action, value)}
-    />
-  </label>
+  <form onsubmit={agree}>
+    <label>
+      {name}
+      <input
+        type="number"
+        min="0"
+        {step}
+        value={trial?.name === name ? trial.n : value}
+        oninput={({ currentTarget: { valueAsNumber: n } }) =>
+          (trial = n === value ? null : { name, n, action: action(n) })
+        }
+      />
+    </label>
+    {#if trial?.name === name && outcome}
+      <output>{costs(outcome)}</output>
+      <button disabled={!outcome.ok}>Agree</button>
+      <button type="button" onclick={() => (trial = null)}>Cancel</button>
+    {/if}
+  </form>
 {/snippet}
 
 <div class="town">
@@ -102,7 +133,7 @@
     <h1>{city.name}</h1>
     <span>{date}</span>
     <strong>{dollars(city.funds)}</strong>
-    <span>{signed(now.budget.net)} a month</span>
+    <span>{outlook(city.funds, now.budget.net, now.monthsLeft)}</span>
     <span>{number(now.people)} people</span>
     <span>
       {#each SPEEDS as speed (speed)}
@@ -144,7 +175,7 @@
   </nav>
 
   <main>
-    <Map {game} {tool} {layer} bind:chosen bind:offer ondone={done} />
+    <Map {game} {tool} {heat} bind:chosen bind:offer ondone={done} />
     <!-- Below the map, so that its length never moves the map during a drag. -->
     <p class="status">
       <label>
@@ -152,9 +183,12 @@
         <select bind:value={layer}>
           <option value="">City</option>
           {#each names as name (name)}<option value={name}>{words(name)}</option>{/each}
+          {#each reasons as [reason, lots] (reason)}
+            <option value={WAITS + reason}>Lots: {words(reason)}, {number(lots)}</option>
+          {/each}
         </select>
       </label>
-      {#if maps?.[layer]}Pale is 0, dark is {number(topOf(maps[layer]!))}.{/if}
+      {#if heat}Pale is 0, dark is {number(topOf(heat))}.{/if}
       <output>
         {#if tool}
           {tool.name}: {offer ? costs(offer) : "point at the map"}.
@@ -192,6 +226,18 @@
           "0.05",
         )}
       {/each}
+    </details>
+    <Budget {game} budget={now.budget} bind:chosen />
+    <details>
+      <summary>What stops lots from growing</summary>
+      <ul>
+        {#each reasons as [reason, lots] (reason)}
+          <li>
+            {words(reason)}: {number(lots)} lots
+            <button onclick={() => (layer = WAITS + reason)}>Show</button>
+          </li>
+        {/each}
+      </ul>
     </details>
     <details bind:open={isReportOpen}>
       <summary>Report</summary>
