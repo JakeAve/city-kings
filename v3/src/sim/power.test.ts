@@ -106,6 +106,20 @@ test("bridges and power lines carry power, and dirt roads don't", () => {
   expect(joined({ do: "powerLine", ...across })).toBe(true);
 });
 
+test("a power line crosses fields that are in use, and can be undone", () => {
+  const city = make(newCity({ ...START, map: "empty" }), [
+    { do: "road", kind: "dirt", from: [10, 20], to: [30, 20] },
+    { do: "farm", from: [10, 21], to: [29, 23] },
+  ]);
+  weeks(city, 2);
+  const { funds } = city;
+  make(city, [{ do: "powerLine", from: [15, 18], to: [15, 26] }]);
+  expect(explain(city, tileAt(15, 22)).hasPowerLine).toBe(true);
+  make(city, [{ do: "undo" }]);
+  expect(explain(city, tileAt(15, 22)).hasPowerLine).toBe(false);
+  expect(city.funds).toBe(funds);
+});
+
 test("plants of a kind share what they burn", () => {
   const farm = make(newCity({ ...START, map: "empty" }), [
     { do: "road", kind: "road", from: [10, 20], to: [30, 20] },

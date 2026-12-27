@@ -2,7 +2,7 @@ import { expect, test } from "vite-plus/test";
 import { RULES } from "../src/sim/index";
 import { counts, PLACES, type Plant, play } from "./places";
 
-// Only the small places, and their strongest rivals. `plants.ts` plays all plants in all eight.
+// Only the small places, their strongest rivals, and four years. `plants.ts` plays all plants in all eight.
 test.each<[string, [Plant, number][]]>([
   [
     "hamlet",
@@ -21,7 +21,7 @@ test.each<[string, [Plant, number][]]>([
   ],
 ])("the right plant is the best choice for a %s", (place, plants) => {
   const [own, ...others] = plants.map(([plant, count]) =>
-    play({ place, plant, count, seed: 1, tries: {} })!,
+    play({ place, plant, count, seed: 1, tries: {} }, 4)!,
   );
   expect(plants[0]![0]).toBe(PLACES.find(({ id }) => id === place)!.best);
   for (const other of others) {

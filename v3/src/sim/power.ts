@@ -64,8 +64,10 @@ export interface Lack {
   /** How many tiles of road or power line are missing. */
   missing: number;
 }
+/** Where a power line can go: also over fields, roads and water. */
 const isOpen = (city: City, i: number) =>
-  city.use[i] !== Use.Building && city.use[i] !== Use.Park && city.level[i] === 0;
+  city.use[i] === Use.Farm ||
+  (city.use[i] !== Use.Building && city.use[i] !== Use.Park && city.level[i] === 0);
 
 /** Answers for every network of the city what it lacks. */
 export function lacksOf(city: City, grid: Grid, { nets }: Shares): (net: number) => Lack {

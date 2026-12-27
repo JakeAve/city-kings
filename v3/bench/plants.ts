@@ -8,6 +8,7 @@ import { withChanges } from "../src/sim/index";
 import { onAllCores } from "./cores";
 import { type Tries, withTries } from "./grow";
 import { counts, type Job, PLACES, PLANTS, type Result } from "./places";
+import { compare } from "./table";
 
 /** The best plant lets the town grow to at least this part of the most people any plant gives. */
 const ENOUGH = 0.95;
@@ -53,6 +54,7 @@ async function main() {
       const mean = (of: (each: Result) => number) =>
         Math.round(all.reduce((sum, each) => sum + of(each), 0) / seeds);
       return {
+        all: all.map((each) => each.money),
         plants: `${job.count} ${job.plant}`,
         money: mean((each) => each.money),
         people: mean((each) => each.people),
@@ -66,6 +68,13 @@ async function main() {
     rows.sort((a, b) => Number(isEnough(b)) - Number(isEnough(a)) || b.money - a.money);
     const won = rows[0]?.plants.endsWith(best);
     console.log(`\n${id}: ${best} should be best${won ? "" : ", and ISN'T"}`);
+    const rival = rows.find((row) => !row.plants.endsWith(best));
+    if (won && rival) {
+      const { by, sure } = compare(rows[0]!.all, rival.all);
+      console.log(
+        `  $${Math.round(by)} more than ${rival.plants}: ${sure ? "sure" : "can be chance"}`,
+      );
+    }
     for (const row of rows)
       console.log(
         `  ${row.plants.padEnd(11)} $${String(row.money).padStart(7)}  ${String(row.people).padStart(6)} people  ${row.power} used, ${row.waiting} lots wait${isEnough(row) ? "" : "  (too small)"}`,
