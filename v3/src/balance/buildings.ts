@@ -16,10 +16,8 @@ export const buildings = {
   fire2: { size: 3, price: 500, upkeep: 100, pollution: 0 },
   fire3: { size: 4, price: 1_200, upkeep: 200, pollution: 0 },
   stadium1: { size: 3, price: 2_000, upkeep: 160, pollution: 0 },
-  stadium2: { size: 4, price: 5_000, upkeep: 400, pollution: 0 },
-  stadium3: { size: 6, price: 12_000, upkeep: 900, pollution: 0 },
-  runway: { size: 6, price: 4_500, upkeep: 500, pollution: 2 },
-  pier: { size: 4, price: 1_500, upkeep: 120, pollution: 1.5 },
+  stadium2: { size: 4, price: 4_500, upkeep: 340, pollution: 0 },
+  stadium3: { size: 6, price: 9_600, upkeep: 700, pollution: 0 },
 };
 /** Pumps and piers need water within this many tiles. */
 export const shore = { reach: 3 };

@@ -25,7 +25,8 @@ const TOWN: Action[] = [
   { do: "zone", use: "works", density: "light", from: [63, 37], to: [70, 43] },
   { do: "zone", use: "homes", density: "heavy", from: [52, 48], to: [58, 60] },
   { do: "park", from: [40, 44], to: [45, 46] },
-  { do: "build", type: "gas", at: [72, 38] },
+  { do: "airport", from: [72, 41], to: [77, 46] },
+  { do: "build", type: "gas", at: [72, 36] },
   { do: "build", type: "police1", at: [47, 45] },
   { do: "bus", from: [40, 40], to: [70, 40] },
   { do: "track", kind: "subway", from: [55, 22], to: [55, 68] },
@@ -109,6 +110,7 @@ test("what the map brings and costs adds up to the budget", () => {
   }
   const total = (lines: object) => Object.values(lines).reduce((a: number, b: number) => a + b, 0);
   expect(brings.stadium).toBeGreaterThan(0);
+  expect(brings.runway).toBeGreaterThan(0);
   expect(sum.brings).toBeCloseTo(total(brings));
   expect(sum.costs).toBeCloseTo(total(costs));
 });

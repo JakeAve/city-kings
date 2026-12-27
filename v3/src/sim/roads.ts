@@ -129,11 +129,6 @@ const bridgeTimes = (city: City, rules: Rules, i: number) =>
 export const roadUpkeep = (city: City, rules: Rules, i: number) =>
   rules.roads[roadKind(city, i)].upkeep * bridgeTimes(city, rules, i);
 
-/** For a tile of water: false where a bridge is too low for ships. */
-export const canShipsPass = (city: City, rules: Rules, i: number) =>
-  city.track[i] !== Track.Rail &&
-  (!isRoad(city, i) || rules.roads[roadKind(city, i)].shipsPass > 0);
-
 const NO_BANK = "There is no land on the other side for a bridge";
 
 /** Why no bridge of this kind can stand where a line of road goes over water, or null. */
@@ -205,7 +200,7 @@ export function planRoad(city: City, rules: Rules, kind: RoadKind, from: At, to:
       plan.price -= rules.roads[roadKind(city, i)].price * bridgeTimes(city, rules, i);
     } else if (city.use[i] !== Use.Empty && city.level[i]! > 0)
       return refuse(`A building is in the way at ${xOf(i)}, ${yOf(i)}`);
-    else if (city.use[i] === Use.Building || city.use[i] === Use.Park)
+    else if (city.use[i]! >= Use.Park)
       return refuse(`Something is in the way at ${xOf(i)}, ${yOf(i)}`);
     if (city.ferries.some((ferry) => ferry.from === i || ferry.to === i))
       return refuse(`A ferry dock is in the way at ${xOf(i)}, ${yOf(i)}`);

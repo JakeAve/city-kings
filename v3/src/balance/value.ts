@@ -6,7 +6,11 @@ export const value = {
   most: 250,
   /** The part of the way it moves to its new value each week. */
   speed: 0.5,
-  parks: { reach: 7, each: 0.15, most: 35 },
+  /**
+   * Park tiles that touch are one park. It is felt `least` tiles away, and `grow` more for the side of a square of its
+   * size. `each` is for a tile of it right here, and gets less until just out of reach.
+   */
+  parks: { reach: { least: 3, grow: 0.67, most: 12 }, each: 1.2, most: 35 },
   water: { reach: 3, each: 1.2, most: 15 },
   shopsAround: { reach: 8, each: 0.05, most: 40 },
   crowd: { reach: 8 },

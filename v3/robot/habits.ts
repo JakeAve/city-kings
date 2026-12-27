@@ -1,3 +1,4 @@
+import type { Thing } from "../bench/pen";
 import type { BuildingType, Density, RoadKind, Taxes } from "../src/sim";
 
 export type LotUse = "homes" | "shops" | "works";
@@ -26,7 +27,7 @@ export interface Habits {
   /** Streets that leave the map, for the jobs beyond it. */
   waysOut: number;
   /** One of these for every so many people. */
-  businesses: Partial<Record<BuildingType, number>>;
+  businesses: Partial<Record<Thing, number>>;
 }
 
 const flat = (rate: number): Taxes => ({

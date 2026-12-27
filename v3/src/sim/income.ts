@@ -33,8 +33,15 @@ function comforts(
 }
 export type Comforts = ReturnType<typeof comforts>;
 
-function homePutsUp(city: City, rules: Rules, i: number, income: Income, gets: Comforts): PutUp {
-  const { base } = rules.income.putUp;
+function homePutsUp(
+  city: City,
+  rules: Rules,
+  life: Life,
+  i: number,
+  income: Income,
+  gets: Comforts,
+): PutUp {
+  const { base, fun } = rules.income.putUp;
   const weight = rules.income.putUp[income];
   return {
     base,
@@ -44,6 +51,7 @@ function homePutsUp(city: City, rules: Rules, i: number, income: Income, gets: C
     near: weight.near * gets.near,
     shops: weight.shops * gets.shops,
     calm: weight.calm * gets.calm,
+    fun: fun * 100 * life.businesses.boost.homes,
   };
 }
 function firmPutsUp(city: City, rules: Rules, layout: Layout, life: Life, i: number): PutUp {
@@ -52,7 +60,7 @@ function firmPutsUp(city: City, rules: Rules, layout: Layout, life: Life, i: num
   const isShops = city.use[i] === Use.Shops;
   const staffed = life.traffic.staffed[door]!;
   const full = isShops
-    ? Math.min(staffed, life.traffic.shoppers[door]! + life.businesses.flownIn)
+    ? Math.min(staffed, life.traffic.shoppers[door]! + life.businesses.visitors[i]!)
     : staffed;
   return {
     base,
@@ -67,7 +75,7 @@ export function putUpOf(city: City, rules: Rules, layout: Layout, life: Life, i:
   if (city.use[i] !== Use.Homes) return firmPutsUp(city, rules, layout, life, i);
   const parts = valueParts(city, rules, layout, life, i);
   const gets = comforts(city, rules, layout, life, i, parts);
-  return homePutsUp(city, rules, i, incomeOf(city, i), gets);
+  return homePutsUp(city, rules, life, i, incomeOf(city, i), gets);
 }
 export const rateOf = (city: City, i: number) =>
   city.taxes[
@@ -94,7 +102,8 @@ export function settle(city: City, rules: Rules, layout: Layout, life: Life): Fl
       continue;
     }
     const gets = comforts(city, rules, layout, life, i, parts);
-    const limit = (income: number) => sum(homePutsUp(city, rules, i, INCOMES[income - 1]!, gets));
+    const limit = (income: number) =>
+      sum(homePutsUp(city, rules, life, i, INCOMES[income - 1]!, gets));
     const rate = (income: number) => city.taxes[INCOMES[income - 1]!];
     let income = (city.natural[i] = fitting(rules, city.value[i]!, city.natural[i]!));
     // Where the tax is too high for them, people of the income below move in if theirs isn't.

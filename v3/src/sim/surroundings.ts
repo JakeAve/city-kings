@@ -38,6 +38,8 @@ export function surroundingsOf(
   }
   for (const building of city.buildings)
     for (const i of plotOf(rules, building)) dirty[i] = rules.buildings[building.type].pollution;
+  for (const { zone, tiles } of layout.sites)
+    for (const i of tiles) dirty[i] = rules.land[zone].pollution;
   // Cars are on the first layer of the network, whose nodes are the tiles themselves.
   for (let i = 0; i < SIZE; i++)
     if (city.use[i] === Use.Road)
