@@ -1,6 +1,7 @@
 import { expect, test } from "vite-plus/test";
 import { act, explain, newCity, tileAt, TOOLS } from "../sim";
-import { dollars, fareWords, line, number, outlook, tileWords, words } from "./words";
+import { leaves } from "./rules";
+import { dollars, fareWords, label, line, number, outlook, tileWords, words } from "./words";
 
 test("money has cents under $100, and says when it runs out or a debt is paid back", () => {
   expect([0.5, 0.06, 12, 1_234.5].map(dollars)).toEqual(["$0.50", "$0.06", "$12", "$1,235"]);
@@ -43,4 +44,11 @@ test("a tile first says why it doesn't grow", () => {
   act(city, { do: "road", kind: "road", from: [4, 6], to: [9, 6] });
   expect(say()[1]).toContain("no job in the city is open");
   expect(say()[2]).toBe("Power: The city has no power plant");
+});
+
+test("a rule keeps its own name, also when a report uses that name for something else", () => {
+  const names = leaves({}).map(({ path }) => path.map(words).join(", "));
+  expect(names).toContain("Sites, Airport, Runway, Long");
+  expect(names).toContain("Buildings, Coal power plant, Price");
+  expect(label("long")).toBe("Nine in ten travel less than, minutes");
 });
