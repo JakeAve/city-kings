@@ -14,6 +14,7 @@ export interface Layout {
   scenery: Scenery;
   firms: Firm[];
   net: Network;
+  rides: Links["rides"];
 }
 /** What the people and buildings decide. It is worked out again after each week. */
 export interface Life {
@@ -50,6 +51,7 @@ export function layoutOf(city: City): Layout {
   world.layout = {
     streets,
     net,
+    rides: links.rides,
     scenery: sceneryOf(city, rules),
     firms: findFirms(city, rules),
   };

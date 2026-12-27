@@ -41,9 +41,13 @@
     const month = Math.floor((city.week % WEEKS_A_YEAR) / WEEKS_A_MONTH) + 1;
     return `Year ${year}, month ${month}, week ${(city.week % WEEKS_A_MONTH) + 1}`;
   });
-  const costs = ({ ok, price, upkeep, why }: Quote) =>
+  const costs = ({ ok, price, upkeep, why, serves }: Quote) =>
     ok
-      ? `${price < 0 ? `${dollars(-price)} back` : `${dollars(price)} now`}, ${signed(upkeep)} upkeep a month`
+      ? `${price < 0 ? `${dollars(-price)} back` : `${dollars(price)} now`}, ${signed(upkeep)} upkeep a month${
+          serves
+            ? `, in reach of ${number(serves.people)} people and ${number(serves.jobs)} jobs`
+            : ""
+        }`
       : (why ?? "");
   const done = (answer: Quote) =>
     void (said = answer.ok ? `Done: ${costs(answer)}` : `Not done. ${answer.why}`);

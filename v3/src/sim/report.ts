@@ -4,6 +4,7 @@ import type { Trade } from "./business";
 import type { Station } from "./cover";
 import { checksFor, isLot, type Need, type Supply, totalsOf } from "./growth";
 import { putUpOf } from "./income";
+import { type BusyStation, busiestOf, type Line, linesOf } from "./lines";
 import { type Budget, budgetOf } from "./money";
 import { MINUTE, sizeOf } from "./trips";
 import { layoutOf, lifeOf, rulesOf } from "./world";
@@ -36,6 +37,9 @@ export interface Report {
   /** Everyone who pays a fare, a day. */
   fares: number;
   roads: { full: number; fullest: number };
+  /** Each metro line, and the stations that most people use. */
+  lines: Line[];
+  busiest: BusyStation[];
 
   power: Supply;
   water: Supply;
@@ -124,6 +128,7 @@ export function report(city: City): Report {
   });
 
   const people = Math.max(1, traffic.people);
+  const metro = linesOf(city, rules, layout, life);
   const { train, bus, ferry } = traffic.riders;
   const { withoutCar } = traffic;
   return {
@@ -147,6 +152,8 @@ export function report(city: City): Report {
     riders: { train: train / people, bus: bus / people, ferry: ferry / people },
     fares: traffic.fares,
     roads,
+    lines: metro.lines,
+    busiest: busiestOf(city, metro),
     power: totals.power,
     water: totals.water,
     landValue: landValue / people,
