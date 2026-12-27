@@ -126,6 +126,23 @@ test("a damaged file is refused", () => {
   expect(() => unpack(text.replace(FORMAT, "city-kings-3/0"))).toThrow("version");
 });
 
+test("a city with a broken number isn't packed", () => {
+  const city = town();
+  const spoiled = (spoil: (copy: typeof city) => void) => {
+    const copy = unpack(pack(city));
+    spoil(copy);
+    return () => pack(copy);
+  };
+  expect(spoiled((c) => (c.funds = NaN))).toThrow("(funds)");
+  expect(spoiled((c) => (c.lastMonth = -Infinity))).toThrow("(lastMonth)");
+  expect(spoiled((c) => (c.taxes.low = NaN))).toThrow("(taxes.low)");
+  expect(spoiled((c) => (c.value[7] = Infinity))).toThrow("(value)");
+  const trip = { count: Infinity, left: 0, routes: [] };
+  expect(spoiled((c) => c.work.set(1, trip))).toThrow("(work)");
+  const route = { count: 1, time: 1, path: [NaN] };
+  expect(spoiled((c) => c.shop.set(1, { ...trip, count: 1, routes: [route] }))).toThrow("(shop)");
+});
+
 test("looking at a city between two actions doesn't change it", () => {
   const [a, b] = [weeks(town(), 40), weeks(town(), 40)];
   const redo: Action[] = [

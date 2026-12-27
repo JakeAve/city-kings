@@ -44,7 +44,13 @@ const toBytes = (text: string) => Uint8Array.from(atob(text), (each) => each.cha
 /** Whole numbers in as few bytes as they need. Most are small. */
 class Writer {
   readonly bytes: number[] = [];
+  readonly name: string;
+  constructor(name: string) {
+    this.name = name;
+  }
   put(n: number) {
+    // Infinity would never end here, and NaN would be written as 0.
+    if (!Number.isFinite(n)) throw broken(this.name);
     for (; n >= 128; n = Math.floor(n / 128)) this.bytes.push((n % 128) + 128);
     this.bytes.push(n);
   }
@@ -67,8 +73,8 @@ class Reader {
   }
 }
 
-function packTrips(trips: Map<number, Trip>): string {
-  const out = new Writer();
+function packTrips(name: "work" | "shop", trips: Map<number, Trip>): string {
+  const out = new Writer(name);
   out.put(trips.size);
   for (const [key, { count, left, routes }] of [...trips].sort((a, b) => a[0] - b[0])) {
     for (const n of [key, count, left, routes.length]) out.put(n);
@@ -112,14 +118,31 @@ function checksum(text: string): number {
   return sum >>> 0;
 }
 
-/** The city as the text of a file. */
+const broken = (name: string) =>
+  new Error(`A number in the city is broken (${name}), so it wasn't saved.`);
+
+/** JSON writes NaN and Infinity as null, which would ruin the file. */
+function checkNumbers(value: unknown, name: string) {
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) throw broken(name);
+  } else if (value && typeof value === "object") {
+    for (const [key, each] of Object.entries(value)) checkNumbers(each, `${name}.${key}`);
+  }
+}
+
+/** The city as the text of a file. Throws, with the reason, if a number in it is broken. */
 export function pack(city: City): string {
   const body: Record<string, unknown> = {};
-  for (const key of PLAIN) body[key] = city[key as keyof City];
+  for (const key of PLAIN) {
+    body[key] = city[key as keyof City];
+    checkNumbers(body[key], key);
+  }
+  // The other arrays hold bytes, which are always whole numbers.
+  if (!city.value.every(Number.isFinite)) throw broken("value");
   for (const key of BYTES) body[key] = toText(city[key]);
   body.value = toText(new Uint8Array(city.value.buffer));
-  body.work = packTrips(city.work);
-  body.shop = packTrips(city.shop);
+  body.work = packTrips("work", city.work);
+  body.shop = packTrips("shop", city.shop);
   return JSON.stringify({ format: FORMAT, checksum: checksum(JSON.stringify(body)), city: body });
 }
 

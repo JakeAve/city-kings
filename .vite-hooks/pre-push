@@ -1,1 +1,1 @@
-npm test
+sh .github/run.sh test origin/main
