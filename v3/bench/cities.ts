@@ -723,6 +723,34 @@ function resort(p: Pen) {
   for (const y of [48, 62]) p.bus(20, y, 97, y);
 }
 
+/** A town on the coast that dug a lake for its middle and its pumps, and filled an island for more homes. */
+function made(p: Pen) {
+  p.water(0, 70, 119, 99);
+  p.reshape("dredge", 45, 34, 57, 40);
+  p.reshape("fill", 38, 76, 59, 90);
+  const block = (c: number, r: number): LotKind => {
+    if ((c + r * 2) % 7 === 3) return PARK;
+    if ((c + r) % 4 === 0) return shops("medium");
+    return c > 5 ? works("light") : homes("medium");
+  };
+  p.grid(23, 19, 8, 6, block);
+  p.grid(38, 76, 3, 2, (c, r) => (c + r === 1 ? shops("medium") : homes("medium")));
+  p.road(45, 61, 45, 69);
+  p.road(45, 69, 45, 76, "road", true);
+  put(p, {
+    gas: [[82, 40]],
+    wind: inColumn(82, [30, 33]),
+    pump: [
+      [42, 36],
+      [58, 36],
+      [48, 67],
+    ],
+    police2: [[38, 45]],
+    fire2: [[41, 45]],
+  });
+  for (const y of [26, 47]) p.bus(23, y, 79, y);
+}
+
 /** The everyday city with farms around it: two large ones with room, and a strip between its Works and the fields. */
 function edge(p: Pen) {
   everyday(p);
@@ -748,6 +776,7 @@ export const CITIES: readonly Plan[] = [
     draw: river,
     later: { week: 30, action: { do: "heritage", on: true, from: [39, 19], to: [67, 40] } },
   },
+  { id: "made", name: "Town on made ground", draw: made },
   { id: "resort", name: "Seaside resort", draw: resort },
   { id: "mixed", name: "Suburb with jobs mixed in", draw: (p) => suburb(p, "shops and works") },
   { id: "commuter", name: "Commuter town", draw: commuter },

@@ -56,4 +56,9 @@ export const TOOLS: Tool[] = [
     drag: "area",
     action: (from, to) => ({ do: "clear", what, from, to }),
   })),
+  ...(["dredge", "fill"] as const).map((name): Tool => ({
+    name,
+    drag: "area",
+    action: (from, to) => ({ do: name, from, to }),
+  })),
 ];
