@@ -1,7 +1,7 @@
 /** What a farm harvests, in percent of its best. A sum: 100, less what is around it, as the mean of its fields. */
 export const farms = {
   /** For each point of land value that pollution takes there. */
-  pollution: 6,
+  pollution: 8,
   /** For each 1,000 cars a day on the busiest road within `reach` tiles. */
   traffic: { reach: 3, each: 8 },
   /** For each point of land value above `cheap`. */

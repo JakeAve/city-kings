@@ -17,7 +17,7 @@ import {
   yOf,
 } from "./city";
 import { Layer, type Links, node } from "./network";
-import { type Site, tilesOf } from "./sites";
+import { beside, type Site, tilesOf } from "./sites";
 import { fieldUpkeep, line, type Plan, refuse, wipe } from "./plan";
 
 export const isRoad = (city: City, i: number) => city.use[i] === Use.Road;
@@ -28,7 +28,7 @@ export const isStreet = (city: City, i: number) =>
 export interface Streets {
   /** Every lot of homes, Shops, Works or farm with a street in reach, in the city's own order. */
   lots: number[];
-  /** The nearest street to each lot, or -1. */
+  /** The nearest street to each lot, or -1. On a farm it can be far away. */
   door: Int32Array;
   /** 1 where a paved road brings power and water. */
   paved: Uint8Array;
@@ -38,14 +38,11 @@ export function streetsOf(city: City, rules: Rules, farms: Site<"farm">[]): Stre
   const lots: number[] = [];
   const door = new Int32Array(SIZE).fill(-1);
   const paved = new Uint8Array(SIZE);
-  // One street is enough for a whole farm. Land without a field or farmhouse is no part of it.
-  const farmDoor = new Map(
-    farms.flatMap(({ parts, door }) => parts.flatMap(tilesOf).map((i) => [i, door] as const)),
-  );
+  // Land without a field or farmhouse is no part of a farm.
+  const isFarm = new Set(farms.flatMap(({ parts }) => parts.flatMap(tilesOf)));
   for (let i = 0; i < SIZE; i++) {
     const use = city.use[i]!;
     if (use < Use.Homes || use > Use.Farm) continue;
-    if (use === Use.Farm && !farmDoor.has(i)) continue;
     let nearest = Infinity;
     around(i, rules.roads.reach, (tile, steps) => {
       if (!isStreet(city, tile)) return;
@@ -55,8 +52,19 @@ export function streetsOf(city: City, rules: Rules, farms: Site<"farm">[]): Stre
         door[i] = tile;
       }
     });
-    if (door[i]! < 0) door[i] = farmDoor.get(i) ?? -1;
-    if (door[i]! >= 0) lots.push(i);
+    if (door[i]! >= 0 && (use !== Use.Farm || isFarm.has(i))) lots.push(i);
+  }
+  // One street is enough for a whole farm: land farther in uses the street of the land before it.
+  for (const { tiles } of farms) {
+    const own = new Set(tiles);
+    const found = tiles.filter((i) => door[i]! >= 0);
+    for (const i of found)
+      for (const next of beside(i)) {
+        if (!own.has(next) || door[next]! >= 0) continue;
+        door[next] = door[i]!;
+        found.push(next);
+        if (isFarm.has(next)) lots.push(next);
+      }
   }
   const turn = new Map(lots.map((i) => [i, hash(city.seed, i)]));
   lots.sort((a, b) => turn.get(a)! - turn.get(b)! || a - b);

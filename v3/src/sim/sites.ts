@@ -34,7 +34,7 @@ export interface Filled {
 }
 
 /** Tiles around one that touch it by a side. */
-function beside(i: number): number[] {
+export function beside(i: number): number[] {
   const [x, y] = [xOf(i), yOf(i)];
   return [
     [x - 1, y],

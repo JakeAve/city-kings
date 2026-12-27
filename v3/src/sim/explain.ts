@@ -89,6 +89,8 @@ export interface Explain {
     short: string;
     isWorked: boolean;
     jobs: number;
+    /** Jobs that are taken. Without workers there is no tax either. */
+    filled: number;
     street: number;
     /** Percent of the best harvest, and the sum behind it. The tax follows it. */
     harvest: number;
@@ -213,6 +215,10 @@ export function explain(city: City, tile: number): Explain {
       short,
       isWorked: city.level[tile]! > 0,
       jobs: sum((i) => sizeOf(city, rules, i)),
+      filled:
+        door < 0
+          ? 0
+          : sum((i) => sizeOf(city, rules, i) * traffic.staffed[layout.streets.door[i]!]!),
       street: door,
       harvest: percentOf(life.harvests.farms[n]!),
       harvestParts: life.harvests.farms[n]!,

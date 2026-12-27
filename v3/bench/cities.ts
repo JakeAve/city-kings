@@ -666,6 +666,17 @@ function resort(p: Pen) {
   for (const y of [48, 62]) p.bus(20, y, 97, y);
 }
 
+/** The everyday city with farms around it: two large ones with room, and a strip between its Works and the fields. */
+function edge(p: Pen) {
+  everyday(p);
+  p.road(4, 42, 33, 42, "dirt");
+  p.zone(4, 14, 31, 41, "farm");
+  p.zone(4, 43, 31, 70, "farm");
+  p.zone(34, 71, 83, 73, "farm");
+  p.road(55, 74, 55, 92, "dirt");
+  p.zone(34, 76, 83, 92, "farm");
+}
+
 /** Small ones first. */
 export const CITIES: readonly Plan[] = [
   { id: "farms", name: "Farm valley", draw: farms },
@@ -678,6 +689,7 @@ export const CITIES: readonly Plan[] = [
   { id: "mixed", name: "Suburb with jobs mixed in", draw: (p) => suburb(p, "shops and works") },
   { id: "commuter", name: "Commuter town", draw: commuter },
   { id: "everyday", name: "Everyday city", draw: everyday },
+  { id: "edge", name: "Everyday city with farms", draw: edge },
   { id: "compact", name: "Compact metro city", draw: compact },
   { id: "factory", name: "Factory town", draw: factory },
   { id: "islands", name: "Four islands", draw: islands },
