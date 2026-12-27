@@ -155,7 +155,7 @@ export function roomOf(city: City, rules: Rules, layout: Layout): Room {
 
 /**
  * A turn for homes to find work and Shops: those who must, and some of the others. `onlyChanged` is for between two weeks,
- * and only for homes with other people than those who looked.
+ * and only for homes with other people than those who looked, or whose jobs or Shops are gone.
  */
 export function lookForWork(city: City, rules: Rules, layout: Layout, onlyChanged = false) {
   const { net, streets } = layout;
@@ -204,12 +204,12 @@ export function lookForWork(city: City, rules: Rules, layout: Layout, onlyChange
       was?.count !== driving ||
       // A home that grew has jobs for its new drivers, but no Shops yet.
       city.shop.get(tripKey(i, true))?.count !== driveToShop;
-    if (onlyChanged && !hasChanged) continue;
     const mustLook =
       hasChanged ||
-      (was!.left > 0 && !isUsedUp[streets.door[i]!]) ||
+      (!onlyChanged && was!.left > 0 && !isUsedUp[streets.door[i]!]) ||
       isTooMany("work", i) ||
       isTooMany("shop", i);
+    if (onlyChanged && !mustLook) continue;
     if (!mustLook && roll(city) >= lookAgain) continue;
     go("work", i, false, onFoot);
     go("shop", i, false, walkToShop);

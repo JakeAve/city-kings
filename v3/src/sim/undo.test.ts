@@ -18,6 +18,7 @@ import {
   Use,
 } from "./index";
 import { isOpen } from "./network";
+import { roomOf } from "./trips";
 import { layoutOf, lifeOf } from "./world";
 
 const UNDO: Action = { do: "undo" };
@@ -73,17 +74,18 @@ function play(
   seed: number,
   look: (city: City) => string,
   between: (roll: (most: number) => number) => void = () => {},
-  check: () => void = () => {},
+  check: (weeks: number) => void = () => {},
 ) {
   const roll = dice(seed);
   const worked = new Set<string>();
   const cities = [look(city)];
   const at = (): At => [38 + roll(38), 30 + roll(32)];
   const undo = () => {
-    expect(act(city, UNDO)).toMatchObject({ ok: true });
+    const { ok, undoes } = act(city, UNDO);
+    expect(ok).toBe(true);
     cities.pop();
     expect(look(city) === cities.at(-1)).toBe(true);
-    check();
+    check(undoes!.weeks);
   };
   for (let n = 0; n < 2 * TOOLS.length; n++) {
     const tool = TOOLS[n % TOOLS.length]!;
@@ -116,7 +118,7 @@ test("undoing many random actions of every tool gives back exactly the same city
 });
 
 /** Everything that people did fits what stands on the map. */
-function isSound(city: City) {
+function isSound(city: City, weeks = 1) {
   const { land } = RULES;
   const { net, farms, streets } = layoutOf(city);
   const wrong: string[] = [];
@@ -147,6 +149,10 @@ function isSound(city: City) {
         home,
       );
     }
+  // Nobody goes to a job or a Shop that is gone. In the same week all is as it was, also people who just lost theirs.
+  const { work, shop } = roomOf(city, RULES, layoutOf(city));
+  if (weeks)
+    for (const { room } of [work, shop]) room.forEach((n, i) => check(n >= 0, "too few places", i));
   const { shopless, jobless } = lifeOf(city).traffic;
   for (const part of [shopless, jobless])
     part.forEach((n, i) => check(n > -1e-4 && n < 1 + 1e-4, "a wrong part", i));
@@ -161,7 +167,7 @@ test("weeks between random actions and their undos leave a sound city", () => {
     // All of it within a year.
     if (roll(3) === 0 && city.week < week + RULES.undo.weeks) step(city);
   };
-  play(city, 2, made, pause, () => isSound(city));
+  play(city, 2, made, pause, (weeks) => isSound(city, weeks));
   expect(city.week).toBeGreaterThan(week + 20);
   expect(report(city).people).toBeGreaterThan(0);
   isSound(pass(city, 6));
@@ -211,6 +217,33 @@ test("undoing marked land takes the buildings and their people away with it", ()
   act(city, UNDO);
   expect(people - report(city).people).toBe(undoes!.people);
   expect([city.use[homes], city.level[homes], city.work.has(2 * homes)]).toEqual([0, 0, false]);
+});
+
+test("undoing what the city runs weeks later takes its jobs away, and its workers look again", () => {
+  const city = town();
+  // Too little other work, so that these jobs are taken.
+  act(city, { do: "clear", what: "surface", from: [57, 37], to: [70, 39] });
+  act(city, { do: "clear", what: "surface", from: [57, 41], to: [70, 43] });
+  const actions: Action[] = [
+    { do: "build", type: "police3", at: [58, 41] },
+    { do: "build", type: "coal", at: [63, 41] },
+    { do: "station", at: [56, 39] },
+  ];
+  const jobs = () => layoutOf(city).firms.reduce((sum, firm) => sum + firm.jobs, 0);
+  const counts = actions.map((action) => {
+    const before = jobs();
+    expect(act(city, action)).toMatchObject({ ok: true });
+    expect(jobs()).toBeGreaterThan(before);
+    return before;
+  });
+  pass(city, 3);
+  for (const before of counts.reverse()) {
+    const doors = layoutOf(city).firms.map(({ door }) => door);
+    for (const door of doors) expect(lifeOf(city).traffic.staffed[door]).toBeGreaterThan(0.5);
+    expect(act(city, UNDO).ok).toBe(true);
+    expect(jobs()).toBe(before);
+    isSound(city);
+  }
 });
 
 test("undoing a higher density keeps the buildings, as big as the old one allows", () => {

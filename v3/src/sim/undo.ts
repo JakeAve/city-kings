@@ -204,7 +204,7 @@ function settleIn(city: City, rules: Rules, { patches }: Entry) {
   // A farm is worked as a whole, and this may have put two parts together.
   for (const farm of groupsOf((i) => city.use[i] === Use.Farm))
     if (farm.some((i) => city.level[i])) for (const i of farm) city.level[i] = 1;
-  // People who are back, or have less room, don't wait a week to look for work and Shops.
+  // People who are back, have less room or lost their job with this don't wait a week to look for work and Shops.
   changed(city, "map");
   lookForWork(city, rules, layoutOf(city), true);
 }
