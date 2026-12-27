@@ -122,7 +122,7 @@ const onlyMarked = ({ patches, lists }: Entry) =>
   !lists.length &&
   patches.every(({ name, after }) => {
     if (name === "use") return after.every((use) => use >= Use.Homes && use <= Use.Farm);
-    // Making a site heritage costs nothing, so it can always be taken back.
+    // Making a site heritage has no price, so it can always be taken back.
     if (name === "heritage") return true;
     return name === "level" ? after.every((level) => level === 0) : SURFACE.includes(name);
   });

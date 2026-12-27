@@ -5,6 +5,8 @@ export const land = {
   heavy: { price: 25, top: 5 },
   farm: { price: 3, upkeep: 0 },
   park: { price: 10, upkeep: 0.5 },
+  /** A building that is kept as it is, for each lot. Without it, marking a whole city would bring visitors for nothing. */
+  heritage: { upkeep: 0.4 },
   /** What they hold is in `sites`. Pollution is for each tile. */
   airport: { price: 125, upkeep: 14, pollution: 2 },
   seaport: { price: 94, upkeep: 7.5, pollution: 1.5 },

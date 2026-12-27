@@ -60,8 +60,11 @@ function merge(rules: object, changes: object, path: string): object {
     if (isList) {
       if (!Array.isArray(next) || next.length !== old.length || !next.every(Number.isFinite))
         throw new Error(`Rule ${name} needs ${old.length} numbers`);
+      if (Math.min(...(next as number[])) < 0) throw new Error(`Rule ${name} can't be below 0`);
       out[key] = [...next];
-    } else out[key] = typeof old === "number" ? next : merge(old, next as object, `${name}.`);
+    } else if (typeof old === "number" && old >= 0 && (next as number) < 0)
+      throw new Error(`Rule ${name} can't be below 0`);
+    else out[key] = typeof old === "number" ? next : merge(old, next as object, `${name}.`);
   }
   return out;
 }

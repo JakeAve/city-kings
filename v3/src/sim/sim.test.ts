@@ -164,3 +164,11 @@ test("a city carries changes to the rules, and a wrong name is refused", () => {
   expect(quote(city, { do: "road", kind: "road", from: [1, 1], to: [2, 1] }).price).toBe(22);
   expect(() => newCity({ ...start, rules: { roads: { rode: 1 } } as object })).toThrow("rode");
 });
+
+test("a price, a chance or a size can't be set below 0, but points that take away can", () => {
+  const start = { name: "Test", seed: 1, map: "empty" } as const;
+  expect(() => newCity({ ...start, rules: { land: { park: { price: -1 } } } })).toThrow("price");
+  const holds = { homes: [0, 18, -36, 62, 89, 133] };
+  expect(() => newCity({ ...start, rules: { land: { holds } } })).toThrow("holds.homes");
+  newCity({ ...start, rules: { value: { highway: { points: -20 } } } });
+});

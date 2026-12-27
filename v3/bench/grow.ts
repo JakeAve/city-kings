@@ -3,9 +3,11 @@ import {
   type Action,
   type Business,
   type City,
+  type Density,
   report,
   type RuleChanges,
   step,
+  type Taxes,
   unpack,
   withChanges,
 } from "../src/sim/index";
@@ -20,6 +22,9 @@ export interface Job {
   id: string;
   seed: number;
   tries: Tries;
+  /** The same city with other choices: all homes, Shops and Works on this land, and these taxes. */
+  density?: Density;
+  taxes?: Taxes;
   /** A saved city to start from. */
   text?: string;
 }
@@ -98,7 +103,8 @@ export function grow(job: Job): Row {
   if (!plan && !job.text) throw new Error(`There is no kind of city called ${job.id}`);
   const city = job.text
     ? open(job)
-    : build(plan!.name, plan!.draw, job.seed, withTries(TEST_RULES, job.tries));
+    : build(plan!.name, plan!.draw, job.seed, withTries(TEST_RULES, job.tries), job.density);
+  if (job.taxes) act(city, { do: "taxes", rates: job.taxes });
   let numbers: Record<string, number> = {};
   // A whole number of weeks between two looks.
   const each = Math.ceil(GROWS / withChanges(city.rules).growth.grow / LOOKS);

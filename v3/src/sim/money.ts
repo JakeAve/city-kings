@@ -32,7 +32,7 @@ const BRINGS = [
 ];
 const COSTS = [
   ...(["roads", "metro", "buses", "ferries", "power", "water"] as const),
-  ...(["policeAndFire", "parks", "businesses", "farms"] as const),
+  ...(["policeAndFire", "parks", "heritage", "businesses", "farms"] as const),
 ];
 /** Dollars a month. */
 export interface Budget {
@@ -132,6 +132,7 @@ export function ledgerOf(city: City, rules: Rules, layout: Layout, life: Life): 
     if (isRoad(city, i)) add("costs", "roads", i, roadUpkeep(city, rules, i));
     const field = fieldOn(city, i);
     if (field && !zoneOf(city.use[i])) add("costs", LINES[field], i, fieldUpkeep(city, rules, i));
+    if (city.heritage[i]) add("costs", "heritage", i, rules.land.heritage.upkeep);
     add("costs", "metro", i, trackUpkeep(city, rules, i));
     add("costs", "buses", i, busUpkeep(city, rules, i));
     add("costs", "power", i, lineUpkeep(city, rules, i));

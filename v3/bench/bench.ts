@@ -7,6 +7,7 @@ const HELP = `Grows every kind of city on the real rules and prints how each one
   ... against=origin/main                          compares your files with a commit (its result is made once, then kept)
   ... save=now.json, and later against=now.json    the same with a file
   ... city=my-city.city3                           a city saved from the page. It keeps its own taxes
+  ... density=light, taxes=7/9/13/9/9              the same cities on other land, or with taxes for low/middle/high/Shops/Works
   ... show=riders.train,heldBack.jobs              more numbers of report()`;
 
 // @ts-expect-error The repo has no types for Node, which only scripts need.
@@ -19,7 +20,7 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 // @ts-expect-error The same.
 import process from "node:process";
-import { unpack, withChanges } from "../src/sim/index";
+import { DENSITIES, type Density, RULES, type Taxes, unpack, withChanges } from "../src/sim/index";
 import { CITIES } from "./cities";
 import { onAllCores } from "./cores";
 import { type Job, type Row, type Tries, withTries } from "./grow";
@@ -29,7 +30,7 @@ interface Saved {
   seeds: number;
   rows: Row[];
 }
-const OPTIONS = ["cities", "seeds", "against", "save", "city", "show"];
+const OPTIONS = ["cities", "seeds", "against", "save", "city", "show", "density", "taxes"];
 const list = (text: string | undefined) => [...new Set(text?.split(",").filter(Boolean))];
 
 function read(args: readonly string[]) {
@@ -57,7 +58,18 @@ function read(args: readonly string[]) {
   const cities = options.cities ? list(options.cities) : options.city ? [] : known;
   const wrong = cities.find((id) => !known.includes(id));
   if (wrong) throw new Error(`There is no city "${wrong}". There are: ${known.join(", ")}`);
-  return { options, cities, seeds, tries: tries.filter((one) => Object.keys(one).length) };
+  const { density, taxes } = options;
+  if (density && !DENSITIES.includes(density as Density))
+    throw new Error(`density is one of ${DENSITIES.join(", ")}`);
+  const rates = taxes?.split("/").map(Number);
+  if (rates && (rates.length !== 5 || !rates.every((n) => n >= 0 && n <= RULES.money.mostTax)))
+    throw new Error("taxes has five numbers, such as 7/9/13/9/9");
+  const [low, middle, high, shops, works] = rates ?? [];
+  const choices = {
+    ...(density && { density: density as Density }),
+    ...(rates && { taxes: { low, middle, high, shops, works } as Taxes }),
+  };
+  return { options, choices, cities, seeds, tries: tries.filter((one) => Object.keys(one).length) };
 }
 
 /** The result of a file, or of a commit: then that commit's own bench grows its cities, once. */
@@ -98,7 +110,7 @@ async function savedResult(from: string, cities: readonly string[], seeds: numbe
 }
 
 async function main() {
-  const { options, cities, seeds, tries } = read(process.argv.slice(2));
+  const { options, choices, cities, seeds, tries } = read(process.argv.slice(2));
   const { against, save, city } = options;
   if (city && against && !existsSync(against))
     throw new Error("A saved city can only be compared with a saved result: against=file.json");
@@ -116,7 +128,12 @@ async function main() {
   // The big cities are last in the list and take longest, so they start first.
   const jobs = [{}, ...tries].flatMap((each) =>
     starts.flatMap((start) =>
-      Array.from({ length: seeds }, (_, n): Job => ({ ...start, seed: n + 1, tries: each })),
+      Array.from({ length: seeds }, (_, n): Job => ({
+        ...start,
+        ...choices,
+        seed: n + 1,
+        tries: each,
+      })),
     ),
   );
   const order = jobs

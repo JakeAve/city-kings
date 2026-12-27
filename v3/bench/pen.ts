@@ -238,13 +238,15 @@ export function build(
   draw: (pen: Pen) => void,
   seed: number,
   rules?: RuleChanges,
+  density?: Density,
 ): City {
   const pen = new Pen();
   draw(pen);
   const water = [...pen.nature.keys()].filter((i) => pen.nature[i]);
   const city = newCity({ name, seed, map: water, funds: 1e9, rules });
   const fare: Action = { do: "fare", dollars: withChanges(rules ?? {}).money.fare };
-  for (const action of [fare, ...pen.actions()]) {
+  for (const planned of [fare, ...pen.actions()]) {
+    const action = density && planned.do === "zone" ? { ...planned, density } : planned;
     const { ok, why } = act(city, action);
     if (!ok) throw new Error(`${name}: ${JSON.stringify(action)}: ${why}`);
   }

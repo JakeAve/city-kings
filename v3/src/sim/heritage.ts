@@ -1,11 +1,12 @@
+import type { Rules } from "../balance";
 import { type At, type City, SIZE, Use, xOf, yOf } from "./city";
-import { area, free, type Plan, refuse } from "./plan";
+import { area, type Plan, refuse } from "./plan";
 
 const LOTS = { [Use.Homes]: "homes", [Use.Shops]: "shops", [Use.Works]: "works" } as const;
 type Lot = keyof typeof LOTS;
 
 /** Makes buildings heritage sites, or ordinary again. Tiles where that means nothing are left out. */
-export function planHeritage(city: City, isOn: boolean, from: At, to: At): Plan {
+export function planHeritage(city: City, rules: Rules, isOn: boolean, from: At, to: At): Plan {
   const all = area(from, to);
   if (!all) return refuse("That is off the map");
   const tiles = all.filter((i) =>
@@ -17,9 +18,14 @@ export function planHeritage(city: City, isOn: boolean, from: At, to: At): Plan 
         ? "There are no homes, Shops or Works here that could become heritage"
         : "There is no heritage site here",
     );
-  return free(() => {
-    for (const i of tiles) city.heritage[i] = isOn ? city.level[i]! : 0;
-  });
+  return {
+    price: 0,
+    upkeep: (isOn ? 1 : -1) * tiles.length * rules.land.heritage.upkeep,
+    why: null,
+    apply() {
+      for (const i of tiles) city.heritage[i] = isOn ? city.level[i]! : 0;
+    },
+  };
 }
 
 export interface HeritageSite {

@@ -1,4 +1,5 @@
 import { expect, test } from "vite-plus/test";
+import { QUICK } from "../../bench/quick";
 import {
   act,
   type Action,
@@ -20,7 +21,7 @@ import {
 /** A river from north to south, 5 tiles wide from x = 50. */
 const RIVER = Array.from({ length: 500 }, (_, n) => tileAt(50 + (n % 5), Math.floor(n / 5)));
 const start = (map: "empty" | number[] = RIVER, actions: Action[] = []) => {
-  const city = newCity({ name: "Test", seed: 5, map, funds: 1e6 });
+  const city = newCity({ name: "Test", seed: 5, map, funds: 1e6, rules: QUICK });
   for (const action of [{ do: "fare", dollars: 0 } as const, ...actions])
     expect(act(city, action)).toMatchObject({ ok: true });
   return city;

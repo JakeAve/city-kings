@@ -49,7 +49,9 @@ export function visit(
     sums[kind] += n;
   };
   let can = waysOut(city, rules).reduce((sum, { jobs }) => sum + jobs * by.road, 0);
-  can += Math.max(0, runway.can - runway.served) * by.flight;
+  const { prices } = city;
+  // Visitors pay the same price as everyone, so at the highest nobody comes.
+  can += Math.max(0, runway.can - runway.served) * by.flight * (1 - prices.runway);
   for (let i = 0; i < SIZE; i++) {
     if (city.use[i] === Use.Park && scenery.water[i])
       add("beaches", i, beach.each * Math.max(0, 1 - pollution[i]! / beach.pollution));
@@ -59,7 +61,8 @@ export function visit(
   // Only seats that the city's own people leave free.
   const free = 1 - stadium.served / Math.max(1, stadium.can);
   for (const { tiles, serves } of stadiums)
-    for (const i of tiles) add("stadiums", i, (serves * free * seats) / tiles.length);
+    for (const i of tiles)
+      add("stadiums", i, (serves * free * seats * (1 - prices.stadium)) / tiles.length);
 
   const wants = sums.beaches + sums.heritage + sums.stadiums;
   const come = Math.min(wants, can);
