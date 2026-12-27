@@ -174,6 +174,13 @@ test("a pump, a dam and a pier keep their water, however far away it is filled",
   refuses(dam, fill([14, 80], [15, 83]), "The dam at 10, 80");
 });
 
+test("a city that owes money can't dredge or fill", () => {
+  const city = start();
+  city.funds = -1;
+  refuses(city, dredge([20, 20], [20, 20]), "owes");
+  refuses(city, fill([52, 20], [52, 20]), "owes");
+});
+
 /** Dollars once, and in ten years. */
 const TEN_YEARS = 10;
 const { roads, land, transit, buildings, water, shore } = RULES;
