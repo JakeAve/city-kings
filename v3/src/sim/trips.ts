@@ -132,8 +132,9 @@ function jobsByDoor(city: City, rules: Rules, { streets, firms }: Layout) {
       shopJobs += size;
     }
   }
+  const lotJobs = jobs.slice();
   for (const firm of firms) jobs[firm.door]! += firm.jobs;
-  return { jobs, counters, people, shopJobs };
+  return { jobs, lotJobs, counters, people, shopJobs };
 }
 
 export function roomOf(city: City, rules: Rules, layout: Layout): Room {
@@ -345,8 +346,9 @@ export interface Traffic {
   wanting: Partial<Record<Kind, Map<number, Trip[]>>>;
   waiting?: Map<number, number>;
   comers: Record<Kind, Map<number, number>>;
-  /** By street: jobs, and those of them in Shops. */
+  /** By street: all jobs, those in Shops, Works and farms, and those in Shops. */
   jobsAt: Float64Array;
+  lotJobsAt: Float64Array;
   countersAt: Float64Array;
   shoppers: Float64Array;
   /** People a day by the way they go to work. Someone can use more than one. */
@@ -364,7 +366,7 @@ const uses = (path: number[], ride: Ride) => path.some((at) => rideAt(at) === ri
 
 export function countTrips(city: City, rules: Rules, layout: Layout): Traffic {
   const { streets } = layout;
-  const { jobs, counters, people, shopJobs } = jobsByDoor(city, rules, layout);
+  const { jobs, lotJobs, counters, people, shopJobs } = jobsByDoor(city, rules, layout);
   const { work: openPlaces, shop: openShops } = roomOf(city, rules, layout);
   const traffic: Traffic = {
     people,
@@ -385,6 +387,7 @@ export function countTrips(city: City, rules: Rules, layout: Layout): Traffic {
     wanting: {},
     comers: { work: new Map(), shop: new Map() },
     jobsAt: jobs,
+    lotJobsAt: lotJobs,
     countersAt: counters,
     shoppers: new Float64Array(SIZE),
     riders: { train: 0, bus: 0, ferry: 0 },

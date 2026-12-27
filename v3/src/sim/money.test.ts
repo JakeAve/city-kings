@@ -104,6 +104,17 @@ test("every dollar of the budget belongs to one thing on the map, for a city wit
   const { budget, fares } = report(city);
   // Worked out in other places than the budget, so a dollar without an owner shows up here.
   expect(sum(budget.costs)).toBeCloseTo(quoted, 6);
+  // Everyone with a job works in one place. Those who work for the city bring no tax.
+  const { filled, jobless, people } = report(city);
+  expect(sum(filled)).toBeCloseTo(people * (1 - jobless), 3);
+  for (const name of ["shops", "works", "city", "businesses"] as const)
+    expect(filled[name]).toBeGreaterThan(0);
+  const { businessJobs } = budget.brings;
+  const { pays } = RULES.money;
+  expect(businessJobs * 12).toBeCloseTo(
+    (filled.businesses / 1000) * pays.business * city.taxes.shops,
+    3,
+  );
   expect(budget.brings.fares).toBeCloseTo((fares / 1000) * (city.fare! / 12), 6);
   // Transit is shared out twice, over the map and over its lines, and both give the budget.
   const { lines } = report(city);

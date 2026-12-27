@@ -122,7 +122,9 @@ export function ledgerOf(city: City, rules: Rules, layout: Layout, life: Life): 
       add("brings", business, tile, ((served * serves) / can) * ticket(city, rules, business), of);
   }
   for (const firm of layout.firms) {
-    const { building, site } = firm;
+    const { building, site, business } = firm;
+    // The city pays the people who work for it, so they bring no tax.
+    if (!business) continue;
     const tile = building ? tileAt(building.x, building.y) : site?.tiles[0];
     if (tile !== undefined)
       add("brings", "businessJobs", tile, jobTax(city, rules, life, firm), building ?? site);

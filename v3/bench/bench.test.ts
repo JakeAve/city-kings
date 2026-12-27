@@ -21,7 +21,8 @@ test("a town with ferries alone grows like one with a bridge, for less, and best
     for (let week = 0; week < 60; week++) step(city);
     return { cost, people: report(city).people };
   });
-  expect(ferry!.people).toBeGreaterThan(4 * none!.people);
+  // Without a crossing, people still work at the plants, stations and bus stops on their own bank.
+  expect(ferry!.people).toBeGreaterThan(2 * none!.people);
   expect(ferry!.people).toBeGreaterThan(bridge!.people / 2);
   expect(both!.people).toBeGreaterThan(1.2 * Math.max(ferry!.people, bridge!.people));
   expect(ferry!.cost - none!.cost).toBeLessThan((bridge!.cost - none!.cost) / 2);

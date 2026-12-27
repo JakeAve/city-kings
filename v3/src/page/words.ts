@@ -45,6 +45,11 @@ const PLAIN: Record<string, string> = {
 /** Names of numbers in a report or a tile. Not for rules, where the same name can mean something else. */
 const LABELS: Record<string, string> = {
   is: "What is here",
+  staff: "Who works here",
+  worksAt: "Shares of workers by workplace",
+  city: "City buildings and transit",
+  businesses: "Stadiums, airports and seaports",
+  beyondMap: "Beyond the map",
   on: "Has it",
   lack: "What is wrong",
   breakAt: "Mend it at",
@@ -164,7 +169,7 @@ export function line(value: unknown, name = ""): string | null {
 
 /** The most important about a tile, in sentences: why it doesn't grow, and what doesn't work here. */
 export function tileWords(tile: Explain): string[] {
-  const { lot, power, water, givesWater, site } = tile;
+  const { lot, power, water, givesWater, site, staff } = tile;
   const said: string[] = [];
   if (lot) {
     const land = lot.density ? `, ${lot.density} density, level ${lot.level}` : "";
@@ -176,6 +181,9 @@ export function tileWords(tile: Explain): string[] {
     if (water?.lack.why) said.push(`Water: ${water.lack.why}`);
   }
   if (givesWater?.why) said.push(givesWater.why);
+  if (staff && staff.street < 0) said.push("It has no street in reach, so nobody works here");
+  else if (staff)
+    said.push(`${number(Math.round(staff.filled))} of its ${number(staff.jobs)} jobs are taken`);
   if (site && site.street < 0) said.push("It has no street in reach, so it is of no use");
   for (const ride of [tile.metro, tile.bus, tile.ferry])
     if (ride) said.push(...[ride.why, ride.crowd].filter((why) => why !== null));
