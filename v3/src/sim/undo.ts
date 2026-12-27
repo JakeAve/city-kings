@@ -50,6 +50,8 @@ function* listsOf(city: City): Generator<[string, unknown[]]> {
 const isSame = (a: unknown[], b: unknown[]) =>
   a.length === b.length && a.every((x, i) => x === b[i]);
 
+const words = (bytes: Uint8Array) => new Uint32Array(bytes.buffer, bytes.byteOffset, SIZE / 4);
+
 /** Call it before an action, and what it gives after the action. That remembers what the action changed. */
 export function watch(city: City, { price, upkeep }: Plan, rules: Rules): () => void {
   const { funds } = city;
@@ -72,7 +74,11 @@ export function watch(city: City, { price, upkeep }: Plan, rules: Rules): () => 
     const differs = (name: string, now: Uint8Array) => {
       const was = arrays.get(name)!;
       const tiles: number[] = [];
-      for (let i = 0; i < SIZE; i++) if (was[i] !== now[i]) tiles.push(i);
+      // Four tiles at a time, as most are the same and every action compares every array.
+      const [a, b] = [words(was), words(now)];
+      for (let word = 0; word < a.length; word++)
+        if (a[word] !== b[word])
+          for (let i = 4 * word; i < 4 * word + 4; i++) if (was[i] !== now[i]) tiles.push(i);
       return tiles;
     };
     const now = new Map(arraysOf(city));
