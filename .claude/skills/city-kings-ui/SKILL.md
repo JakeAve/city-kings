@@ -7,7 +7,7 @@ description: Use when building or changing anything the player sees in City King
 
 Sleek and modern, like a sports app. Not medieval, not cartoon. Dark is the main design; light must work too.
 
-The city itself is drawn by `src/draw` and `src/art`; this is about everything over it, in `src/ui`.
+The city itself is drawn by `v2/src/draw` and `v2/src/art`; this is about everything over it, in `v2/src/ui`.
 
 **Reference:** the [UI kit](https://claude.ai/artifact/YRy3xtbvtzTaYYFB3vMyW3#page-kit) canvas, page "UI kit"
 (game screen, dialogs, controls, each dark and light). It is private to the owner: open it with the artifact
@@ -16,7 +16,7 @@ It was made for version 1, so where it shows a flat map or a fixed header, this 
 
 ## Rules
 
-- Every value comes from `src/styles/tokens.css`. Add a token there before using a new color or size.
+- Every value comes from `v2/src/styles/tokens.css`. Add a token there before using a new color or size.
 - Lexend is bundled (`@fontsource-variable/lexend`). No font or asset may load from the network.
 - Headings are bold uppercase (`base.css` does it). Numbers that change use `font-variant-numeric: tabular-nums`.
 - Plain words for the player. Zones are Homes, Shops and Works. No SimCity or DraftKings names, art or wording.
@@ -74,7 +74,7 @@ The city waits while any dialog is open. When the budget isn't automatic, it ope
   map lands on the screen, so `view.ts` asks its `placeAt` for every move.
 - Sound is `sound` in `sound.svelte.ts`: `sound.effect("build")` when something happens. News makes its own sound.
 - Say news with `tell(city, ...)` in the simulation. It becomes a toast by itself.
-- Saving is in `src/save`. A new field of `City` is saved without any work there, unless a new city has it empty (`null` or `[]`):
+- Saving is in `v2/src/save`. A new field of `City` is saved without any work there, unless a new city has it empty (`null` or `[]`):
   then the types ask for its shape in `SHAPES`.
 
 ## Logo

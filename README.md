@@ -43,29 +43,33 @@ npm install
 npm run dev
 ```
 
+Each version is an app of its own, in `v1/`, `v2/` and `v3/`, and they share no code. `-w v1` or `-w v3` after a script
+runs it for that one. Without `-w`, `check`, `test` and `build` cover all three, and `dev`, `preview` and the rest of
+this part are about version 2.
+
 | Script            | What it does                            |
 | ----------------- | --------------------------------------- |
 | `npm run dev`     | Runs the game and the development pages |
 | `npm run check`   | Checks formatting, lint and types       |
 | `npm run fix`     | Fixes formatting and what lint can fix  |
 | `npm test`        | Runs the tests                          |
-| `npm run build`   | Builds the site into `dist/`            |
+| `npm run build`   | Builds each app into its own `dist/`    |
 | `npm run preview` | Serves what was built                   |
 
-`npx vpx scripts/measure-city.ts` has simple robot players grow cities, to check the balance.
+In `v2/`, `npx vpx scripts/measure-city.ts` has simple robot players grow cities, to check the balance.
 `npx vpx scripts/measure-scenarios.ts` does the same for the scenarios.
 
 ### Where things are
 
-| Folder        | What is in it                                                                        |
-| ------------- | ------------------------------------------------------------------------------------ |
-| `src/sim`     | The city and its rules. No page and no drawing, so it also runs in tests and scripts |
-| `src/balance` | Every number that decides how the game plays                                         |
-| `src/art`     | What each building looks like, as data, and how to paint it                          |
-| `src/draw`    | The map on a 2D canvas, from any angle                                               |
-| `src/ui`      | Everything over the map, in Svelte                                                   |
-| `src/save`    | City files, and where they are kept                                                  |
-| `src/sound`   | Music and effects, all made in code                                                  |
+| Folder           | What is in it                                                                        |
+| ---------------- | ------------------------------------------------------------------------------------ |
+| `v2/src/sim`     | The city and its rules. No page and no drawing, so it also runs in tests and scripts |
+| `v2/src/balance` | Every number that decides how the game plays                                         |
+| `v2/src/art`     | What each building looks like, as data, and how to paint it                          |
+| `v2/src/draw`    | The map on a 2D canvas, from any angle                                               |
+| `v2/src/ui`      | Everything over the map, in Svelte                                                   |
+| `v2/src/save`    | City files, and where they are kept                                                  |
+| `v2/src/sound`   | Music and effects, all made in code                                                  |
 
 ### Development pages
 
@@ -78,15 +82,14 @@ npm run dev
 
 ### Releases
 
-Merging to `main` publishes the site. Versions 2 and 3 are on `main` and version 1 is on the `v1` branch. A deploy replaces
-the whole site, so each one builds all three, to [`/v1/`](https://jakeave.github.io/city-kings/v1/),
-[`/v2/`](https://jakeave.github.io/city-kings/v2/) and [`/v3/`](https://jakeave.github.io/city-kings/v3/). At the front
-address, `.github/root.html`, you choose one.
+Merging to `main` publishes the site. A deploy replaces the whole site, so each one builds all three versions, to
+[`/v1/`](https://jakeave.github.io/city-kings/v1/), [`/v2/`](https://jakeave.github.io/city-kings/v2/) and
+[`/v3/`](https://jakeave.github.io/city-kings/v3/). At the front address, `.github/root.html`, you choose one.
 
-### Version 3
+A pull request and the pre-push hook run only the apps that changed. A change outside `v1/`, `v2/` and `v3/` runs all of
+them.
 
-Version 3 is a beta, and unstable. It is an app of its own in `v3/` and shares no code with version 2. `npm run dev -w v3`
-runs it, and `check`, `test` and `build` work the same way. Without `-w v3`, those three cover both versions.
+Version 3 is a beta, and unstable.
 
 ## Credits
 

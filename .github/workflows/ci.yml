@@ -22,12 +22,15 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
       - uses: voidzero-dev/setup-vp@v1.23.2
         with:
           node-version: "24"
           cache: true
       - run: vp install
-      - run: vp run ${{ matrix.script }}
+      # A pull request runs only the apps it changes. A push to main has no base, so it runs all.
+      - run: sh .github/run.sh ${{ matrix.script }} ${{ github.event.pull_request.base.sha }}
 
   gate:
     if: always()
