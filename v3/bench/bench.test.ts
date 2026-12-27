@@ -3,6 +3,7 @@ import { report, RULES, step } from "../src/sim/index";
 import { CITIES } from "./cities";
 import { type Row, withTries } from "./grow";
 import { build } from "./pen";
+import { SLOW } from "./quick";
 import { stillWorks } from "./still-works";
 import { compare, table } from "./table";
 
@@ -16,7 +17,7 @@ stillWorks([
 
 test("a town with ferries alone grows like one with a bridge, for less, and best with both", () => {
   const [none, ferry, bridge, both] = ["-none", "-ferry", "-bridge", ""].map((how) => {
-    const city = build(how, CITIES.find(({ id }) => id === `crossing${how}`)!.draw, 1);
+    const city = build(how, CITIES.find(({ id }) => id === `crossing${how}`)!.draw, 1, SLOW);
     const cost = 1e9 - city.funds;
     for (let week = 0; week < 60; week++) step(city);
     return { cost, people: report(city).people };

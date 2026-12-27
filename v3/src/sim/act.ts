@@ -192,7 +192,7 @@ export function quote(city: City, action: Action): Quote {
     answer.serves = servesOf(city, rules, layoutOf(city), kind, tileAt(...action.at));
   }
   if (action.do === "fare" && answer.ok) {
-    const riders = ridersWith(city, rules, layoutOf(city), lifeOf(city), action.dollars);
+    const riders = ridersWith(rules, layoutOf(city), lifeOf(city), city.fare, action.dollars);
     // `net` is with all of today's riders, and some of them would stop.
     if (riders) {
       const net = answer.net! + riders.fares - ((riders.now / 1000) * action.dollars) / 12;
@@ -212,9 +212,6 @@ export function act(city: City, action: Action): Quote {
   city.funds -= plan.price;
   plan.apply();
   changed(city, action.do === "taxes" || action.do === "price" ? "people" : "map");
-  // These can close routes. People must notice at once, or it would matter when somebody next looks at the city.
-  if (city.work.size && ["road", "track", "bus", "clear", "rules", "undo"].includes(action.do))
-    layoutOf(city);
   remember?.();
   return answer;
 }

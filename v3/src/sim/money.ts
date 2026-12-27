@@ -281,7 +281,7 @@ export function opened(city: City, side: Side, line: BudgetLine): Thing[] {
   const ownerOf = ({ tile, of }: Entry): [owner: unknown, name: string] => {
     if (of && "type" in of) return [of, of.type];
     if (of && "zone" in of) return [of, of.zone];
-    if (of) return [of, all.lines[all.lineAt[docksOf(of)[0]]!]!.name];
+    if (of) return [of, all.lines[all.lineAt(docksOf(of)[0])]!.name];
     if (line === "power") return [powerLine(tile), "power line"];
     if (line === "fares") return [tile, "stop"];
     if (line === "roads") return [street(tile), roadKind(city, tile)];

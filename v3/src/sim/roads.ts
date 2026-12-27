@@ -16,7 +16,7 @@ import {
   xOf,
   yOf,
 } from "./city";
-import { Layer, type Links, node } from "./network";
+import { Layer, type Links, node, travelTime } from "./network";
 import { beside, type Site, tilesOf } from "./sites";
 import { fieldUpkeep, inTheWay, line, type Plan, refuse, wipe } from "./plan";
 
@@ -66,10 +66,14 @@ export function streetsOf(city: City, rules: Rules, farms: Site<"farm">[]): Stre
         if (isFarm.has(next)) lots.push(next);
       }
   }
-  const turn = new Map(lots.map((i) => [i, hash(city.seed, i)]));
-  lots.sort((a, b) => turn.get(a)! - turn.get(b)! || a - b);
-  return { lots, door, paved };
+  // The city's own order goes by a number for each lot. Together with its tile that is one number, which sorts fast.
+  const places = SIZE + 1;
+  const turns = Float64Array.from(lots, (i) => Math.floor(hash(city.seed, i) * TURNS) * places + i);
+  turns.sort();
+  return { lots: Array.from(turns, (n) => n % places), door, paved };
 }
+/** So many turns times the largest map is still a whole number. */
+const TURNS = 2 ** 32;
 
 /** The tile next to `i`, `by` 1 or WIDTH tiles on or back, or -1 off the map. */
 const next = (i: number, by: number) =>
@@ -126,7 +130,8 @@ export function streetsBy(kindAt: (i: number) => number): (i: number) => number 
 export function linkRoads(city: City, rules: Rules, links: Links) {
   for (let i = 0; i < SIZE; i++) {
     if (!isRoad(city, i)) continue;
-    const { time, room } = rules.roads[roadKind(city, i)];
+    const { time: seconds, room } = rules.roads[roadKind(city, i)];
+    const time = travelTime(rules, seconds);
     links.cross(node(Layer.Car, i), time, room);
     for (const { j, before, after } of pairs(i)) {
       if (!isRoad(city, j)) continue;

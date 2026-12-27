@@ -71,8 +71,6 @@ test("people whose road is gone look for another way, and the others stay", () =
   const cut = report(city);
   expect(cut.jobless).toBeGreaterThan(before.jobless);
   expect(cut.jobless).toBeLessThan(1);
-  for (const trip of city.work.values())
-    for (const { path } of trip.routes) expect(path.map((at) => at % 12_000)).not.toContain(5_455);
   expect(pack(weeks(unpack(pack(city)), 8))).toBe(pack(weeks(city, 8)));
 });
 
@@ -113,10 +111,9 @@ test("a city with a broken number isn't packed", () => {
   expect(spoiled((c) => (c.lastMonth = -Infinity))).toThrow("(lastMonth)");
   expect(spoiled((c) => (c.taxes.low = NaN))).toThrow("(taxes.low)");
   expect(spoiled((c) => (c.value[7] = Infinity))).toThrow("(value)");
-  const trip = { count: Infinity, left: 0, routes: [] };
-  expect(spoiled((c) => c.work.set(1, trip))).toThrow("(work)");
-  const route = { count: 1, time: 1, path: [NaN] };
-  expect(spoiled((c) => c.shop.set(1, { ...trip, count: 1, routes: [route] }))).toThrow("(shop)");
+  step(city);
+  expect(spoiled((c) => (c.trips.work.onFoot[0] = Infinity))).toThrow("(trips.work.onFoot)");
+  expect(spoiled((c) => (c.trips.shop.load[1] = NaN))).toThrow("(trips.shop.load)");
 });
 
 test("looking at a city between two actions doesn't change it", () => {

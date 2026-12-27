@@ -1,6 +1,6 @@
 import type { Rules } from "../balance";
-import { type City, SIZE, Stop, Track, Use, xOf, yOf } from "./city";
-import { LAYERS, node, rideAt, type Ride, RIDES, tileOf } from "./network";
+import { type City, Stop, Track, Use, xOf, yOf } from "./city";
+import { loadAt, node, rideAt, type Ride, RIDES, roomAt, tileOf } from "./network";
 import {
   busUpkeep,
   docksOf,
@@ -10,7 +10,7 @@ import {
   streetsNear,
   trackUpkeep,
 } from "./transit";
-import { sizeOf } from "./trips";
+import { KINDS, sizeOf } from "./trips";
 import type { Layout, Life } from "./world";
 
 /** What you can ride without changing. Every fare and every cost of transit belongs to exactly one line. */
@@ -61,8 +61,8 @@ export interface Serves {
 interface Lines {
   lines: Line[];
   /** By node of the network: its line, or -1, and the people who get on, get off or change there. */
-  lineAt: Int16Array;
-  users: Float64Array;
+  lineAt: (at: number) => number;
+  usersAt: (at: number) => number;
 }
 
 const NONE = -1;
@@ -76,11 +76,16 @@ const hasStop = (city: City, kind: Ride, i: number) =>
     : (city.stops[i]! & (kind === "metro" ? Stop.Station : Stop.Bus)) !== 0;
 
 /** The nodes of each line: everything that one ride after another connects. */
-function findLines(rides: Layout["rides"]): number[][] {
+export function findLines(rides: readonly [number, number][]): number[][] {
   const next = new Map<number, number[]>();
+  const add = (a: number, b: number) => {
+    const known = next.get(a);
+    if (known) known.push(b);
+    else next.set(a, [b]);
+  };
   for (const [a, b] of rides) {
-    next.set(a, [...(next.get(a) ?? []), b]);
-    next.set(b, [...(next.get(b) ?? []), a]);
+    add(a, b);
+    add(b, a);
   }
   const seen = new Set<number>();
   const found: number[][] = [];
@@ -126,15 +131,24 @@ const known = new WeakMap<Life["traffic"], Lines>();
 export function linesOf(city: City, rules: Rules, layout: Layout, { traffic }: Life): Lines {
   const before = known.get(traffic);
   if (before) return before;
-  const { rides, changes, net } = layout;
-  const lineAt = new Int16Array(SIZE * LAYERS).fill(NONE);
-  const users = new Float64Array(SIZE * LAYERS);
+  const { changes, net, trips } = layout;
+  const lineAt = (at: number) => net.line[net.placeOf[at]!] ?? NONE;
+  const kinds = KINDS.map((kind) => trips[kind]);
+  /** People at a place of the network, to work and to Shops. */
+  const count = (place: number, ...names: ("boards" | "shifts" | "changes" | "leaves")[]) =>
+    kinds.reduce(
+      (all, goers) => all + names.reduce((sum, name) => sum + goers[name][place]!, 0),
+      0,
+    );
+  const usersAt = (at: number) => {
+    const place = net.placeOf[at]!;
+    return place < 0 ? 0 : count(place, "boards", "shifts", "changes", "leaves");
+  };
   const names = new Map<string, number>();
   const ferries = new Map(city.ferries.map((ferry) => [docksOf(ferry)[0], ferry]));
   /** Where lines of one kind cross, the first pays for the tile. */
   const isPaid = { metro: new Set<number>(), bus: new Set<number>(), ferry: new Set<number>() };
-  const lines = findLines(rides).map((nodes, n): Line => {
-    for (const at of nodes) lineAt[at] = n;
+  const lines = layout.lines.map((nodes): Line => {
     const kind = rideAt(nodes[0]!)!;
     const tiles = [...new Set(nodes.map(tileOf))];
     const ferry = nodes.map((at) => ferries.get(at)).find((each) => each !== undefined);
@@ -145,7 +159,7 @@ export function linesOf(city: City, rules: Rules, layout: Layout, { traffic }: L
     const own = tiles.filter((i) => !isPaid[kind].has(i));
     for (const i of own) isPaid[kind].add(i);
     const upkeep = kind === "metro" ? trackUpkeep : busUpkeep;
-    const room = Math.min(...nodes.map((at) => net.room[at]!));
+    const room = Math.min(...nodes.map((at) => roomAt(net, at)));
     const on = (track: Track) =>
       kind === "metro" ? tiles.filter((i) => city.track[i] === track).length : 0;
     return {
@@ -159,7 +173,7 @@ export function linesOf(city: City, rules: Rules, layout: Layout, { traffic }: L
       stops: stops.length,
       changes: [],
       riders: 0,
-      most: Math.max(...nodes.map((at) => net.load[at]!)),
+      most: Math.max(...nodes.map((at) => loadAt(net, at))),
       room: Number.isFinite(room) ? room : null,
       crowd: null,
       brings: 0,
@@ -172,39 +186,17 @@ export function linesOf(city: City, rules: Rules, layout: Layout, { traffic }: L
   });
   for (const [a, b] of changes)
     for (const [from, to] of [
-      [lines[lineAt[a]!]!, lines[lineAt[b]!]!],
-      [lines[lineAt[b]!]!, lines[lineAt[a]!]!],
+      [lines[lineAt(a)]!, lines[lineAt(b)]!],
+      [lines[lineAt(b)]!, lines[lineAt(a)]!],
     ] as const)
       if (from !== to && !from.changes.includes(to.name)) from.changes.push(to.name);
 
-  for (const trips of [city.work, city.shop])
-    for (const { routes } of trips.values())
-      for (const { count, path } of routes) {
-        let on = NONE;
-        let hasPaid = false;
-        const ridden: number[] = [];
-        for (let n = 0; n < path.length; n++) {
-          const at = path[n]!;
-          const line = lineAt[at]!;
-          if (line === on) continue;
-          // They get off at the node before. Changing between two lines at one station is one use of it.
-          const off = path[n - 1]!;
-          const isSameStop =
-            line !== NONE &&
-            on !== NONE &&
-            tileOf(off) === tileOf(at) &&
-            rideAt(off) === rideAt(at);
-          if (on !== NONE && !isSameStop) users[off]! += count;
-          if (line !== NONE) users[at]! += count;
-          on = line;
-          if (line === NONE) continue;
-          if (!hasPaid) lines[line]!.brings += ((count / 1000) * (city.fare ?? 0)) / 12;
-          hasPaid = true;
-          if (ridden.includes(line)) continue;
-          ridden.push(line);
-          lines[line]!.riders += count;
-        }
-      }
+  for (const place of net.rides) {
+    const line = lines[net.line[place]!]!;
+    line.brings += ((count(place, "boards") / 1000) * (city.fare ?? 0)) / 12;
+    line.riders += count(place, "boards", "shifts", "changes");
+  }
+  for (const line of lines) line.riders = Math.round(line.riders);
   for (const line of lines) {
     if (!line.riders) line.why ??= "Nobody gets anywhere sooner with it than another way";
     else line.why = null;
@@ -213,7 +205,7 @@ export function linesOf(city: City, rules: Rules, layout: Layout, { traffic }: L
     const say = (n: number) => Math.round(n).toLocaleString("en-US");
     line.crowd = `It carries ${say(most)} people a day and has room for ${say(room)}, so it is slower than when it is empty`;
   }
-  const found = { lines, lineAt, users };
+  const found = { lines, lineAt, usersAt };
   known.set(traffic, found);
   return found;
 }
@@ -226,21 +218,23 @@ export function linesAt(city: City, { lines, lineAt }: Lines, kind: Ride, i: num
     kind === "ferry"
       ? city.ferries.filter((each) => ferryTiles(each).includes(i)).map((each) => docksOf(each)[0])
       : nodesAt(kind, i);
-  const all = new Set(nodes.map((at) => lineAt[at]!));
+  const all = new Set(nodes.map((at) => lineAt(at)));
   return [...all]
     .filter((line) => line !== NONE)
     .sort((a, b) => a - b)
     .map((line) => lines[line]!);
 }
-const usersAt = ({ users }: Lines, kind: Ride, i: number) =>
-  nodesAt(kind, i).reduce((sum, at) => sum + users[at]!, 0);
+const usersOn = ({ usersAt }: Lines, kind: Ride, i: number) =>
+  Math.round(nodesAt(kind, i).reduce((sum, at) => sum + usersAt(at), 0));
 
-export function busiestOf(city: City, all: Lines): BusyStop[] {
+export function busiestOf(city: City, { net }: Layout, all: Lines): BusyStop[] {
   const stops = new Map<string, { kind: Ride; i: number; users: number }>();
-  all.users.forEach((users, at) => {
-    const [kind, i] = [rideAt(at), tileOf(at)];
-    if (users && kind) stops.set(`${kind}${i}`, { kind, i, users: usersAt(all, kind, i) });
-  });
+  for (const place of net.rides) {
+    const at = net.nodeAt[place]!;
+    const [kind, i] = [rideAt(at)!, tileOf(at)];
+    const users = usersOn(all, kind, i);
+    if (users) stops.set(`${kind}${i}`, { kind, i, users });
+  }
   return [...stops.values()]
     .sort((a, b) => b.users - a.users || a.i - b.i)
     .slice(0, BUSIEST)
@@ -293,7 +287,7 @@ export function rideOn(
   const here = linesAt(city, all, kind, i);
   if (!here.length) return null;
   const stop = hasStop(city, kind, i) ? servesOf(city, rules, layout, kind, i) : null;
-  const loads = nodesAt(kind, i).map((at) => layout.net.load[at]!);
+  const loads = nodesAt(kind, i).map((at) => loadAt(layout.net, at));
   const sum = (numbers: number[]) => numbers.reduce((a, b) => a + b, 0);
   const why =
     here.length > 1 && !stop && kind !== "ferry"
@@ -304,14 +298,15 @@ export function rideOn(
   return {
     lines: here.map(({ name }) => name),
     // In a bend the same people pass both nodes. Where lines cross they are other people.
-    riders:
+    riders: Math.round(
       kind === "ferry"
         ? sum(here.map(({ riders }) => riders))
         : here.length > 1
           ? sum(loads)
           : Math.max(...loads),
+    ),
     why,
     crowd: here.find((line) => line.crowd)?.crowd ?? null,
-    stop: stop && { users: usersAt(all, kind, i), ...stop },
+    stop: stop && { users: usersOn(all, kind, i), ...stop },
   };
 }

@@ -1,8 +1,30 @@
-import type { RuleChanges } from "../balance";
+import { MAP, type RuleChanges } from "../balance";
+import type { Trips } from "./trips";
 
-export const WIDTH = 120;
-export const HEIGHT = 100;
-export const SIZE = WIDTH * HEIGHT;
+export const WEEKS_A_MONTH = 4;
+
+export interface MapSize {
+  width: number;
+  height: number;
+}
+/**
+ * The size of the map that is worked on now. Each city has its own, and `worldOf` switches to it, so nothing has to pass
+ * it along. `useMap` is only needed before working with tiles without a city, or on the page.
+ * ponytail: one size at a time in each thread. Fine while a page has one city open and a worker grows one after the other.
+ */
+export let { width: WIDTH, height: HEIGHT } = MAP;
+export let SIZE = WIDTH * HEIGHT;
+export function useMap({ width, height }: MapSize) {
+  if (width === WIDTH && height === HEIGHT) return;
+  [WIDTH, HEIGHT, SIZE] = [width, height, width * height];
+}
+/** Why a map can't have this size, or null. */
+export function sizeProblem({ width, height }: MapSize): string | null {
+  const isFine = (n: number) => Number.isInteger(n) && n >= MAP.least && n <= MAP.most;
+  // `undo.ts` compares four tiles at a time.
+  if (isFine(width) && isFine(height) && width % 4 === 0) return null;
+  return `A map is ${MAP.least} to ${MAP.most} tiles on each side, and its width is a multiple of 4`;
+}
 
 // Kinds are saved as their place in these lists. In `City.kind` 0 means none, so there they are one higher.
 export const ROAD_KINDS = ["dirt", "unpainted", "road", "avenue", "highway"] as const;
@@ -69,24 +91,12 @@ export interface Ferry {
   from: number;
   to: number;
 }
-/** People who go the same way to the same place. */
-export interface Route {
-  count: number;
-  /** Thirds of a minute, when they chose it. */
-  time: number;
-  /** Nodes of the network from the street at home to the street at the other end. See `network.ts`. */
-  path: number[];
-}
-export interface Trip {
-  count: number;
-  /** How many of them found nothing in reach. */
-  left: number;
-  routes: Route[];
-}
-
 /** Plain data: everything that is saved. Change it only through `act` and `step`. The arrays have one value a tile. */
 export interface City {
   name: string;
+  /** Of the map, in tiles. It never changes. */
+  width: number;
+  height: number;
   seed: number;
   /** State of the city's own dice. Only `roll` touches it. */
   dice: number;
@@ -126,9 +136,8 @@ export interface City {
   stops: Uint8Array;
   buildings: Building[];
   ferries: Ferry[];
-  /** By home: see `tripKey`. */
-  work: Map<number, Trip>;
-  shop: Map<number, Trip>;
+  /** Who has work and Shops, and how they go there, as the last week left it. `Layout.trips` is what still holds on the map of now. */
+  trips: Trips;
 }
 
 export const xOf = (i: number) => i % WIDTH;
@@ -139,9 +148,6 @@ export const isWater = (city: City, i: number) => city.ground[i] === Ground.Wate
 export const roadKind = (city: City, i: number) => ROAD_KINDS[city.kind[i]! - 1]!;
 export const density = (city: City, i: number) => DENSITIES[city.kind[i]! - 1]!;
 export const incomeOf = (city: City, i: number): Income => INCOMES[(city.income[i] || 2) - 1]!;
-/** A home has two trips: of people with a car and of people without. */
-export const tripKey = (home: number, hasCar: boolean) => home * 2 + (hasCar ? 0 : 1);
-
 /** Calls `visit` for every tile within `reach` tiles across and down, with its distance on foot. */
 export function around(i: number, reach: number, visit: (tile: number, steps: number) => void) {
   const [x, y] = [xOf(i), yOf(i)];

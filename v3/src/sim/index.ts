@@ -1,5 +1,5 @@
 /** The engine: a page, the bench, a robot and the tests use only what is here. */
-export { RULES, type RuleChanges, type Rules, withChanges } from "../balance";
+export { MAP, MAPS, RULES, type RuleChanges, type Rules, withChanges } from "../balance";
 export { act, type Action, type Quote, quote } from "./act";
 export * from "./city";
 export { explain, type Explain } from "./explain";
@@ -12,10 +12,12 @@ export type { WaterFrom, WaterReport } from "./water";
 export { newCity, type NewCity } from "./new";
 export { FORMAT, pack, unpack } from "./pack";
 export { report, type Report } from "./report";
-export { MINUTE, WORK_PROBLEMS, type WorkProblem } from "./trips";
+export { MINUTE } from "./network";
+export { WORK_PROBLEMS, type WorkProblem } from "./trips";
 export { endsOf, type Tool, toolOf, TOOLS } from "./tools";
 export type { Undoes } from "./undo";
 export { sites } from "./sites";
 export type { Riders } from "./riders";
 export { FOOT_PROBLEMS, type FootProblem, type WithoutCar } from "./withoutCar";
-export { step, WEEKS_A_MONTH } from "./step";
+export { step } from "./step";
+export { WEEKS_A_MONTH } from "./city";

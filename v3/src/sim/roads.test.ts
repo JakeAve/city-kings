@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { QUICK } from "../../bench/quick";
+import { QUICK, SLOW } from "../../bench/quick";
 import {
   act,
   type Action,
@@ -20,7 +20,7 @@ function river(wide: number, seed = 5): City {
   const water = Array.from({ length: wide * 100 }, (_, n) =>
     tileAt(50 + (n % wide), Math.floor(n / wide)),
   );
-  return newCity({ name: "Test", seed, map: water, funds: 1e7, rules: QUICK });
+  return newCity({ name: "Test", seed, map: water, funds: 1e7, rules: { ...QUICK, ...SLOW } });
 }
 const road = (kind: RoadKind, from: At, to: At): Action => ({ do: "road", kind, from, to });
 const rail = (from: At, to: At): Action => ({ do: "track", kind: "rail", from, to });
@@ -153,7 +153,7 @@ test.each([
   ["noWay", 30, null, "avenue"],
   ["tooFar", 2, "road", "road"],
   ["bridgeFull", 34, "dirt", "avenue"],
-  ["streetsFull", 34, "highway", "unpainted"],
+  ["streetsFull", 32, "highway", "unpainted"],
 ] as const)("a badly joined bank says %s", (problem, west, bridge, leading) => {
   const city = banks(west, bridge, leading);
   expect(explain(city, tileAt(west, 52)).work!.problem).toBe(problem);

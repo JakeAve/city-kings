@@ -1,15 +1,27 @@
 import { type Rules, withChanges } from "../balance";
 import { type Businesses, type Firm, findFirms, runBusinesses } from "./business";
-import type { City } from "./city";
+import { type City, useMap } from "./city";
 import { type Surroundings, surroundingsOf } from "./surroundings";
 import { buildNetwork, Links, type Network } from "./network";
 import type { Grid } from "./grid";
+import type { Waiting } from "./nearby";
 import { powerGridOf } from "./power";
 import { linkRoads, type Streets, streetsOf } from "./roads";
 import { type Harvests, harvestsOf } from "./farms";
 import { farmsOf, type Site, sitesOf } from "./sites";
 import { linkTransit } from "./transit";
-import { countTrips, keepOpenRoutes, linkFeet, type Traffic } from "./trips";
+import { type Areas, areasOf } from "./areas";
+import { findLines } from "./lines";
+import {
+  countTrips,
+  type Crowd,
+  crowdOf,
+  linkFeet,
+  setLoads,
+  settleTrips,
+  type Traffic,
+  type Trips,
+} from "./trips";
 import { type Scenery, sceneryOf } from "./value";
 import { waterGridOf } from "./water";
 
@@ -21,10 +33,16 @@ export interface Layout {
   farms: Site<"farm">[];
   firms: Firm[];
   net: Network;
-  rides: Links["rides"];
+  areas: Areas;
+  /** The nodes of each line, in the order of `Network.line`. */
+  lines: number[][];
   changes: Links["changes"];
   power: Grid;
   water: Grid;
+  /** The trips of the city, without those that this map no longer allows. */
+  trips: Trips;
+  /** Who lives and works where. `lookForWork` leaves it for the week that follows. */
+  crowd?: Crowd;
 }
 /** What the people and buildings decide. It is worked out again after each week. */
 export interface Life {
@@ -32,6 +50,8 @@ export interface Life {
   businesses: Businesses;
   surroundings: Surroundings;
   harvests: Harvests;
+  /** Who would move in for a job. Only made when a lot asks: see `growth.ts`. */
+  waiting?: Waiting;
 }
 
 interface World {
@@ -43,6 +63,7 @@ interface World {
 const worlds = new WeakMap<City, World>();
 
 function worldOf(city: City): World {
+  useMap(city);
   let world = worlds.get(city);
   if (!world) worlds.set(city, (world = { rules: withChanges(city.rules) }));
   return world;
@@ -59,12 +80,14 @@ export function layoutOf(city: City): Layout {
   linkRoads(city, rules, links);
   linkFeet(city, rules, links);
   linkTransit(city, rules, links);
-  const net = buildNetwork(links, rules.trips.jam);
+  const lines = findLines(links.rides);
+  const net = buildNetwork(links, rules.trips.jam, lines);
   const sites = sitesOf(city, rules);
-  world.layout = {
+  const layout: Layout = {
     streets,
     net,
-    rides: links.rides,
+    areas: areasOf(net, rules),
+    lines,
     changes: links.changes,
     power: powerGridOf(city, rules, streets),
     water: waterGridOf(city, rules, streets),
@@ -72,9 +95,11 @@ export function layoutOf(city: City): Layout {
     sites,
     farms,
     firms: findFirms(city, rules, sites),
+    trips: city.trips,
   };
-  keepOpenRoutes(city, world.layout);
-  return world.layout;
+  layout.trips = settleTrips(city.trips, net, rules, crowdOf(city, rules, layout));
+  setLoads(net, layout.trips);
+  return (world.layout = layout);
 }
 
 export function lifeOf(city: City): Life {
@@ -92,6 +117,7 @@ export function lifeOf(city: City): Life {
 export function changed(city: City, what: "map" | "people") {
   const world = worldOf(city);
   world.life = undefined;
+  if (world.layout) world.layout.crowd = undefined;
   if (what === "map") world.layout = undefined;
 }
 /** Forgets everything that can be worked out again, and the rules. */

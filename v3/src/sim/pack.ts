@@ -1,9 +1,12 @@
-import { type City, type Route, SIZE, type Trip } from "./city";
+import { type City, type MapSize, SIZE, sizeProblem } from "./city";
+import { AT_STREETS, GOERS, ON_THE_WAY } from "./flow";
+import { layerOf, Layer, rideAt } from "./network";
 import { newCity } from "./new";
+import { KINDS, noTrips, type Trips } from "./trips";
 import { forget, rulesOf } from "./world";
 
 /** Goes up whenever older files can't be read any more. There are no migrations. */
-export const FORMAT = "city-kings-3/7";
+export const FORMAT = "city-kings-3/9";
 
 const BYTES = [
   "ground",
@@ -13,6 +16,7 @@ const BYTES = [
   "heritage",
   "income",
   "natural",
+  "office",
   "track",
   "powerLine",
   "bus",
@@ -20,6 +24,8 @@ const BYTES = [
 ] as const;
 const PLAIN = [
   "name",
+  "width",
+  "height",
   "seed",
   "dice",
   "week",
@@ -42,74 +48,52 @@ function toText(bytes: Uint8Array): string {
 }
 const toBytes = (text: string) => Uint8Array.from(atob(text), (each) => each.charCodeAt(0));
 
-/** Whole numbers in as few bytes as they need. Most are small. */
-class Writer {
-  readonly bytes: number[] = [];
-  readonly name: string;
-  constructor(name: string) {
-    this.name = name;
-  }
-  put(n: number) {
-    // Infinity would never end here, and NaN would be written as 0.
-    if (!Number.isFinite(n)) throw broken(this.name);
-    for (; n >= 128; n = Math.floor(n / 128)) this.bytes.push((n % 128) + 128);
-    this.bytes.push(n);
-  }
-}
-class Reader {
-  at = 0;
-  readonly bytes: Uint8Array;
-  constructor(bytes: Uint8Array) {
-    this.bytes = bytes;
-  }
-  get(): number {
-    let [n, times] = [0, 1];
-    for (;;) {
-      const byte = this.bytes[this.at++];
-      if (byte === undefined) throw new Error("the trips end too soon");
-      n += (byte % 128) * times;
-      if (byte < 128) return n;
-      times *= 128;
-    }
-  }
-}
+/** Numbers go in as they are, and nodes as steps, which are small. Empty lists, as of ferries in a city without, take nothing. */
+const floats = (all: Float32Array) =>
+  all.some(Boolean) ? toText(new Uint8Array(all.buffer, all.byteOffset, all.byteLength)) : "";
+const fromFloats = (text: string, size: number) =>
+  text ? new Float32Array(toBytes(text).buffer) : new Float32Array(size);
 
-function packTrips(name: "work" | "shop", trips: Map<number, Trip>): string {
-  const out = new Writer(name);
-  out.put(trips.size);
-  for (const [key, { count, left, routes }] of [...trips].sort((a, b) => a[0] - b[0])) {
-    for (const n of [key, count, left, routes.length]) out.put(n);
-    for (const route of routes) {
-      for (const n of [route.count, route.time, route.path.length]) out.put(n);
-      // Each node is close to the one before, so the step between them is small. Its sign goes in the last bit.
-      let before = 0;
-      for (const at of route.path) {
-        const by = at - before;
-        out.put(by < 0 ? -by * 2 - 1 : by * 2);
-        before = at;
-      }
-    }
-  }
-  return toText(Uint8Array.from(out.bytes));
+/** What is known by street is only written for the places on foot, and rides only for those of lines. */
+function packTrips(trips: Trips) {
+  const { nodes, mark, news } = trips;
+  const steps = Int32Array.from(nodes, (at, n) => at - (nodes[n - 1] ?? 0));
+  const [feet, rides] = placesOf(nodes);
+  const kinds = KINDS.map((kind) => {
+    for (const name of GOERS)
+      if (!trips[kind][name].every(Number.isFinite)) throw broken(`trips.${kind}.${name}`);
+    const part = (name: (typeof GOERS)[number], places: Int32Array) =>
+      floats(Float32Array.from(places, (n) => trips[kind][name][n]!));
+    return {
+      load: floats(trips[kind].load),
+      streets: AT_STREETS.map((name) => part(name, feet)),
+      rides: ON_RIDES.map((name) => part(name, rides)),
+    };
+  });
+  return { nodes: toText(new Uint8Array(steps.buffer)), mark, news, kinds };
 }
-function unpackTrips(text: string): Map<number, Trip> {
-  const from = new Reader(toBytes(text));
-  const trips = new Map<number, Trip>();
-  for (let n = from.get(); n > 0; n--) {
-    const [key, count, left, size] = [from.get(), from.get(), from.get(), from.get()];
-    const routes: Route[] = [];
-    for (let r = 0; r < size; r++) {
-      const route: Route = { count: from.get(), time: from.get(), path: [] };
-      let at = 0;
-      for (let steps = from.get(); steps > 0; steps--) {
-        const by = from.get();
-        at += by % 2 ? -(by + 1) / 2 : by / 2;
-        route.path.push(at);
-      }
-      routes.push(route);
-    }
-    trips.set(key, { count, left, routes });
-  }
+const ON_RIDES = ON_THE_WAY.filter((name) => name !== "load");
+const placesOf = (nodes: Int32Array) =>
+  [
+    Int32Array.from(nodes.keys()).filter((n) => layerOf(nodes[n]!) === Layer.Foot),
+    Int32Array.from(nodes.keys()).filter((n) => rideAt(nodes[n]!)),
+  ] as const;
+
+function unpackTrips({ nodes: text, mark, news, kinds }: ReturnType<typeof packTrips>): Trips {
+  const nodes = new Int32Array(toBytes(text).buffer);
+  for (let n = 1; n < nodes.length; n++) nodes[n]! += nodes[n - 1]!;
+  const trips = noTrips(nodes, mark, news);
+  const [feet, rides] = placesOf(nodes);
+  KINDS.forEach((kind, k) => {
+    const { load, streets, rides: riding } = kinds[k]!;
+    trips[kind].load = fromFloats(load, nodes.length);
+    const fill = (name: (typeof GOERS)[number], places: Int32Array, all: string) => {
+      const from = fromFloats(all, places.length);
+      places.forEach((n, m) => (trips[kind][name][n] = from[m]!));
+    };
+    AT_STREETS.forEach((name, m) => fill(name, feet, streets[m]!));
+    ON_RIDES.forEach((name, m) => fill(name, rides, riding[m]!));
+  });
   return trips;
 }
 
@@ -141,10 +125,8 @@ export function pack(city: City): string {
   // The other arrays hold bytes, which are always whole numbers.
   if (!city.value.every(Number.isFinite)) throw broken("value");
   for (const key of BYTES) body[key] = toText(city[key]);
-  body.office = toText(city.office);
   body.value = toText(new Uint8Array(city.value.buffer));
-  body.work = packTrips("work", city.work);
-  body.shop = packTrips("shop", city.shop);
+  body.trips = packTrips(city.trips);
   return JSON.stringify({ format: FORMAT, checksum: checksum(JSON.stringify(body)), city: body });
 }
 
@@ -163,15 +145,15 @@ export function unpack(text: string): City {
   const body = file.city;
   if (!body || checksum(JSON.stringify(body)) !== file.checksum)
     throw new Error("This file is damaged");
-  const city = newCity({ name: "", seed: 0, map: "empty" });
+  const size = { width: body.width, height: body.height } as MapSize;
+  const problem = sizeProblem(size);
+  if (problem) throw new Error(problem);
+  const city = newCity({ name: "", seed: 0, map: "empty", size });
   for (const key of PLAIN) Object.assign(city, { [key]: body[key] });
   for (const key of BYTES) city[key] = toBytes(body[key] as string);
-  // Files from before there were offices have only Shops.
-  if (body.office) city.office = toBytes(body.office as string);
   city.value = new Float32Array(toBytes(body.value as string).buffer);
-  city.work = unpackTrips(body.work as string);
-  city.shop = unpackTrips(body.shop as string);
-  if ([...BYTES, "office" as const, "value" as const].some((key) => city[key].length !== SIZE))
+  city.trips = unpackTrips(body.trips as ReturnType<typeof packTrips>);
+  if ([...BYTES, "value" as const].some((key) => city[key].length !== SIZE))
     throw new Error("This file is damaged");
   // The empty city it began as had the usual rules.
   forget(city);

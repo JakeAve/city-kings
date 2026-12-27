@@ -1,13 +1,13 @@
 import type { Rules } from "../balance";
-import { type City, tripKey, Use } from "./city";
-import { FAR, Layer, node, rideAt, type Ride, withinReach } from "./network";
-import { MINUTE } from "./trips";
+import { type City, Use } from "./city";
+import { timesTo } from "./flow";
+import { FAR, footOf, nextNodes, type Ride, rideAt, tileOf } from "./network";
+import { type Kind, limitOf, sizeOf, withoutCar } from "./trips";
 import type { Layout, Life } from "./world";
 
 /** Why people without a car can't get to an open job, or to a Shop with room. `workProblemOf` says it for drivers. */
 export const FOOT_PROBLEMS = ["nothingOpen", "noWay", "noStop", "tooFar", "crowded"] as const;
 export type FootProblem = (typeof FOOT_PROBLEMS)[number];
-type Kind = "work" | "shop";
 
 export interface WithoutCar {
   people: number;
@@ -22,23 +22,22 @@ export interface WithoutCar {
 }
 
 interface Reach {
-  now: Uint8Array;
+  now: Uint16Array;
   /** As if nobody else were on the way. */
-  empty: Uint8Array;
-  ever: Uint8Array;
+  empty: Uint16Array;
+  ever: Uint16Array;
 }
 // Three searches of the whole map for each kind, made when somebody asks and kept as long as the traffic.
 const reaches = new WeakMap<Life["traffic"], Partial<Record<Kind, Reach>>>();
 function reachOf(rules: Rules, { net }: Layout, { traffic }: Life, kind: Kind): Reach {
   const known = reaches.get(traffic) ?? {};
   reaches.set(traffic, known);
-  const places = kind === "work" ? traffic.openPlaces : traffic.openShops;
-  const limit = minutesFor(rules, kind) * MINUTE;
-  const empty = { ...net, now: net.time };
-  return (known[kind] ??= {
-    now: withinReach(net, places, limit, false),
-    empty: withinReach(empty, places, limit, false),
-    ever: withinReach(empty, places, FAR - 1, false),
+  if (known[kind]) return known[kind];
+  const [open, limit] = [traffic.open[kind], limitOf(rules, kind)];
+  return (known[kind] = {
+    now: timesTo(net, open, 1, limit, false),
+    empty: timesTo(net, open, 1, limit, false, net.time),
+    ever: timesTo(net, open, 1, FAR - 1, false, net.time),
   });
 }
 const minutesFor = ({ trips }: Rules, kind: Kind) =>
@@ -53,15 +52,13 @@ export function footProblemOf(
   street: number,
 ): FootProblem | null {
   const { traffic } = life;
-  if ((kind === "work" ? traffic.openPlaces : traffic.openShops).open <= 0) return "nothingOpen";
+  if (traffic.left[kind] < 1) return "nothingOpen";
   const { now, empty, ever } = reachOf(rules, layout, life, kind);
-  const door = node(Layer.Foot, street);
-  if (now[door]) return null;
-  if (empty[door]) return "crowded";
-  if (!ever[door]) return "noWay";
-  const { first, to } = layout.net;
-  for (let e = first[door]!; e < first[door + 1]!; e++) if (rideAt(to[e]!)) return "tooFar";
-  return "noStop";
+  const door = footOf(layout.net, street);
+  if (now[door]! < FAR) return null;
+  if (empty[door]! < FAR) return "crowded";
+  if (ever[door] === FAR) return "noWay";
+  return nextNodes(layout.net, layout.net.nodeAt[door]!).some(rideAt) ? "tooFar" : "noStop";
 }
 
 function say(rules: Rules, kind: Kind, problem: FootProblem | null): string {
@@ -93,34 +90,48 @@ export function withoutCarAt(
   home: number,
 ): WithoutCar | null {
   const street = layout.streets.door[home]!;
-  const work = city.work.get(tripKey(home, false));
-  if (city.use[home] !== Use.Homes || street < 0 || !work?.count) return null;
-  const goBy = { walking: 0, metro: 0, bus: 0, ferry: 0 };
-  for (const { count, path } of work.routes) {
-    const rides = new Set(path.map(rideAt).filter((ride) => ride !== null));
-    if (!rides.size) goBy.walking += count;
-    for (const ride of rides) goBy[ride] += count;
-  }
-  const noShop = city.shop.get(tripKey(home, false))?.left ?? 0;
+  if (city.use[home] !== Use.Homes || street < 0) return null;
+  const people = withoutCar(city, rules, home, sizeOf(city, rules, home));
+  if (!people) return null;
+  const { net, trips } = layout;
+  const { crowd, looking } = life.traffic;
+  const at = footOf(net, street);
+  // All of a street go the same ways, and this is the part of them who live here.
+  const share = people / crowd.onFoot[at]!;
+  const [noWork, noShop] = (["work", "shop"] as const).map((kind) =>
+    Math.round(looking[kind].onFoot[at]! * share),
+  ) as [number, number];
+  const { metro, bus, ferry } = trips.work;
+  const by = (ride: Float32Array) => ride[at]! * share;
+  const riding = by(metro) + by(bus) + by(ferry);
+  const goBy = {
+    walking: Math.max(0, people - noWork - riding),
+    metro: by(metro),
+    bus: by(bus),
+    ferry: by(ferry),
+  };
+  for (const ride of ["walking", "metro", "bus", "ferry"] as const)
+    goBy[ride] = Math.round(goBy[ride]);
   const why = (kind: Kind) => say(rules, kind, footProblemOf(rules, layout, life, kind, street));
   return {
-    people: work.count,
+    people,
     goBy,
-    noWork: work.left,
-    whyNoWork: work.left ? why("work") : null,
+    noWork,
+    whyNoWork: noWork ? why("work") : null,
     noShop,
     whyNoShop: noShop ? why("shop") : null,
   };
 }
 
 /** Everyone without a car and without a job, by the reason. */
-export function footProblems(city: City, rules: Rules, layout: Layout, life: Life) {
+export function footProblems(rules: Rules, layout: Layout, life: Life) {
   const people = Object.fromEntries(FOOT_PROBLEMS.map((name) => [name, 0]));
-  for (const home of layout.streets.lots) {
-    const left = city.work.get(tripKey(home, false))?.left;
-    if (!left || city.use[home] !== Use.Homes) continue;
-    const problem = footProblemOf(rules, layout, life, "work", layout.streets.door[home]!);
-    if (problem) people[problem]! += left;
+  const { onFoot } = life.traffic.looking.work;
+  for (const at of layout.net.feet) {
+    if (!onFoot[at]) continue;
+    const problem = footProblemOf(rules, layout, life, "work", tileOf(layout.net.nodeAt[at]!));
+    if (problem) people[problem]! += onFoot[at]!;
   }
+  for (const problem of FOOT_PROBLEMS) people[problem] = Math.round(people[problem]!);
   return people as Record<FootProblem, number>;
 }

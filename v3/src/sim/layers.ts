@@ -1,7 +1,8 @@
 import { type City, SIZE, Stop, Use } from "./city";
 import { isLot, type Need, missingFor, totalsOf } from "./growth";
-import { putUpOf } from "./income";
+import { limitOf } from "./income";
 import { moneyByTile } from "./money";
+import { loadAt, roomAt } from "./network";
 import { supplyLayer } from "./supply";
 import { streetsNear } from "./transit";
 import { layoutOf, lifeOf, rulesOf } from "./world";
@@ -28,7 +29,7 @@ export function layers(city: City): Record<string, Float32Array> {
     landValue: city.value.slice(),
     crime: crime.slice(),
     pollution: pollution.slice(),
-    traffic: each((i) => (city.use[i] === Use.Road ? net.load[i]! / net.room[i]! : 0)),
+    traffic: each((i) => (city.use[i] === Use.Road ? loadAt(net, i) / roomAt(net, i) : 0)),
     homesWithoutShop: ofHomes(life.traffic.shopless),
     homesWithoutWork: ofHomes(life.traffic.jobless),
     // 1, 2 and 3 for low, middle and high.
@@ -53,7 +54,7 @@ export function heldBack(city: City, reason: Need | "growing" | "noStreet"): Flo
   return Float32Array.from(city.use, (use, i) => {
     if (!isLot(use)) return 0;
     if (door[i]! < 0) return reason === "noStreet" ? 1 : 0;
-    const limit = Object.values(putUpOf(city, rules, layout, life, i)).reduce((a, b) => a + b, 0);
+    const limit = limitOf(city, rules, layout, life, i);
     return (missingFor(city, rules, layout, life, totals, i, limit)[0] ?? "growing") === reason
       ? 1
       : 0;

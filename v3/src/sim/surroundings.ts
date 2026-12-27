@@ -4,6 +4,7 @@ import { type Cover, coverOf } from "./cover";
 import { crimeOf } from "./crime";
 import { spread } from "./fields";
 import { plotOf } from "./land";
+import { loadAt } from "./network";
 import type { Traffic } from "./trips";
 import type { Layout } from "./world";
 
@@ -43,7 +44,7 @@ export function surroundingsOf(
   // Cars are on the first layer of the network, whose nodes are the tiles themselves.
   for (let i = 0; i < SIZE; i++)
     if (city.use[i] === Use.Road)
-      dirty[i] = Math.min(dirt.mostRoad, layout.net.load[i]! / dirt.traffic);
+      dirty[i] = Math.min(dirt.mostRoad, loadAt(layout.net, i) / dirt.traffic);
 
   const crowd = spread(levels, crowdRule.reach);
   const cover = coverOf(city, rules, layout);

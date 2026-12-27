@@ -16,7 +16,7 @@ import { undo } from "./undo";
 import { value } from "./value";
 import { water } from "./water";
 
-export { LAND } from "./terrain";
+export { LAND, MAP, MAPS } from "./terrain";
 
 /** Every number of the game. A city can carry changes to it: see `RuleChanges`. */
 export const RULES = {

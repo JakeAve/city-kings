@@ -10,8 +10,7 @@ import {
   tileAt,
   Use,
   WIDTH,
-  xOf,
-  yOf,
+  inside,
 } from "./city";
 import { isStreet, waysOut } from "./roads";
 import type { Site, Zone } from "./sites";
@@ -178,13 +177,13 @@ export function runBusinesses(
     const share = sizes[building.type as Size].serves / Math.max(1, trade.stadium.can);
     const served = trade.stadium.served * share;
     const { size } = rules.buildings[building.type];
-    const near = streets.lots.filter(
-      (i) =>
-        city.use[i] === Use.Shops &&
-        !city.office[i] &&
-        Math.max(building.x - xOf(i), xOf(i) - building.x - size + 1) <= fans.reach &&
-        Math.max(building.y - yOf(i), yOf(i) - building.y - size + 1) <= fans.reach,
-    );
+    const near: number[] = [];
+    for (let y = building.y - fans.reach; y < building.y + size + fans.reach; y++)
+      for (let x = building.x - fans.reach; x < building.x + size + fans.reach; x++) {
+        const i = tileAt(x, y);
+        if (!inside(x, y) || city.use[i] !== Use.Shops || city.office[i]) continue;
+        if (streets.door[i]! >= 0) near.push(i);
+      }
     const jobs = near.reduce((sum, i) => sum + sizeOf(city, rules, i), 0);
     for (const i of near) visitors[i]! += (served * fans.shop) / Math.max(1, jobs);
   }
