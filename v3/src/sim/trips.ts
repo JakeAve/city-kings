@@ -31,7 +31,7 @@ import { isRoad, isStreet, pairs, waysOut } from "./roads";
 import type { Layout } from "./world";
 
 /** The network counts thirds of a minute. */
-export const MINUTE = 3;
+export const MINUTE = 12;
 
 /** People who live on a lot, or jobs on it. Whole numbers, also under changed rules. */
 export const sizeOf = (city: City, rules: Rules, i: number) => Math.round(holdsAt(city, rules, i));

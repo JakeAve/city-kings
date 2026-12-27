@@ -63,7 +63,7 @@ export function docksOf({ from, to }: Ferry): [number, number] {
 
 /** What a fare feels like in thirds of a minute, each time people get on or off: half and half. */
 export const fareTime = (rules: Rules, fare: number | null) =>
-  Math.round(((fare ?? 0) / rules.transit.fareMinute) * 1.5);
+  Math.round(((fare ?? 0) / rules.transit.fareMinute) * 6);
 /** How far people walk to get on. */
 export const reachTo = (rules: Rules, at: number) =>
   rideAt(at) === "metro" ? rules.transit.station.reach : rules.transit.reach;

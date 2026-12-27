@@ -26,7 +26,7 @@ export const growth = {
   workersLeave: 0.5,
   shoppersLeave: 0.25,
   marketOpen: 0.6,
-  marketGrow: 1.4,
+  marketGrow: 0.8,
   marketLeave: 0.4,
   /** From this level on a lot needs fire cover, and from the other a paved road. */
   fireFrom: 4,
