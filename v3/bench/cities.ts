@@ -344,10 +344,12 @@ function metro(p: Pen) {
     },
     (n) => (n % 4 === 2 ? "avenue" : "road"),
   );
-  p.track(8, 44, 113, 44, "rail", spread(15, 106, 7));
-  p.track(36, 44, 85, 44, "subway");
-  p.track(58, 3, 58, 90, "rail", spread(8, 85, 7));
-  p.track(58, 22, 58, 71, "subway");
+  p.track(36, 44, 85, 44, "subway", spread(15, 106, 7));
+  p.track(8, 44, 35, 44, "rail");
+  p.track(86, 44, 113, 44, "rail");
+  p.track(58, 22, 58, 71, "subway", spread(8, 85, 7));
+  p.track(58, 3, 58, 21, "rail");
+  p.track(58, 72, 58, 90, "rail");
   p.put("nuclear", 9, 86);
   p.put("hydro", 1, 40);
   p.powerLine(7, 42, 7, 42);
@@ -648,6 +650,54 @@ function compact(p: Pen) {
   p.put("stadium2", 91, 38);
 }
 
+/**
+ * All jobs in a crowded center, and homes around it on narrow streets. Two lines carry people in: rail between the homes,
+ * where land is cheap, and subway under the center.
+ */
+function downtown(p: Pen) {
+  p.water(0, 0, 119, 5);
+  p.grid(
+    24,
+    8,
+    11,
+    11,
+    (c, r) => {
+      const far = Math.max(Math.abs(c - 5), Math.abs(r - 5));
+      if (far < 3) return (c + r) % 2 ? shops("heavy") : works("heavy");
+      if ((c * 3 + r * 5) % 13 === 2) return PARK;
+      return far === 4 && (c + r) % 4 === 0 ? shops("medium") : homes("medium");
+    },
+    () => "unpainted",
+  );
+  const stops = [4, 11, 18, 25, 32, 38, 45, 52, 59, 66, 73];
+  const [xs, ys] = [stops.map((n) => 24 + n), stops.map((n) => 8 + n)];
+  p.track(49, 46, 76, 46, "subway", xs);
+  p.track(62, 33, 62, 60, "subway", ys);
+  p.track(26, 46, 48, 46, "rail");
+  p.track(77, 46, 99, 46, "rail");
+  p.track(62, 10, 62, 32, "rail");
+  p.track(62, 61, 62, 83, "rail");
+  put(p, {
+    coal: inColumn(104, [20, 26, 32]),
+    gas: inColumn(110, [20, 26, 32]),
+    pump: inRow([30, 40, 50, 66, 76, 86], 6),
+    police2: [
+      [40, 24],
+      [80, 24],
+      [40, 66],
+      [80, 66],
+      [54, 40],
+    ],
+    fire2: [
+      [44, 24],
+      [84, 24],
+      [44, 66],
+      [84, 66],
+      [66, 50],
+    ],
+  });
+}
+
 /** Beach, parks, many Shops, few Works, an airport and a stadium. */
 function resort(p: Pen) {
   const block = (c: number, r: number): LotKind => {
@@ -713,6 +763,7 @@ export const CITIES: readonly Plan[] = [
   { id: "commuter", name: "Commuter town", draw: commuter },
   { id: "everyday", name: "Everyday city", draw: everyday },
   { id: "compact", name: "Compact metro city", draw: compact },
+  { id: "downtown", name: "Crowded downtown", draw: downtown },
   { id: "factory", name: "Factory town", draw: factory },
   { id: "islands", name: "Four islands", draw: islands },
   { id: "highways", name: "City on highways", draw: highways },

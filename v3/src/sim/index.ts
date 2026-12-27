@@ -4,6 +4,7 @@ export { act, type Action, type Quote, quote } from "./act";
 export * from "./city";
 export { explain, type Explain } from "./explain";
 export type { Check, Need, Supply } from "./growth";
+export type { BusyStation, Line, Serves, TrackInfo } from "./lines";
 export type { Lack, SupplyHere, SupplyNetwork, SupplyReport } from "./supply";
 export type { WaterFrom, WaterReport } from "./water";
 export type { Budget } from "./money";
