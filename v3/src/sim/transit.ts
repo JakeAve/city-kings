@@ -18,9 +18,9 @@ import {
   xOf,
   yOf,
 } from "./city";
-import { Layer, layerOf, type Links, node } from "./network";
+import { Layer, type Links, node, rideAt } from "./network";
 import { fieldUpkeep, inTheWay, line, type Plan, refuse, wipe } from "./plan";
-import { crossingProblem, isRoad, isStreet, pairs } from "./roads";
+import { crossingProblem, isRoad, isStreet } from "./roads";
 
 const TRACKS = { rail: Track.Rail, subway: Track.Subway } as const;
 export const trackKind = (city: City, i: number): TrackKind =>
@@ -50,51 +50,84 @@ function joins(city: City, x: number, y: number, dx: 0 | 1, dy: 0 | 1): boolean 
   );
 }
 
+/** The nodes at both ends of a ferry: `from` first. */
+export function docksOf({ from, to }: Ferry): [number, number] {
+  const isAcross = yOf(from) === yOf(to);
+  const [there, back] = isAcross
+    ? [Layer.FerryRight, Layer.FerryLeft]
+    : [Layer.FerryDown, Layer.FerryUp];
+  return from < to ? [node(there, from), node(back, to)] : [node(back, from), node(there, to)];
+}
+
+/** What a fare feels like in thirds of a minute, each time people get on or off: half and half. */
+export const fareTime = (rules: Rules, fare: number | null) =>
+  Math.round(((fare ?? 0) / rules.transit.fareMinute) * 1.5);
+/** How far people walk to get on. */
+export const reachTo = (rules: Rules, at: number) =>
+  rideAt(at) === "metro" ? rules.transit.station.reach : rules.transit.reach;
+
 export function linkTransit(city: City, rules: Rules, links: Links) {
   const { transit } = rules;
-  // Paid half when getting on and half when getting off.
-  const fare = Math.round((city.fare / transit.fareMinute) * 1.5);
+  const fare = fareTime(rules, city.fare);
+  /** By tile: the nodes where people get on. */
+  const stops = new Map<number, number[]>();
   const board = (stop: number, at: number, wait: number) => {
-    const isTrain = layerOf(at) === Layer.TrainAcross || layerOf(at) === Layer.TrainDown;
-    const { reach, walk } = isTrain
-      ? transit.station
-      : { reach: transit.reach, walk: transit.walkToStop };
-    for (const { tile, steps } of streetsNear(city, stop, reach))
+    const walk = rideAt(at) === "metro" ? transit.station.walk : transit.walkToStop;
+    for (const { tile, steps } of streetsNear(city, stop, reachTo(rules, at)))
       links.join(node(Layer.Foot, tile), at, wait + steps * walk + fare);
+    stops.set(stop, [...(stops.get(stop) ?? []), at]);
   };
 
   for (let i = 0; i < SIZE; i++) {
-    if (city.bus[i] && isRoad(city, i)) {
-      const { time } = rules.roads[roadKind(city, i)];
-      links.cross(node(Layer.Bus, i), time + transit.bus.slower, transit.bus.room);
-      for (const { j } of pairs(i)) {
-        const way = j === i + 1 ? Way.Across : Way.Down;
-        if (city.bus[i]! & city.bus[j]! & way) links.join(node(Layer.Bus, i), node(Layer.Bus, j));
-      }
-    }
-    if (hasStop(city, i, Stop.Bus)) board(i, node(Layer.Bus, i), transit.boardTime);
+    if (city.bus[i] && isRoad(city, i)) linkBus(city, rules, links, i, board);
     if (city.track[i]) linkTrack(city, rules, links, i, board);
   }
-
-  const docks = new Set<number>();
   for (const ferry of city.ferries) {
-    const time = lengthOf(ferry) * transit.ferry.time;
-    links.join(node(Layer.Ferry, ferry.from), node(Layer.Ferry, ferry.to), time);
-    docks.add(ferry.from).add(ferry.to);
+    const docks = docksOf(ferry);
+    // Half at each dock, so that a full ferry takes longer.
+    const time = Math.round((lengthOf(ferry) * transit.ferry.time) / 2);
+    for (const dock of docks) links.cross(dock, time, transit.ferry.room);
+    links.ride(...docks);
+    board(ferry.from, docks[0], transit.ferry.wait);
+    board(ferry.to, docks[1], transit.ferry.wait);
   }
-  for (const dock of docks) {
-    links.cross(node(Layer.Ferry, dock), 0, transit.ferry.room);
-    board(dock, node(Layer.Ferry, dock), transit.ferry.wait);
-  }
+
+  // One trip has one fare, so people who change don't feel it again.
+  for (const [stop, nodes] of stops)
+    around(stop, transit.reach, (tile, steps) => {
+      if (steps > transit.reach) return;
+      for (const other of stops.get(tile) ?? [])
+        for (const at of nodes)
+          if (at < other) links.change(at, other, transit.changeTime + steps * transit.walkToStop);
+    });
 }
 
-function linkTrack(
-  city: City,
-  rules: Rules,
-  links: Links,
-  i: number,
-  board: (stop: number, at: number, wait: number) => void,
-) {
+type Board = (stop: number, at: number, wait: number) => void;
+
+function linkBus(city: City, rules: Rules, links: Links, i: number, board: Board) {
+  const { bus, boardTime } = rules.transit;
+  const { time } = rules.roads[roadKind(city, i)];
+  const [x, y] = [xOf(i), yOf(i)];
+  const runs = (a: number, b: number, way: Way) =>
+    inside(a, b) && isRoad(city, tileAt(a, b)) && (city.bus[tileAt(a, b)]! & way) !== 0;
+  const [across, down] = [node(Layer.BusAcross, i), node(Layer.BusDown, i)];
+  const begin = (at: number, goesOn: boolean, by: number) => {
+    links.cross(at, time + bus.slower, bus.room);
+    // A tile alone is a line too, so that its costs have an owner.
+    if (goesOn) links.ride(at, at + by);
+    else links.rides.push([at, at]);
+    if (hasStop(city, i, Stop.Bus)) board(i, at, boardTime);
+  };
+  const right = runs(x + 1, y, Way.Across);
+  const below = runs(x, y + 1, Way.Down);
+  if (runs(x, y, Way.Across)) begin(across, right, 1);
+  if (runs(x, y, Way.Down)) begin(down, below, WIDTH);
+  // Where two routes end on one corner it is one bus that turns. Where they cross, people change at a stop.
+  const turns = right !== runs(x - 1, y, Way.Across) && below !== runs(x, y - 1, Way.Down);
+  if (city.bus[i] === (Way.Across | Way.Down) && turns) links.ride(across, down);
+}
+
+function linkTrack(city: City, rules: Rules, links: Links, i: number, board: Board) {
   const { transit } = rules;
   const [x, y] = [xOf(i), yOf(i)];
   const isStation = hasStop(city, i, Stop.Station);
@@ -112,7 +145,6 @@ function linkTrack(
   if ((left || right) && (above || below)) {
     // A bend is one line. Where lines cross, people change at a station.
     if (sides === 2) links.ride(across, down);
-    else if (isStation) links.join(across, down, transit.changeTime);
   }
   if (!isStation) return;
   if (left || right) board(i, across, transit.boardTime);
@@ -174,7 +206,7 @@ export function planStation(city: City, rules: Rules, at: At): Plan {
   };
 }
 
-/** A bus route along a road, with a stop every so many tiles from where it begins. */
+/** A bus route along a road, with a stop every so many tiles, at both ends and where it crosses another. */
 export function planBus(city: City, rules: Rules, from: At, to: At, every: number): Plan {
   const tiles = line(from, to);
   if (!tiles) return refuse("Bus routes are drawn in a straight line on the map");
@@ -184,14 +216,20 @@ export function planBus(city: City, rules: Rules, from: At, to: At, every: numbe
     return refuse("Stops are a whole number of tiles apart");
   const way = from[1] === to[1] ? Way.Across : Way.Down;
   const route = tiles.filter((i) => !(city.bus[i]! & way));
-  const stops = tiles.filter(
-    (i, n) =>
-      every > 0 &&
-      n % every === 0 &&
-      isStreet(city, i) &&
-      !isWater(city, i) &&
-      !hasStop(city, i, Stop.Bus),
-  );
+  const stops: number[] = [];
+  let since = every;
+  tiles.forEach((i, n) => {
+    since++;
+    const isLast = n === tiles.length - 1 && since > every / 2;
+    // People change where routes cross.
+    const isDue = since >= every || isLast || (city.bus[i]! & ~way) !== 0;
+    const canStop = every > 0 && isStreet(city, i) && !isWater(city, i);
+    if (hasStop(city, i, Stop.Bus)) since = 0;
+    else if (canStop && isDue) {
+      stops.push(i);
+      since = 0;
+    }
+  });
   if (!route.length && !stops.length) return refuse("There is already a bus here");
   const { upkeep, stop, stopUpkeep } = rules.transit.bus;
   const added = route.filter((i) => !city.bus[i]).length;
@@ -230,7 +268,8 @@ export function planFerry(city: City, rules: Rules, from: At, to: At): Plan {
   const ferry: Ferry = { from: tiles[0]!, to: tiles.at(-1)! };
   if (city.use[ferry.from] !== Use.Empty || city.use[ferry.to] !== Use.Empty)
     return refuse("A dock can't be under a bridge");
-  if (city.ferries.some((f) => tiles.includes(f.from) && tiles.includes(f.to)))
+  // Two ferries may share a dock or cross, but not sail the same water.
+  if (city.ferries.some((each) => ferryTiles(each).filter((i) => tiles.includes(i)).length > 1))
     return refuse("There is already a ferry here");
   return {
     price: 2 * rules.transit.ferry.dock,

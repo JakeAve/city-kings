@@ -5,10 +5,11 @@ import {
   FAR,
   isOpen,
   Layer,
-  layerOf,
   type Links,
   node,
   Places,
+  type Ride,
+  rideAt,
   seek,
   tileOf,
   travel,
@@ -262,8 +263,7 @@ export interface Traffic {
   shoplessPeople: number;
 }
 
-const uses = (path: number[], ...layers: Layer[]) =>
-  path.some((at) => layers.includes(layerOf(at)));
+const uses = (path: number[], ride: Ride) => path.some((at) => rideAt(at) === ride);
 
 export function countTrips(city: City, rules: Rules, layout: Layout): Traffic {
   const { streets } = layout;
@@ -308,8 +308,8 @@ export function countTrips(city: City, rules: Rules, layout: Layout): Traffic {
         working += count;
         time += count * long;
         traffic.staffed[tileOf(path.at(-1)!)]! += count;
-        const train = uses(path, Layer.TrainAcross, Layer.TrainDown);
-        const [bus, ferry] = [uses(path, Layer.Bus), uses(path, Layer.Ferry)];
+        const train = uses(path, "metro");
+        const [bus, ferry] = [uses(path, "bus"), uses(path, "ferry")];
         if (train) riders.train += count;
         if (bus) riders.bus += count;
         if (ferry) riders.ferry += count;
@@ -318,8 +318,7 @@ export function countTrips(city: City, rules: Rules, layout: Layout): Traffic {
       for (const { count, path } of shop?.routes ?? []) {
         buying += count;
         traffic.shoppers[tileOf(path.at(-1)!)]! += count;
-        if (uses(path, Layer.TrainAcross, Layer.TrainDown, Layer.Bus, Layer.Ferry))
-          traffic.fares += count;
+        if (path.some(rideAt)) traffic.fares += count;
       }
     }
     const wantToBuy = shoppersOf(rules, living);

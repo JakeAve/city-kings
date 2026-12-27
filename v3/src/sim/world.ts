@@ -22,6 +22,7 @@ export interface Layout {
   firms: Firm[];
   net: Network;
   rides: Links["rides"];
+  changes: Links["changes"];
   power: Grid;
   water: Grid;
 }
@@ -64,6 +65,7 @@ export function layoutOf(city: City): Layout {
     streets,
     net,
     rides: links.rides,
+    changes: links.changes,
     power: powerGridOf(city, rules, streets),
     water: waterGridOf(city, rules, streets),
     scenery: sceneryOf(city, rules),

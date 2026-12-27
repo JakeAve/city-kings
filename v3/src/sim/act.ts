@@ -53,7 +53,7 @@ export interface Quote {
   upkeep: number;
   /** Why it isn't allowed. Null when it is. */
   why: string | null;
-  /** For a new station: who could walk to it. Only `quote` says it. */
+  /** For a new station or bus stop: who could walk to it. Only `quote` says it. */
   serves?: Serves;
   /** What the whole piece of land will hold: "1 runway", or what it is too small for. For airports, seaports, farms and parks. What a pump would give. */
   fits?: string;
@@ -134,8 +134,14 @@ function read(city: City, { price, upkeep, why, fits }: Plan): Quote {
 export function quote(city: City, action: Action): Quote {
   const rules = rulesOf(city);
   const answer = read(city, planFor(city, rules, action));
-  if (action.do === "station" && answer.ok)
-    answer.serves = servesOf(city, rules, layoutOf(city), tileAt(...action.at));
+  if ((action.do === "station" || action.do === "busStop") && answer.ok)
+    answer.serves = servesOf(
+      city,
+      rules,
+      layoutOf(city),
+      action.do === "station" ? "metro" : "bus",
+      tileAt(...action.at),
+    );
   return answer;
 }
 

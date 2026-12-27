@@ -21,10 +21,10 @@ import { type Check, checksFor, isLot, totalsOf } from "./growth";
 import { putUpOf, rateOf, type PutUp } from "./income";
 import { buildingAt } from "./land";
 import { type Harvest, percentOf } from "./farms";
-import { type TrackInfo, trackAt } from "./lines";
+import { type RideInfo, rideOn } from "./lines";
 import { RUNS } from "./business";
 import { jobTax, taxFrom, ticket, tileUpkeep } from "./money";
-import { layerOf, Layer, tileOf } from "./network";
+import { layerOf, Layer, RIDES, tileOf } from "./network";
 import { POWER, powerFrom } from "./power";
 import { count, floodFrom, parkReach, tilesOf } from "./sites";
 import { supplyAt, type SupplyHere } from "./supply";
@@ -56,7 +56,10 @@ export interface Explain {
   track: TrackKind | null;
   hasStation: boolean;
   /** The lines over this tile, who rides them and why not, and what a station here serves. */
-  metro: TrackInfo | null;
+  metro: RideInfo | null;
+  bus: RideInfo | null;
+  /** Also on the water that ferries sail over. */
+  ferry: RideInfo | null;
   hasBusStop: boolean;
   hasPowerLine: boolean;
   /** Dollars a month of everything on this tile, or of the whole building. Fares and ferries aren't in it. */
@@ -158,7 +161,9 @@ export function explain(city: City, tile: number): Explain {
     is: NAMES[use],
     track: city.track[tile] === Track.None ? null : trackKind(city, tile),
     hasStation: (city.stops[tile]! & Stop.Station) !== 0,
-    metro: trackAt(city, rules, layout, life, tile),
+    metro: rideOn(city, rules, layout, life, "metro", tile),
+    bus: rideOn(city, rules, layout, life, "bus", tile),
+    ferry: rideOn(city, rules, layout, life, "ferry", tile),
     hasBusStop: (city.stops[tile]! & Stop.Bus) !== 0,
     hasPowerLine: city.powerLine[tile] === 1,
     brings: taxFrom(city, rules, layout, life, tile) / 12,
@@ -283,5 +288,5 @@ export function explain(city: City, tile: number): Explain {
     };
   return answer;
 }
-const STREET: Layer[] = [Layer.Car, Layer.Foot, Layer.Bus];
+const STREET: Layer[] = [Layer.Car, Layer.Foot, ...RIDES.bus];
 const isOnStreet = (at: number) => STREET.includes(layerOf(at));

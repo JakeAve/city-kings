@@ -56,7 +56,7 @@ test("rail and subway that meet end to end are one line, and it carries people t
     name: "Metro row 43",
     rail: 36,
     subway: 31,
-    stations: 2,
+    stops: 2,
     why: null,
   });
   expect(now.people).toBeGreaterThan(50);
@@ -64,8 +64,8 @@ test("rail and subway that meet end to end are one line, and it carries people t
   // Everybody gets on at one station and off at the other.
   expect(now.busiest.map(({ users }) => users)).toEqual([line!.riders, line!.riders]);
   const { metro } = explain(made, tileAt(15, 43));
-  expect(metro!.station).toMatchObject({ users: line!.riders, jobs: 0 });
-  expect(metro!.station!.people).toBeGreaterThan(0);
+  expect(metro!.stop).toMatchObject({ users: line!.riders, jobs: 0 });
+  expect(metro!.stop!.people).toBeGreaterThan(0);
   expect(explain(made, tileAt(40, 43)).metro!.riders).toBe(line!.riders);
 });
 
@@ -145,7 +145,7 @@ test("before it is built, a station says whom it would serve", () => {
   expect(asked.serves).toMatchObject({ people: 0, streets: 3 });
   expect(asked.serves!.jobs).toBeGreaterThan(0);
   act(made, { do: "station", at: [70, 43] });
-  expect(explain(made, tileAt(70, 43)).metro!.station).toMatchObject(asked.serves!);
+  expect(explain(made, tileAt(70, 43)).metro!.stop).toMatchObject(asked.serves!);
 });
 
 test("clearing what is above a subway leaves it and its stations", () => {
