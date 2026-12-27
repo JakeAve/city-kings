@@ -80,6 +80,12 @@ export function linkFeet(city: City, rules: Rules, links: Links) {
 /** People of a home without a car. Whole people, so that sums don't depend on their order. */
 export const withoutCar = (city: City, rules: Rules, i: number, people: number) =>
   Math.round(people * rules.trips.noCar[incomeOf(city, i)]);
+function livesAt(city: City, rules: Rules, { streets }: Pick<Layout, "streets">) {
+  const all = new Float64Array(SIZE);
+  for (const i of streets.lots)
+    if (city.use[i] === Use.Homes) all[streets.door[i]!]! += sizeOf(city, rules, i);
+  return all;
+}
 const shoppersOf = (rules: Rules, people: number) => Math.round(people * rules.trips.shoppers);
 
 /** After the map changed: people whose way is gone have to look again, the others keep their jobs. */
@@ -310,6 +316,32 @@ export function wouldCome(
   return count;
 }
 
+/** Shoppers who live in reach of a street, for each Shops job in reach, with `more` jobs added. */
+export function marketAt(
+  rules: Rules,
+  { net }: Layout,
+  traffic: Traffic,
+  street: number,
+  more: number,
+): number {
+  let known = traffic.markets.get(street);
+  if (!known) {
+    const [door, limit] = [node(Layer.Foot, street), Math.round(rules.trips.shopMinutes * MINUTE)];
+    known = { people: 0, jobs: 0 };
+    const found = known;
+    comersTo(net, door, true, limit, Infinity, (at) => {
+      if (at < SIZE) {
+        found.people += traffic.livesAt[at]!;
+        found.jobs += traffic.countersAt[at]!;
+      }
+      return 0;
+    });
+    traffic.markets.set(street, known);
+  }
+  const jobs = known.jobs + more;
+  return jobs ? (known.people * rules.trips.shoppers) / jobs : 0;
+}
+
 /** By the `tripKey` of the node where they start. */
 function tripsByStreet(city: City, streets: Layout["streets"], kind: Kind) {
   const all = new Map<number, Trip[]>();
@@ -355,6 +387,8 @@ export interface Traffic {
   jobsAt: Float64Array;
   lotJobsAt: Float64Array;
   countersAt: Float64Array;
+  livesAt: Float64Array;
+  markets: Map<number, { people: number; jobs: number }>;
   shoppers: Float64Array;
   /** People a day by the way they go to work. Someone can use more than one. */
   riders: { train: number; bus: number; ferry: number };
@@ -394,6 +428,8 @@ export function countTrips(city: City, rules: Rules, layout: Layout): Traffic {
     jobsAt: jobs,
     lotJobsAt: lotJobs,
     countersAt: counters,
+    livesAt: livesAt(city, rules, layout),
+    markets: new Map(),
     shoppers: new Float64Array(SIZE),
     riders: { train: 0, bus: 0, ferry: 0 },
     fares: 0,

@@ -5,7 +5,7 @@ import { putUpOf, rateOf } from "./income";
 import { type Shares, type Supply, supplyOf } from "./grid";
 import { Layer, node, withinReach } from "./network";
 import { powerOf } from "./power";
-import { hire, jobsFor, MINUTE, sizeOf, forgetComers, wouldCome } from "./trips";
+import { hire, jobsFor, MINUTE, sizeOf, forgetComers, wouldCome, marketAt } from "./trips";
 import { waterOf } from "./water";
 import type { Layout, Life } from "./world";
 
@@ -185,14 +185,12 @@ function checksAs(
       atLeast("workers", first("work", growth.workersGrow), growth.workersGrow);
     if (use === Use.Shops && !isOffice) {
       const visitors = businesses.visitors[i]!;
-      if (level || traffic.countersAt[door])
-        atLeast(
-          "shoppers",
-          traffic.shoppers[door]! + visitors,
-          level ? growth.shoppersGrow : growth.shoppersLeave,
-        );
-      else if (!isQuick)
-        atLeast("shoppers", first("shop", growth.shoppersGrow) + visitors, growth.shoppersGrow);
+      const more = land.holds.shops[next]! - land.holds.shops[level]!;
+      atLeast(
+        "shoppers",
+        marketAt(rules, layout, traffic, door, more) + visitors,
+        level ? growth.marketGrow : growth.marketOpen,
+      );
     }
     below("demand", jobs, totals.homes * growth.jobsPerPerson + growth.jobsAhead);
   }
@@ -267,8 +265,10 @@ function isInTrouble(
   if (scoreOf(city, rules, life, i, use, city.office[i] === 1) < needs - growth.slack) return true;
   if (use === Use.Homes) return traffic.jobless[i]! > growth.joblessLeave;
   if (traffic.staffed[door]! < growth.workersLeave) return true;
-  const shoppers = traffic.shoppers[door]! + businesses.visitors[i]!;
-  return use === Use.Shops && !city.office[i] && shoppers < growth.shoppersLeave;
+  const shoppers =
+    (use === Use.Shops && !city.office[i] ? marketAt(rules, layout, traffic, door, 0) : 0) +
+    businesses.visitors[i]!;
+  return use === Use.Shops && !city.office[i] && shoppers < growth.marketLeave;
 }
 
 /** A week of building and leaving. */
