@@ -34,7 +34,7 @@ export interface Filled {
 }
 
 /** Tiles around one that touch it by a side. */
-function beside(i: number): number[] {
+export function beside(i: number): number[] {
   const [x, y] = [xOf(i), yOf(i)];
   return [
     [x - 1, y],
@@ -163,9 +163,9 @@ const USES = { airport: Use.Airport, seaport: Use.Seaport } as const;
 export const ZONES = Object.keys(USES) as Zone[];
 export const zoneOf = (use: number | undefined) => ZONES.find((zone) => USES[zone] === use);
 
-/** An airport or seaport: marked land in one piece, and what stands on it. */
-export interface Site extends Filled {
-  zone: Zone;
+/** An airport, seaport or farm: marked land in one piece, and what stands on it. */
+export interface Site<Z extends Zone | "farm" = Zone> extends Filled {
+  zone: Z;
   tiles: number[];
   /** Units that work. A pier that ships can't get to counts for less, and without a street nothing does. */
   works: number;
@@ -190,21 +190,22 @@ export function seaOf(city: City, rules: Rules): Uint8Array {
   return sea;
 }
 
-function siteOn(
+function siteOn<Z extends Zone | "farm">(
   rules: Rules,
-  zone: Zone,
+  zone: Z,
   tiles: number[],
   sea: Uint8Array,
   isStreet: (i: number) => boolean,
-): Site {
+): Site<Z> {
   const shore = new Map<number, number>();
+  const { reach } = zone === "farm" ? rules.roads : rules.business;
   let [door, nearest] = [-1, Infinity];
   for (const i of tiles) {
     let best = 0;
     if (zone === "seaport")
       around(i, rules.shore.reach, (tile) => void (best = Math.max(best, sea[tile]!)));
     shore.set(i, best);
-    around(i, rules.business.reach, (tile, steps) => {
+    around(i, reach, (tile, steps) => {
       if (steps < nearest && isStreet(tile)) [nearest, door] = [steps, tile];
     });
   }
@@ -231,8 +232,18 @@ export function sitesOf(city: City, rules: Rules): Site[] {
   );
 }
 
-/** What stands on each airport and seaport, for whoever draws them. */
-export const sites = (city: City): readonly Site[] => layoutOf(city).sites;
+/** Farm tiles that touch are one farm, with one farmhouse. */
+export const farmsOf = (city: City, rules: Rules): Site<"farm">[] =>
+  groupsOf((i) => city.use[i] === Use.Farm).map((tiles) =>
+    siteOn(rules, "farm", tiles, NO_SEA, isStreetOn(city)),
+  );
+const NO_SEA = new Uint8Array(SIZE);
+
+/** What stands on each airport, seaport and farm, for whoever draws them. */
+export const sites = (city: City): readonly Site<Zone | "farm">[] => {
+  const { sites, farms } = layoutOf(city);
+  return [...sites, ...farms];
+};
 
 /** How far a park of so many tiles is felt. */
 export function parkReach(rules: Rules, tiles: number): number {
@@ -247,10 +258,10 @@ export const count = (n: number, name: string) => `${n} ${name}${n === 1 ? "" : 
 export function whatFits(
   city: City,
   rules: Rules,
-  what: Zone | "park",
+  what: Zone | "park" | "farm",
   tiles: readonly number[],
 ): string {
-  const use = what === "park" ? Use.Park : USES[what];
+  const use = what === "park" ? Use.Park : what === "farm" ? Use.Farm : USES[what];
   const added = new Set(tiles);
   const is = (i: number) => added.has(i) || city.use[i] === use;
   // New land can touch two pieces, or be in two itself.
@@ -266,12 +277,13 @@ export function whatFits(
     const size = Math.max(...groups.map((group) => group.length));
     return `A park of ${count(size, "tile")}, felt ${parkReach(rules, size)} tiles away`;
   }
-  const sea = seaOf(city, rules);
+  const sea = what === "farm" ? NO_SEA : seaOf(city, rules);
   const isStreet = isStreetOn(city);
   const sites = groups.map((group) =>
     siteOn(rules, what, group, sea, (i) => !added.has(i) && isStreet(i)),
   );
-  const sum = (of: (site: Site) => number) => sites.reduce((all, site) => all + of(site), 0);
+  const sum = (of: (site: Filled & { blocked: number }) => number) =>
+    sites.reduce((all, site) => all + of(site), 0);
   const recipe: Recipe = rules.sites[what];
   const [first] = Object.keys(recipe) as [string];
   const units = sum((site) => site.units);
@@ -283,13 +295,14 @@ export function whatFits(
       return `No room for ${a(short)}. It needs ${long} by ${wide} tiles, at most ${reach} from water that leads to the edge of the map`;
     }
     if (wide === 1) return `Too short for ${a(short)}. It needs ${long} in a line`;
+    if (short === first) return `Too small for ${a(short)}. It needs ${long} by ${wide} tiles`;
     return `Too small. ${a(first)[0]!.toUpperCase()}${a(first).slice(1)} also needs ${a(short)}, ${long} by ${wide} tiles`;
   }
   const blocked = sum((site) => site.blocked);
   const lost = [
     blocked && `${blocked} at half, because a low bridge or a dam stops the ships`,
     sites.some((site) => site.units && site.door < 0) &&
-      `no use without a street within ${rules.business.reach} tiles`,
+      `no use without a street within ${(what === "farm" ? rules.roads : rules.business).reach} tiles`,
   ].filter(Boolean);
   return [count(units, first), ...lost].join(", ");
 }

@@ -25,9 +25,10 @@ import {
 import { type Check, checksFor, isLot, totalsOf } from "./growth";
 import { putUpOf, rateOf, type PutUp } from "./income";
 import { buildingAt } from "./land";
+import { type Harvest, percentOf } from "./farms";
 import { type TrackInfo, trackAt } from "./lines";
 import { RUNS } from "./business";
-import { type Books, booksOf, dollarsAt } from "./money";
+import { type Books, booksOf, dollarsAt, taxFrom } from "./money";
 import { nextSize } from "./needs";
 import { layerOf, Layer, tileOf } from "./network";
 import { POWER, powerFrom } from "./power";
@@ -103,6 +104,27 @@ export interface Explain {
   /** What a stadium, airport or seaport earns and costs as a whole. */
   books?: Books;
   park?: { tiles: number; reach: number };
+  /** The whole farm. Land that is left over has no part on it. */
+  farm?: {
+    part: string | null;
+    tiles: number;
+    fields: number;
+    /** What there is no room for, before it can have another field. */
+    short: string;
+    isWorked: boolean;
+    jobs: number;
+    /** Jobs that are taken. Without workers there is no tax either. */
+    filled: number;
+    street: number;
+    /** Percent of the best harvest, and the sum behind it. The tax follows it. */
+    harvest: number;
+    harvestParts: Harvest;
+    /** Farmers come from this harvest on, and leave below the other. */
+    starts: number;
+    stops: number;
+    /** Of the whole farm, dollars a month. */
+    brings: number;
+  };
   lot?: {
     density: Density | null;
     level: number;
@@ -205,6 +227,30 @@ export function explain(city: City, tile: number): Explain {
     const tiles = floodFrom([tile], (i) => city.use[i] === Use.Park).size;
     answer.park = { tiles, reach: parkReach(rules, tiles) };
   }
+  const n = layout.farms.findIndex((each) => each.tiles.includes(tile));
+  if (n >= 0) {
+    const { tiles, parts, units, short, door } = layout.farms[n]!;
+    const land = parts.flatMap(tilesOf);
+    const sum = (of: (i: number) => number) => land.reduce((all, i) => all + of(i), 0);
+    answer.farm = {
+      part: parts.find((part) => tilesOf(part).includes(tile))?.name ?? null,
+      tiles: tiles.length,
+      fields: units,
+      short,
+      isWorked: city.level[tile]! > 0,
+      jobs: sum((i) => sizeOf(city, rules, i)),
+      filled:
+        door < 0
+          ? 0
+          : sum((i) => sizeOf(city, rules, i) * traffic.staffed[layout.streets.door[i]!]!),
+      street: door,
+      harvest: percentOf(life.harvests.farms[n]!),
+      harvestParts: life.harvests.farms[n]!,
+      starts: rules.farms.starts,
+      stops: rules.farms.stops,
+      brings: sum((i) => taxFrom(city, rules, layout, life, i)) / 12,
+    };
+  }
   if (!isAnyLot) return answer;
 
   const street = layout.streets.door[tile]!;
@@ -228,8 +274,8 @@ export function explain(city: City, tile: number): Explain {
     tax: rateOf(city, tile),
     next,
     needs:
-      use === Use.Farm && street >= 0
-        ? "A field doesn't grow bigger"
+      answer.farm && street >= 0
+        ? farmNeeds(answer.farm)
         : nextSize(city, rules, tile, next, problem, {
             power: power?.lack.why,
             water: water?.lack.why,
@@ -248,6 +294,13 @@ export function explain(city: City, tile: number): Explain {
 }
 const STREET: Layer[] = [Layer.Car, Layer.Foot, Layer.Bus];
 const isOnStreet = (at: number) => STREET.includes(layerOf(at));
+
+function farmNeeds({ isWorked, fields, short, harvest, starts }: NonNullable<Explain["farm"]>) {
+  if (isWorked) return "A field doesn't grow bigger";
+  if (!fields) return `It has no room for a ${short}`;
+  if (harvest >= starts) return "It has all it needs, and farmers come next week";
+  return `Farmers need a harvest of ${starts}%, and it is ${Math.floor(harvest)}%`;
+}
 
 function wholeStreet(city: City, rules: Rules, tile: number) {
   const streetAt = streetsBy((i) => (isRoad(city, i) ? city.kind[i]! : 0));

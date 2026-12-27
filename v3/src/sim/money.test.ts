@@ -118,12 +118,13 @@ test("every dollar of the budget belongs to one thing on the map, for a city wit
   }
 });
 
-test("the metro opens to its lines, and each costs what the line says", () => {
+test("the metro opens to its lines, each at what the line says it costs, and farm tax to farms", () => {
   const city = everything();
   const costs = (all: { dollars: number }[]) => all.map(({ dollars }) => dollars.toFixed(6)).sort();
   const lines = report(city).lines.map(({ costs: dollars }) => ({ dollars }));
   expect(lines.length).toBe(2);
   expect(costs(opened(city, "costs", "metro"))).toEqual(costs(lines));
+  expect(opened(city, "brings", "farms")).toMatchObject([{ name: "farm" }]);
 });
 
 test("a road tile gives its whole street, and each tile is in one street", () => {
@@ -250,6 +251,18 @@ test("lots that say they are growing do grow, and the others say what is missing
   ).toBe(true);
   for (const text of texts) expect(text).toMatch(/\d/);
   expect([...texts].join()).not.toMatch(/undefined|NaN|Infinity/);
+});
+
+test("a farm that nobody works says what harvest farmers need", () => {
+  const city = newCity({ name: "Test", seed: 3, map: "empty" });
+  build(city, [
+    { do: "road", kind: "road", from: [20, 40], to: [30, 40] },
+    { do: "farm", from: [20, 41], to: [27, 46] },
+  ]);
+  const needs = () => explain(city, tileAt(21, 42)).lot!.needs;
+  expect(needs()).toContain("farmers come next week");
+  act(city, { do: "rules", changes: { farms: { starts: 101 } } });
+  expect(needs()).toMatch(/^Farmers need a harvest of 101%, and it is \d+%$/);
 });
 
 test("an empty lot waits when those on its street have no workers or shoppers", () => {

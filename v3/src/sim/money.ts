@@ -60,7 +60,7 @@ export function taxFrom(city: City, rules: Rules, layout: Layout, life: Life, i:
     case Use.Works:
       return filled * pays.works * taxes.works * (1 + boost.works);
     case Use.Farm:
-      return filled * pays.farm * taxes.works * (1 + boost.works);
+      return filled * pays.farm * taxes.works * (1 + boost.works) * life.harvests.share[i]!;
     default:
       return 0;
   }
@@ -287,7 +287,7 @@ export function opened(city: City, side: Side, line: BudgetLine): Thing[] {
     }
     if (line === "buses")
       return city.stops[tile]! & Stop.Bus ? [tile, "bus stop"] : [bus(tile), "bus route"];
-    if (line === "parks" || (line === "farms" && side === "costs"))
+    if (line === "parks" || line === "farms")
       return [park.get(tile), line === "parks" ? "park" : "farm"];
     return [tile, `level ${city.level[tile]}`];
   };

@@ -58,7 +58,7 @@ export interface Quote {
   net?: number;
   /** For a new station: who could walk to it. Only `quote` says it. */
   serves?: Serves;
-  /** What the whole piece of land will hold: "1 runway", or what it is too small for. For airports, seaports and parks. What a pump would give. */
+  /** What the whole piece of land will hold: "1 runway", or what it is too small for. For airports, seaports, farms and parks. What a pump would give. */
   fits?: string;
 }
 
