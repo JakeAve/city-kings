@@ -51,6 +51,6 @@ test("a map can't be too small, too large or of an odd width", () => {
     [120, 99.5],
   ] as const)
     expect(() => newCity({ name: "", seed: 1, map: "empty", size: { width, height } })).toThrow(
-      "40 to 512",
+      "40 to 1024",
     );
 });

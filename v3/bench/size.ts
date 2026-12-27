@@ -69,29 +69,86 @@ export function wide(size: MapSize, seed = 1): City {
   return city;
 }
 
+/**
+ * A map full of mirrored copies of a grown city, so that the streets of each meet at the edges. Setting the tiles takes
+ * a second, where playing the actions of a full map takes most of an hour.
+ */
+export function mirrored(from: City, size: MapSize): City {
+  const rules = { money: { tax: 9 } };
+  const city = newCity({ name: "Wide", seed: 1, map: "empty", size, funds: 1e9, rules });
+  city.fare = from.fare;
+  const [across, down] = [from.width, from.height];
+  const flip = (n: number, side: number) =>
+    Math.floor(n / side) % 2 ? side - 1 - (n % side) : n % side;
+  const names = Object.keys(from).filter((name) => ArrayBuffer.isView(from[name as keyof City]));
+  for (let y = 0; y < size.height; y++)
+    for (let x = 0; x < size.width; x++) {
+      const at = flip(y, down) * across + flip(x, across);
+      for (const name of names as ("use" | "value")[])
+        city[name][y * size.width + x] = from[name][at]!;
+    }
+  // What stands on part of a building that the edge cuts off is left as it is.
+  for (let top = 0; top < size.height; top += down)
+    for (let left = 0; left < size.width; left += across)
+      for (const building of from.buildings) {
+        const { size: wide } = RULES.buildings[building.type];
+        const place = (n: number, start: number, side: number) =>
+          start + ((start / side) % 2 ? side - n - wide : n);
+        const [x, y] = [place(building.x, left, across), place(building.y, top, down)];
+        if (x + wide <= size.width && y + wide <= size.height)
+          city.buildings.push({ ...building, x, y });
+      }
+  return city;
+}
+
 const node = process as {
   argv: string[];
   memoryUsage: () => { heapUsed: number; arrayBuffers: number };
 };
 if (node.argv[1]?.endsWith("size.ts")) {
-  const [sizes = "120x100,256x256,384x384", weeks = "weeks=60"] = node.argv.slice(2);
+  const [sizes = "120x100,256x256,512x512,1024x1024", weeks = "weeks=60"] = node.argv.slice(2);
+  /** The largest map that is played, action by action. Larger ones are copies of it. */
+  const played = 256;
   for (const text of sizes.split(",")) {
     const [width, height] = text.split("x").map(Number) as [number, number];
-    const city = wide({ width, height });
+    const city = wide({ width: Math.min(width, played), height: Math.min(height, played) });
     const [grown, measured] = [Number(weeks.split("=")[1]), 20];
     for (let week = 0; week < grown; week++) step(city);
+    const full = width > played || height > played ? mirrored(city, { width, height }) : city;
+    measure(text, full, measured);
+  }
+}
+function measure(text: string, city: City, measured: number) {
+  {
     // The bench grows three times as fast as a game, and a week costs more while much changes.
     act(city, { do: "rules", changes: {} });
-    for (let week = 0; week < 8; week++) step(city);
+    for (let week = 0; week < measured; week++) step(city);
     const start = performance.now();
     for (let week = 0; week < measured; week++) step(city);
     const ms = (performance.now() - start) / measured;
+    const from = performance.now();
+    const at = freeTile(city);
+    act(city, { do: "road", kind: "road", from: at, to: at });
+    step(city);
+    const road = performance.now() - from - ms;
     const { people } = report(city);
     const { heapUsed, arrayBuffers } = node.memoryUsage();
     const file = pack(city).length / 1e6;
     const mb = (heapUsed + arrayBuffers) / 1e6;
     console.log(
-      `${text}: ${people.toLocaleString("en-US")} people, ${ms.toFixed(0)} ms a week, ${mb.toFixed(0)} MB, file ${file.toFixed(1)} MB`,
+      `${text}: ${people.toLocaleString("en-US")} people, ${ms.toFixed(0)} ms a week, ${road.toFixed(0)} ms more after a road, ${mb.toFixed(0)} MB, file ${file.toFixed(1)} MB`,
     );
   }
+}
+/** An empty tile near the middle, to build a road on. */
+function freeTile(city: City): [number, number] {
+  const [x, y] = [city.width >> 1, city.height >> 1];
+  for (let far = 0; ; far++)
+    for (let i = 0; i < city.width; i++)
+      if (
+        !city.use[(y + far) * city.width + i] &&
+        !city.ground[(y + far) * city.width + i] &&
+        i >= x
+      )
+        return [i, y + far];
 }

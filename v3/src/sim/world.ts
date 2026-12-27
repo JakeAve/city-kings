@@ -14,6 +14,7 @@ import { type Areas, areasOf } from "./areas";
 import { findLines } from "./lines";
 import {
   countTrips,
+  type Crowd,
   crowdOf,
   linkFeet,
   setLoads,
@@ -40,6 +41,8 @@ export interface Layout {
   water: Grid;
   /** The trips of the city, without those that this map no longer allows. */
   trips: Trips;
+  /** Who lives and works where. `lookForWork` leaves it for the week that follows. */
+  crowd?: Crowd;
 }
 /** What the people and buildings decide. It is worked out again after each week. */
 export interface Life {
@@ -114,6 +117,7 @@ export function lifeOf(city: City): Life {
 export function changed(city: City, what: "map" | "people") {
   const world = worldOf(city);
   world.life = undefined;
+  if (world.layout) world.layout.crowd = undefined;
   if (what === "map") world.layout = undefined;
 }
 /** Forgets everything that can be worked out again, and the rules. */

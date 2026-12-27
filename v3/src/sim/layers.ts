@@ -1,6 +1,6 @@
 import { type City, SIZE, Stop, Use } from "./city";
 import { isLot, type Need, missingFor, totalsOf } from "./growth";
-import { putUpOf } from "./income";
+import { limitOf } from "./income";
 import { moneyByTile } from "./money";
 import { loadAt, roomAt } from "./network";
 import { supplyLayer } from "./supply";
@@ -54,7 +54,7 @@ export function heldBack(city: City, reason: Need | "growing" | "noStreet"): Flo
   return Float32Array.from(city.use, (use, i) => {
     if (!isLot(use)) return 0;
     if (door[i]! < 0) return reason === "noStreet" ? 1 : 0;
-    const limit = Object.values(putUpOf(city, rules, layout, life, i)).reduce((a, b) => a + b, 0);
+    const limit = limitOf(city, rules, layout, life, i);
     return (missingFor(city, rules, layout, life, totals, i, limit)[0] ?? "growing") === reason
       ? 1
       : 0;

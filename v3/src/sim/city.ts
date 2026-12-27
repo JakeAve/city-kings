@@ -1,6 +1,8 @@
 import { MAP, type RuleChanges } from "../balance";
 import type { Trips } from "./trips";
 
+export const WEEKS_A_MONTH = 4;
+
 export interface MapSize {
   width: number;
   height: number;

@@ -1,18 +1,20 @@
 import type { Rules } from "../balance";
 import { lookAround, sumByArea } from "./areas";
 import type { City } from "./city";
-import { footOf, MINUTE } from "./network";
+import { footOf } from "./network";
 import { sizeOf, type Traffic, withoutCar } from "./trips";
 import type { Layout } from "./world";
 
-/** What is in reach of an area by car or by one ride, where people live or work now. */
+/** What is in reach of an area by car or by one ride, within the time people take to work. */
 interface Near {
-  /** Open jobs within the time people take to work. */
+  /** Open jobs. */
   jobs: number;
   /** People without a job, and with those who would have a shorter way to one here. */
   looking: number;
   comers: number;
-  /** Shoppers and jobs in Shops within the time people take to shop. */
+}
+/** The same within the time they take to shop: shoppers, and jobs in Shops. */
+interface NearShops {
   shoppers: number;
   counters: number;
 }
@@ -25,6 +27,7 @@ interface Asks {
   shoppers: Float32Array;
   counters: Float32Array;
   near: Map<number, Near>;
+  shops: Map<number, NearShops>;
 }
 const between0And1 = (n: number) => Math.max(0, Math.min(1, n));
 // Made when somebody asks, and kept as long as the traffic. It changes nothing, so it doesn't matter who asks first.
@@ -43,6 +46,7 @@ function asksOf(rules: Rules, { net, areas, trips }: Layout, traffic: Traffic): 
     shoppers: sum(crowd.onFoot, crowd.byCar).map((n) => n * crowd.goes.shop),
     counters: sum(crowd.counters),
     near: new Map(),
+    shops: new Map(),
   };
   asked.set(traffic, asks);
   return asks;
@@ -52,11 +56,10 @@ function nearOf(rules: Rules, layout: Layout, traffic: Traffic, street: number):
   const from = layout.areas.of[footOf(layout.net, street)] ?? -1;
   let near = asks.near.get(from);
   if (near) return near;
-  near = { jobs: 0, looking: 0, comers: 0, shoppers: 0, counters: 0 };
-  const { workMinutes, shopMinutes } = rules.trips;
+  near = { jobs: 0, looking: 0, comers: 0 };
   const found = near;
   if (from >= 0)
-    asks.look(from, workMinutes, (area, time) => {
+    asks.look(from, rules.trips.workMinutes, (area, time) => {
       found.jobs += asks.open[area]!;
       found.looking += asks.looking[area]!;
       found.comers += asks.looking[area]!;
@@ -64,11 +67,24 @@ function nearOf(rules: Rules, layout: Layout, traffic: Traffic, street: number):
       const working = asks.working[area]!;
       if (working)
         found.comers += working * between0And1(1.5 - (time * working) / asks.time[area]!);
-      if (time > shopMinutes * MINUTE) return;
+    });
+  asks.near.set(from, near);
+  return near;
+}
+
+function shopsNear(rules: Rules, layout: Layout, traffic: Traffic, street: number): NearShops {
+  const asks = asksOf(rules, layout, traffic);
+  const from = layout.areas.of[footOf(layout.net, street)] ?? -1;
+  let near = asks.shops.get(from);
+  if (near) return near;
+  near = { shoppers: 0, counters: 0 };
+  const found = near;
+  if (from >= 0)
+    asks.look(from, rules.trips.shopMinutes, (area) => {
       found.shoppers += asks.shoppers[area]!;
       found.counters += asks.counters[area]!;
     });
-  asks.near.set(from, near);
+  asks.shops.set(from, near);
   return near;
 }
 
@@ -144,7 +160,7 @@ export function shoppersNear(
   more: number,
   waiting?: () => Waiting,
 ): number {
-  const { counters, shoppers } = nearOf(rules, layout, traffic, street);
+  const { counters, shoppers } = shopsNear(rules, layout, traffic, street);
   const jobs = counters + more;
   if (!jobs) return 0;
   const later =

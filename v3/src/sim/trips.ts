@@ -216,7 +216,7 @@ function release(
 /**
  * After the map or the buildings changed: people whose job, Shop or way is gone have none any more, and who moved away
  * leaves theirs to others. It gives the same object if nothing is wrong, and never changes `saved` unless it `isOwn`.
- * `isQuick` spreads small losses over everybody, for the weeks in which only a few buildings shrink.
+ * `isQuick` takes losses off everybody alike, for the weeks in which only a few buildings shrink.
  */
 export function settleTrips(
   saved: Trips,
@@ -241,19 +241,19 @@ export function settleTrips(
   for (const kind of KINDS) {
     const cut = isSame ? null : cutsOf(net, rules, nodes, saved[kind]);
     const [places, homes] = [crowd.size[kind], crowd.goes[kind]];
-    let [tooMany, tooFew] = [0, 0];
+    let isWrong = cut !== null;
     {
       const { taken, onFoot, byCar } = trips[kind];
       for (const at of net.feet) {
         const over = taken[at]! - places[at]!;
-        if (over > NOBODY) tooMany += over;
+        if (over > NOBODY) isWrong = true;
         const gone =
           lessThan0(onFoot[at]! - crowd.onFoot[at]! * homes) +
           lessThan0(byCar[at]! - crowd.byCar[at]! * homes);
-        if (gone > NOBODY) tooFew += gone;
+        if (gone > NOBODY) isWrong = true;
       }
     }
-    if (!cut && !tooMany && !tooFew) continue;
+    if (!isWrong) continue;
     if (trips === saved && !isOwn) {
       trips = { ...saved, work: { ...saved.work }, shop: { ...saved.shop } };
       for (const each of KINDS)
@@ -277,8 +277,7 @@ export function settleTrips(
         for (const name of ["time", "metro", "bus", "ferry"] as const)
           goers[name][at]! *= after / before;
     }
-    const isSmall = tooMany + tooFew < rules.trips.unnoticed * crowd.people;
-    if (cut || !isQuick || !isSmall) {
+    if (cut || !isQuick) {
       release(net, rules, kind, goers, "homes", noPlace, crowd.people);
       release(net, rules, kind, goers, "places", noHome, crowd.people);
     }
@@ -366,6 +365,10 @@ export function sendAll(
     if (stream(net, rules, look, goers, sign) <= few) return;
 }
 
+/** On a map with this many streets people look for work one week and for Shops the next, because searching it is slow. */
+export const takesTurns = ({ trips }: Rules, { net }: Layout) =>
+  net.nodeAt.length > trips.turnsFrom;
+
 /** A week of looking for work and Shops: everybody without, and a small part of all others, who give theirs up. */
 export function lookForWork(city: City, rules: Rules, layout: Layout) {
   const { net } = layout;
@@ -373,10 +376,16 @@ export function lookForWork(city: City, rules: Rules, layout: Layout) {
   const crowd = crowdOf(city, rules, layout);
   const trips = settleTrips(layout.trips, net, rules, crowd, { isOwn: true, isQuick: true });
   // In a new city everybody looks anyway.
-  trips.news = net.mark === trips.mark || !trips.mark ? trips.news * news.fades : 1;
+  const isNew = !trips.mark;
+  trips.news = net.mark === trips.mark || isNew ? trips.news * news.fades : 1;
   trips.mark = net.mark;
-  const again = Math.min(1, lookAgain + trips.news * news.lookAgain);
-  for (const kind of KINDS) {
+  // In a city that has just begun they look for both.
+  const isInTurns = takesTurns(rules, layout) && !isNew;
+  const again = Math.min(
+    1,
+    (isInTurns ? KINDS.length : 1) * (lookAgain + trips.news * news.lookAgain),
+  );
+  for (const kind of isInTurns ? [KINDS[city.week % KINDS.length]!] : KINDS) {
     const goers = trips[kind];
     shrink(goers, 1 - again);
     const look = {
@@ -391,6 +400,7 @@ export function lookForWork(city: City, rules: Rules, layout: Layout) {
   }
   setLoads(net, trips);
   layout.trips = city.trips = trips;
+  layout.crowd = crowd;
 }
 
 export interface Traffic {
@@ -432,7 +442,7 @@ export function countTrips(
   city: City,
   rules: Rules,
   layout: Layout,
-  crowd = crowdOf(city, rules, layout),
+  crowd = layout.crowd ?? crowdOf(city, rules, layout),
 ): Traffic {
   const { streets, net, trips } = layout;
   const looking = (kind: Kind) => ({

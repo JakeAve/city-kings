@@ -1,5 +1,6 @@
 import type { Rules } from "../balance";
-import { type City, hash, type Income, incomeOf, INCOMES, Use } from "./city";
+import { type City, hash, type Income, incomeOf, INCOMES, Use, WEEKS_A_MONTH } from "./city";
+import { takesTurns } from "./trips";
 import { quietOf, valueOf, type ValueParts, valueParts } from "./value";
 import type { Layout, Life } from "./world";
 
@@ -94,16 +95,22 @@ function fitting(rules: Rules, value: number, was: number): number {
   return value < high - margin ? 2 : 3;
 }
 
-/** A week passes for land value and for who lives where. Gives the highest tax rate each lot puts up with. */
-export function settle(city: City, rules: Rules, layout: Layout, life: Life): Float64Array {
-  const putsUp = new Float64Array(city.value.length);
-  for (const i of layout.streets.lots) {
+/** The highest tax rate that whoever is on this lot puts up with. */
+export const limitOf = (...lot: Parameters<typeof putUpOf>) => sum(putUpOf(...lot));
+
+/**
+ * A week passes for land value and for who lives where. A city that `takesTurns` does a quarter of its lots each week, and
+ * those then change as much as in a month.
+ */
+export function settle(city: City, rules: Rules, layout: Layout, life: Life) {
+  const { lots } = layout.streets;
+  const turns = takesTurns(rules, layout) ? WEEKS_A_MONTH : 1;
+  const speed = 1 - (1 - rules.value.speed) ** turns;
+  for (let n = city.week % turns; n < lots.length; n += turns) {
+    const i = lots[n]!;
     const parts = valueParts(city, rules, layout, life, i);
-    city.value[i]! += (valueOf(rules, parts) - city.value[i]!) * rules.value.speed;
-    if (city.use[i] !== Use.Homes) {
-      if (city.use[i] !== Use.Farm) putsUp[i] = sum(firmPutsUp(city, rules, layout, life, i));
-      continue;
-    }
+    city.value[i]! += (valueOf(rules, parts) - city.value[i]!) * speed;
+    if (city.use[i] !== Use.Homes) continue;
     const gets = comforts(city, rules, layout, life, i, parts);
     const limit = (income: number) =>
       sum(homePutsUp(city, rules, life, i, INCOMES[income - 1]!, gets));
@@ -113,7 +120,5 @@ export function settle(city: City, rules: Rules, layout: Layout, life: Life): Fl
     while (income > 1 && rate(income) > limit(income) && rate(income - 1) <= limit(income - 1))
       income--;
     city.income[i] = income;
-    putsUp[i] = limit(income);
   }
-  return putsUp;
 }

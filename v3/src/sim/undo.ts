@@ -1,10 +1,9 @@
 import type { Rules } from "../balance";
 import type { Action } from "./act";
-import { type City, density, SIZE, Use, xOf, yOf } from "./city";
+import { type City, density, SIZE, Use, WEEKS_A_MONTH, xOf, yOf } from "./city";
 import { isLot } from "./growth";
 import { type Plan, refuse } from "./plan";
 import { groupsOf } from "./sites";
-import { WEEKS_A_MONTH } from "./step";
 import { sizeOf } from "./trips";
 
 /** Bytes that describe one thing together, so they come back together. */

@@ -1,6 +1,6 @@
 /** The land of a new city. Lengths are in tiles, shares are parts of the whole map, turns are in radians. */
 /** The map of a new city in tiles, if nobody says another size. Both sides are between `least` and `most`. */
-export const MAP = { width: 120, height: 100, least: 40, most: 512 };
+export const MAP = { width: 120, height: 100, least: 40, most: 1024 };
 /** Sizes to choose from on the page. */
 export const MAPS = [
   { name: "Small", width: MAP.width, height: MAP.height },

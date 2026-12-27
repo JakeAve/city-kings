@@ -16,6 +16,8 @@ export const trips = {
   spareCounters: 1.1,
   /** The part of the people with a job or a Shop who look for another each week. */
   lookAgain: 0.005,
+  /** With more places on its network than this, a city spreads what needs a search of the whole map over a month. */
+  turnsFrom: 100_000,
   /**
    * How often in a week those who found nothing are sent on: at most so many times, and no more once a round finds places
    * for less than `part` of the people. In a city under `people` that part is smaller, down to 0, as rounds cost less there
@@ -36,8 +38,6 @@ export const trips = {
   detour: 35,
   /** When jobs or homes go, each street near them loses at most this part at first. */
   losesFirst: 0.1,
-  /** Homes and jobs that go in a week are taken off everybody's trips alike, up to this part of all people. */
-  unnoticed: 0.01,
   /** What is in reach is counted between streets that hang together within so many tiles. */
   area: 8,
   noCar: { low: 0.35, middle: 0.12, high: 0.05 },

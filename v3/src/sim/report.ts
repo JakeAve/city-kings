@@ -6,7 +6,7 @@ import type { Station } from "./cover";
 import { percentOf } from "./farms";
 import { isLot, type Need, missingFor, totalsOf } from "./growth";
 import { type HeritageSite, heritageSites } from "./heritage";
-import { putUpOf } from "./income";
+import { limitOf } from "./income";
 import { type BusyStop, busiestOf, type Line, linesOf } from "./lines";
 import { type Budget, budgetOf } from "./money";
 import { reportPower } from "./power";
@@ -130,7 +130,7 @@ export function report(city: City): Report {
       filled.farms += working;
       continue;
     }
-    const limit = Object.values(putUpOf(city, rules, layout, life, i)).reduce((a, b) => a + b, 0);
+    const limit = limitOf(city, rules, layout, life, i);
     const missing = missingFor(city, rules, layout, life, totals, i, limit);
     const first = missing[0] ?? "growing";
     if (missing.every((need) => need === first) && (first === "power" || first === "water"))
