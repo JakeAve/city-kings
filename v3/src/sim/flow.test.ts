@@ -71,3 +71,43 @@ test("a city that spreads its searches over a month grows and settles like one t
   expect(b.people / a.people).toBeLessThan(1.25);
   expect(Math.abs(b.jobless - a.jobless)).toBeLessThan(0.05);
 });
+
+test("a city goes on with odd rules, and homes without a car grow where work is near", () => {
+  const usual = report(town(40));
+  for (const trips of [{ nobody: 0 }, { sharp: 0 }])
+    expect(report(town(12, { trips })).people).toBeGreaterThan(0);
+  // Without cars, homes that are near enough to walk to work still grow.
+  const noCar = { low: 1, middle: 1, high: 1 };
+  expect(report(town(40, { trips: { noCar, walk: 15 } })).people).toBeGreaterThan(
+    0.5 * usual.people,
+  );
+});
+
+test("a cut at one edge of the map costs nobody a job at the other edge", () => {
+  const city = newCity({ name: "Test", seed: 7, map: "empty", funds: 1e6 });
+  const east = city.width - 1;
+  const along = (x: number, by: number): Action[] => {
+    const lots = (y: number) => ({ from: [x + by, y], to: [x + 3 * by, y + 8] }) as const;
+    return [
+      { do: "road", kind: "road", from: [x, 30], to: [x, 70] },
+      { do: "zone", use: "homes", density: "medium", ...lots(30) },
+      { do: "zone", use: "works", density: "medium", ...lots(62) },
+      { do: "build", type: "gas", at: [x + (by > 0 ? 4 : -7), 62] },
+    ];
+  };
+  for (const action of [...along(0, 1), ...along(east, -1)])
+    expect(act(city, action)).toMatchObject({ ok: true });
+  for (let week = 0; week < 60; week++) step(city);
+  const working = (isEast: boolean) => {
+    const { net, trips } = layoutOf(city);
+    const { onFoot, byCar } = trips.work;
+    return [...net.feet]
+      .filter((at) => net.nodeAt[at]! % city.width > 60 === isEast)
+      .reduce((all, at) => all + onFoot[at]! + byCar[at]!, 0);
+  };
+  const before = [working(false), working(true)] as const;
+  expect(Math.min(...before)).toBeGreaterThan(50);
+  act(city, { do: "clear", what: "surface", from: [0, 50], to: [0, 50] });
+  expect(working(false)).toBeLessThan(before[0] - 20);
+  expect(working(true)).toBeCloseTo(before[1], 0);
+});

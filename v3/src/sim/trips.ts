@@ -1,5 +1,5 @@
 import type { Rules } from "../balance";
-import { around, type City, DENSITIES, incomeOf, isWater, SIZE, Use, WIDTH } from "./city";
+import { around, type City, DENSITIES, incomeOf, isWater, SIZE, Use, WIDTH, xOf } from "./city";
 import { spread } from "./fields";
 import {
   GOERS,
@@ -323,7 +323,8 @@ function cutsOf(net: Network, rules: Rules, nodes: Int32Array, goers: Goers): Fl
     isCut = true;
     const tile = tileOf(at);
     const near = [tile - 1, tile + 1, tile - WIDTH, tile + WIDTH].flatMap((next) => {
-      const found = next < 0 || next >= SIZE ? -1 : placeOf[node(layerOf(at), next)]!;
+      const isNext = Math.abs(xOf(next) - xOf(tile)) <= 1;
+      const found = next < 0 || next >= SIZE || !isNext ? -1 : placeOf[node(layerOf(at), next)]!;
       return found >= 0 ? [found] : [];
     });
     // They came from one side and went on to another, so homes and places are looked for from both.
@@ -556,7 +557,7 @@ export function hire(
     full: fullOf(rules, rules.trips.lookAgain),
   };
   sendAll(net, rules, look, goers, crowd.people);
-  return drivers.map((n, at) => (n ? 1 - byCar[at]! / all[at]! : 0));
+  return drivers.map((n, at) => (n ? 1 - byCar[at]! / all[at]! : 1));
 }
 
 /**

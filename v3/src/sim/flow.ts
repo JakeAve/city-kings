@@ -96,11 +96,12 @@ function begin({ nodeAt, links }: Network) {
 
 /** How likely people take a way that is so much longer than the best: it falls to a third with each `sharp`th of a minute. */
 let odds: Float32Array = new Float32Array(0);
-let oddsOf = 0;
+let oddsOf = [0, 0];
 function sharpen({ sharp, nobody }: Rules["trips"]) {
-  if (oddsOf === sharp) return;
-  oddsOf = sharp;
-  const longest = Math.ceil((-Math.log(nobody) / sharp) * MINUTE);
+  if (oddsOf[0] === sharp && oddsOf[1] === nobody) return;
+  oddsOf = [sharp, nobody];
+  // Either can be 0.
+  const longest = Math.min(FAR, Math.ceil((-Math.log(nobody) / sharp) * MINUTE));
   odds = Float32Array.from({ length: longest }, (_, time) => Math.exp((-time * sharp) / MINUTE));
 }
 
