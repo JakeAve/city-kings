@@ -166,8 +166,8 @@ export function linesOf(city: City, rules: Rules, { rides }: Layout, { traffic }
   return found;
 }
 
-/** The lines on a tile. */
-function linesAt(lineAt: Int16Array, i: number): number[] {
+/** The lines on a tile. The first of all pays for it. */
+export function linesAt(lineAt: Int16Array, i: number): number[] {
   const all = [Layer.TrainAcross, Layer.TrainDown].map((layer) => lineAt[node(layer, i)]!);
   return [...new Set(all)].filter((line) => line !== NONE);
 }
