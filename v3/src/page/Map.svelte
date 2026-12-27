@@ -4,7 +4,6 @@
     type BuildingType,
     HEIGHT,
     inside,
-    layers,
     type Quote,
     quote,
     tileAt,
@@ -20,7 +19,7 @@
   let {
     game,
     tool,
-    layer,
+    heat,
     chosen = $bindable(),
     offer = $bindable(),
     ondone,
@@ -28,8 +27,8 @@
     game: Game;
     /** Null to look around: a click then chooses a tile. */
     tool: Tool | null;
-    /** A key of `layers`, or empty for the city itself. */
-    layer: string;
+    /** One value a tile to color the map by, or null for the city itself. */
+    heat: Float32Array | null;
     chosen: number | null;
     /** What the tool would cost where the pointer is. */
     offer: Quote | null;
@@ -101,7 +100,7 @@
   });
   const tiles = $derived.by(() => {
     void game.turn;
-    return paint(game.city, layer ? (layers(game.city)[layer] ?? null) : null);
+    return paint(game.city, heat);
   });
   $effect(() => {
     // The canvas has to be painted again when its size changes.
