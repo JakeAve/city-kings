@@ -9,5 +9,5 @@ export const crime = {
   /** Below `even` each point adds `safe` to land value, above it each takes `unsafe` away. */
   even: 50,
   safe: 0.3,
-  unsafe: 0.6,
+  unsafe: 0.9,
 };

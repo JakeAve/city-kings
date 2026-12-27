@@ -1,4 +1,5 @@
 import { beforeAll, expect, test } from "vite-plus/test";
+import { QUICK } from "../../bench/quick";
 import {
   act,
   type Action,
@@ -201,7 +202,7 @@ test("a tax, fare or price can be tried, and gives the total it then really has"
 });
 
 test("running out of money is seen coming, and a city in debt can pay it back and build again", () => {
-  const city = newCity({ name: "Test", seed: 7, map: "empty", funds: 1e6 });
+  const city = newCity({ name: "Test", seed: 7, map: "empty", funds: 1e6, rules: QUICK });
   build(city, [
     { do: "road", kind: "road", from: [40, 40], to: [70, 40] },
     { do: "zone", use: "homes", density: "medium", from: [40, 37], to: [54, 43] },
@@ -232,7 +233,7 @@ test("running out of money is seen coming, and a city in debt can pay it back an
 
 test("lots that say they are growing do grow, and the others say what is missing with its number", () => {
   // Far more homes than jobs, so that most of them wait for work.
-  const city = newCity({ name: "Test", seed: 3, map: "empty", funds: 1e6 });
+  const city = newCity({ name: "Test", seed: 3, map: "empty", funds: 1e6, rules: QUICK });
   build(city, [
     { do: "road", kind: "road", from: [20, 40], to: [90, 40] },
     { do: "road", kind: "dirt", from: [40, 30], to: [40, 50] },

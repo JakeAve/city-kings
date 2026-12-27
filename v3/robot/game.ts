@@ -28,13 +28,19 @@ export type Seat = ReturnType<typeof sit>["seat"];
 export function sit(start: NewCity) {
   const city = newCity(start);
   const game: Game = { start, weeks: 0, turns: [] };
+  /** Dollars by kind of action. */
+  const spent: Record<string, number> = {};
   const seat = {
     rules: withChanges(city.rules),
     isWater: (x: number, y: number) => city.ground[tileAt(x, y)] === Ground.Water,
     quote: (action: Action) => quote(city, action),
     act: (action: Action) => {
       const answer = act(city, action);
-      if (answer.ok) game.turns.push([city.week, structuredClone(action)]);
+      if (answer.ok) {
+        game.turns.push([city.week, structuredClone(action)]);
+        const name = "type" in action ? action.type : "use" in action ? action.use : action.do;
+        spent[name] = (spent[name] ?? 0) + answer.price;
+      }
       return answer;
     },
     report: () => report(city),
@@ -44,7 +50,7 @@ export function sit(start: NewCity) {
     for (let n = 0; n < WEEKS_A_MONTH; n++) step(city);
     game.weeks = city.week;
   };
-  return { city, game, seat, month };
+  return { city, game, seat, month, spent };
 }
 
 /** Plays a game again from its list. Throws if something isn't allowed any more, because then it is another game. */

@@ -6,8 +6,8 @@ export interface Plan {
   id: string;
   name: string;
   draw: (pen: Pen) => void;
-  /** What the player does later, when something has grown. */
-  later?: { week: number; action: Action };
+  /** What the player does later, when something has grown: after so many blocks of weeks, as `grow.ts` counts them. */
+  later?: { block: number; action: Action };
   /** This city is a mistake on purpose, and should lose money. */
   fails?: true;
 }
@@ -780,7 +780,7 @@ export const CITIES: readonly Plan[] = [
     id: "oldtown",
     name: "River town that keeps its old middle",
     draw: river,
-    later: { week: 30, action: { do: "heritage", on: true, from: [39, 19], to: [67, 40] } },
+    later: { block: 3, action: { do: "heritage", on: true, from: [39, 19], to: [67, 40] } },
   },
   { id: "made", name: "Town on made ground", draw: made },
   { id: "resort", name: "Seaside resort", draw: resort },

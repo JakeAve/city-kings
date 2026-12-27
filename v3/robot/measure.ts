@@ -76,6 +76,19 @@ table((all) => {
   };
 });
 
+if (names.length > 1) {
+  console.log(`Maps of ${seeds} where ${names[0]} has more people than the others.`);
+  const first = of(names[0]!);
+  table((all) =>
+    Object.fromEntries(
+      [...marks, years].map((year) => [
+        `y${year}`,
+        `${all.filter((l, n) => first[n]!.years[year]!.people > l.years[year]!.people).length}`,
+      ]),
+    ),
+  );
+}
+
 console.log("The year it reached each size, had no money, and earned money from then on.");
 table((all) => ({
   ...Object.fromEntries(
@@ -110,6 +123,17 @@ table((all) =>
     Object.keys(all[0]!.budget.costs).map((line) => [
       line,
       shortest(mean(all.map((l) => l.budget.costs[line as keyof Life["budget"]["costs"]]))),
+    ]),
+  ),
+);
+
+console.log("What it spent in all, % of its money.");
+const kinds = [...new Set(lives.flatMap((l) => Object.keys(l.spent)))];
+table((all) =>
+  Object.fromEntries(
+    kinds.map((kind) => [
+      kind,
+      `${Math.round(mean(all.map((l) => (100 * (l.spent[kind] ?? 0)) / Math.max(1, sum(l.spent)))))}`,
     ]),
   ),
 );

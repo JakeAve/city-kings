@@ -39,6 +39,8 @@ export interface Life {
   years: Year[];
   incomes: Record<string, number>;
   budget: Budget;
+  /** Dollars by kind of action, all years together. */
+  spent: Record<string, number>;
   city?: string;
   game?: Game;
 }
@@ -46,9 +48,9 @@ export interface Life {
 /** Plays one city from empty land. */
 export function play({ robot: name, seed, years, rules, keep }: Job): Life {
   const start = { name: `${name} ${seed}`, seed, map: "river", ...(rules && { rules }) } as const;
-  const { city, game, seat, month } = sit(start);
+  const { city, game, seat, month, spent } = sit(start);
   const turn = robot(seat, ROBOTS[name]);
-  const life: Omit<Life, "incomes" | "budget"> = {
+  const life: Omit<Life, "incomes" | "budget" | "spent"> = {
     goals: GOALS.map(() => null),
     broke: null,
     poorest: { funds: city.funds, month: 0 },
@@ -76,7 +78,7 @@ export function play({ robot: name, seed, years, rules, keep }: Job): Life {
       });
     if (at >= years * MONTHS_A_YEAR) {
       const { incomes, budget } = now;
-      return { ...life, incomes, budget, ...(keep && { city: pack(city), game }) };
+      return { ...life, incomes, budget, spent, ...(keep && { city: pack(city), game }) };
     }
     life.months[turn(now)]++;
     month();
