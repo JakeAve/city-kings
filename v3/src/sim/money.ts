@@ -9,7 +9,6 @@ import {
   INCOMES,
   roadKind,
   SIZE,
-  Stop,
   tileAt,
   Use,
   xOf,
@@ -22,7 +21,7 @@ import { lineUpkeep } from "./power";
 import { fieldOn, fieldUpkeep } from "./plan";
 import { isRoad, roadUpkeep, streetsBy } from "./roads";
 import { groupsOf, type Site, zoneOf } from "./sites";
-import { busUpkeep, ferryUpkeep, trackUpkeep } from "./transit";
+import { busUpkeep, docksOf, ferryUpkeep, trackUpkeep } from "./transit";
 import { sizeOf } from "./trips";
 import { type Layout, layoutOf, type Life, lifeOf, rulesOf } from "./world";
 
@@ -116,7 +115,7 @@ export function ledgerOf(city: City, rules: Rules, layout: Layout, life: Life): 
     add("brings", line, i, taxFrom(city, rules, layout, life, i));
   }
   for (const [stop, people] of life.traffic.boarded)
-    add("brings", "fares", tileOf(stop), (people / 1000) * city.fare);
+    add("brings", "fares", tileOf(stop), (people / 1000) * (city.fare ?? 0));
   for (const { of, tile, business, serves } of venuesOf(city, rules, layout)) {
     const { served, can } = life.businesses.trade[business];
     if (can)
@@ -265,9 +264,8 @@ export interface Thing {
 /** What a line of the budget is made of, dearest first. */
 export function opened(city: City, side: Side, line: BudgetLine): Thing[] {
   const street = streetsBy((i) => (isRoad(city, i) ? city.kind[i]! : 0));
-  const metro = linesOf(city, rulesOf(city), layoutOf(city), lifeOf(city));
+  const all = linesOf(city, rulesOf(city), layoutOf(city), lifeOf(city));
   const powerLine = streetsBy((i) => city.powerLine[i]!);
-  const bus = streetsBy((i) => city.bus[i]! && 1);
   const park = new Map<number, number[]>();
   for (const use of [Use.Park, Use.Farm])
     for (const group of groupsOf((i) => city.use[i] === use))
@@ -277,16 +275,14 @@ export function opened(city: City, side: Side, line: BudgetLine): Thing[] {
   const ownerOf = ({ tile, of }: Entry): [owner: unknown, name: string] => {
     if (of && "type" in of) return [of, of.type];
     if (of && "zone" in of) return [of, of.zone];
-    if (of) return [of, `ferry to ${xOf(of.to)}, ${yOf(of.to)}`];
+    if (of) return [of, all.lines[all.lineAt[docksOf(of)[0]]!]!.name];
     if (line === "power") return [powerLine(tile), "power line"];
     if (line === "fares") return [tile, "stop"];
     if (line === "roads") return [street(tile), roadKind(city, tile)];
-    if (line === "metro") {
-      const first = Math.min(...linesAt(metro.lineAt, tile));
-      return [first, metro.lines[first]!.name];
+    if (line === "metro" || line === "buses") {
+      const [first] = linesAt(city, all, line === "metro" ? "metro" : "bus", tile);
+      return [first, first!.name];
     }
-    if (line === "buses")
-      return city.stops[tile]! & Stop.Bus ? [tile, "bus stop"] : [bus(tile), "bus route"];
     if (line === "parks" || line === "farms")
       return [park.get(tile), line === "parks" ? "park" : "farm"];
     return [tile, `level ${city.level[tile]}`];

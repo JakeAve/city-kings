@@ -21,7 +21,8 @@ import {
 const RIVER = Array.from({ length: 500 }, (_, n) => tileAt(50 + (n % 5), Math.floor(n / 5)));
 const start = (map: "empty" | number[] = RIVER, actions: Action[] = []) => {
   const city = newCity({ name: "Test", seed: 5, map, funds: 1e6 });
-  for (const action of actions) expect(act(city, action)).toMatchObject({ ok: true });
+  for (const action of [{ do: "fare", dollars: 0 } as const, ...actions])
+    expect(act(city, action)).toMatchObject({ ok: true });
   return city;
 };
 const dredge = (from: At, to: At): Action => ({ do: "dredge", from, to });

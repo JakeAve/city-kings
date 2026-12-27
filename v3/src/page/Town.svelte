@@ -14,12 +14,13 @@
   } from "../sim";
   import { topOf } from "./draw";
   import { type Game, SPEEDS, WEEKS_A_YEAR } from "./game.svelte";
+  import FareChoice from "./FareChoice.svelte";
   import Budget from "./Budget.svelte";
   import Map from "./Map.svelte";
   import Rules from "./Rules.svelte";
   import Setting from "./Setting.svelte";
   import Tree from "./Tree.svelte";
-  import { dollars, number, outlook, signed, words } from "./words";
+  import { dollars, fareWords, number, outlook, signed, words } from "./words";
 
   let { game, onleave }: { game: Game; onleave: () => void } = $props();
 
@@ -58,15 +59,27 @@
     const month = Math.floor((city.week % WEEKS_A_YEAR) / WEEKS_A_MONTH) + 1;
     return `Year ${year}, month ${month}, week ${(city.week % WEEKS_A_MONTH) + 1}`;
   });
-  const costs = ({ ok, price, upkeep, why, fits, net, serves }: Quote) => {
+  const costs = ({ ok, price, upkeep, why, fits, net, serves, riders, asks }: Quote) => {
+    if (ok && riders) return fareWords(riders);
     if (ok && net !== undefined)
       return `the city then has ${signed(net)} a month, before anybody moves`;
     const now = price < 0 ? `${dollars(-price)} back` : `${dollars(price)} now`;
-    const main = ok ? `${now}, ${signed(upkeep)} upkeep a month` : why;
+    const main = ok || asks ? `${now}, ${signed(upkeep)} upkeep a month` : why;
     const reach =
       serves && `In reach of ${number(serves.people)} people and ${number(serves.jobs)} jobs`;
     return [main, fits, reach].filter(Boolean).join(". ");
   };
+  /** What waits until the player has chosen the fare. */
+  let waiting: Action | null = $state.raw(null);
+  function chooseFare(fare: Action | null) {
+    const action = waiting;
+    waiting = null;
+    if (fare && action && game.act(fare).ok) done(game.act(action));
+  }
+  function built(answer: Quote, action: Action) {
+    if (answer.asks) waiting = action;
+    else done(answer);
+  }
   const done = (answer: Quote) =>
     void (said = answer.ok ? `Done: ${costs(answer)}` : `Not done. ${costs(answer)}`);
 
@@ -101,6 +114,8 @@
 {#snippet setting(name: string, value: number, action: (n: number) => Action, step: string)}
   <Setting {game} {name} {value} {step} {action} say={costs} ondone={done} />
 {/snippet}
+
+{#if waiting}<FareChoice onchoose={chooseFare} />{/if}
 
 <div class="town">
   <header>
@@ -150,7 +165,7 @@
   </nav>
 
   <main>
-    <Map {game} {tool} {heat} bind:chosen bind:offer ondone={done} />
+    <Map {game} {tool} {heat} bind:chosen bind:offer ondone={built} />
     <!-- Below the map, so that its length never moves the map during a drag. -->
     <p class="status">
       <label>
@@ -192,7 +207,11 @@
           "0.5",
         )}
       {/each}
-      {@render setting("Fare, $", city.fare, (dollars) => ({ do: "fare", dollars }), "5")}
+      {#if city.fare === null}
+        <p>Fare: the city asks when you build its first stop.</p>
+      {:else}
+        {@render setting("Fare, $", city.fare, (dollars) => ({ do: "fare", dollars }), "5")}
+      {/if}
       {#each Object.entries(city.prices) as [key, share] (key)}
         {@render setting(
           `${words(key)} price, 0 to 1`,

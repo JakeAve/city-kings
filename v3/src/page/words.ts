@@ -1,3 +1,5 @@
+import type { Riders } from "../sim";
+
 // Turns the engine's own names and numbers into text, so that new ones show up by themselves.
 
 /** "landValue" becomes "Land value". */
@@ -12,6 +14,19 @@ export const dollars = (n: number) => {
   const text = number(Math.abs(n));
   return `${n < 0 ? "−" : ""}$${/\.\d$/.test(text) ? `${text}0` : text}`;
 };
+/** What another fare would do, before the player agrees. */
+export function fareWords({ now, later, fares, net }: Riders): string {
+  const change = later - now;
+  const people =
+    !now && !later
+      ? "Nobody rides"
+      : !change
+        ? `About as many ride as now, ${number(now)} a day`
+        : change < 0
+          ? `About ${number(-change)} of ${number(now)} riders stop`
+          : `About ${number(change)} more people ride, besides the ${number(now)} now`;
+  return `${people}. Fares then bring ${dollars(fares)} a month, and the city has ${signed(net)}`;
+}
 export const signed = (n: number) => (n < 0 ? "" : "+") + dollars(n);
 
 /** The money a month, and when it runs out or a debt is paid back. */

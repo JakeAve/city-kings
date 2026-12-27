@@ -33,8 +33,14 @@ function build(city: City, actions: Action[]) {
   return city;
 }
 
+const KINDS = [
+  ["metro", "metro"],
+  ["bus", "buses"],
+  ["ferry", "ferries"],
+] as const;
 /** Something for every line of the budget, with a river below row 60 that people cross by bridge, train and ferry. */
 const EVERYTHING: Action[] = [
+  { do: "fare", dollars: 50 },
   { do: "road", kind: "road", from: [40, 40], to: [75, 40] },
   { do: "road", kind: "avenue", from: [55, 20], to: [55, 80] },
   { do: "road", kind: "unpainted", from: [40, 50], to: [75, 50] },
@@ -63,6 +69,7 @@ const EVERYTHING: Action[] = [
   { do: "build", type: "stadium1", at: [57, 33] },
   { do: "powerLine", from: [66, 60], to: [66, 66] },
   { do: "bus", from: [40, 40], to: [70, 40] },
+  { do: "bus", from: [55, 22], to: [55, 50] },
   { do: "track", kind: "subway", from: [54, 38], to: [54, 72] },
   { do: "station", at: [54, 41] },
   { do: "station", at: [54, 51] },
@@ -90,7 +97,16 @@ test("every dollar of the budget belongs to one thing on the map, for a city wit
   const { budget, fares } = report(city);
   // Worked out in other places than the budget, so a dollar without an owner shows up here.
   expect(sum(budget.costs)).toBeCloseTo(quoted, 6);
-  expect(budget.brings.fares).toBeCloseTo((fares / 1000) * (city.fare / 12), 6);
+  expect(budget.brings.fares).toBeCloseTo((fares / 1000) * (city.fare! / 12), 6);
+  // Transit is shared out twice, over the map and over its lines, and both give the budget.
+  const { lines } = report(city);
+  expect(new Set(lines.map(({ id }) => id)).size).toBe(lines.length);
+  for (const [kind, name] of KINDS)
+    expect(sum(lines.map((line) => (line.kind === kind ? line.costs : 0)))).toBeCloseTo(
+      budget.costs[name],
+      6,
+    );
+  expect(sum(lines.map(({ brings }) => brings))).toBeCloseTo(budget.brings.fares, 6);
   // People get on near their homes, and off at the Works across the river.
   expect(explain(city, tileAt(54, 51)).brings).toBeGreaterThan(0);
   expect(explain(city, tileAt(54, 71)).brings).toBe(0);
@@ -118,12 +134,17 @@ test("every dollar of the budget belongs to one thing on the map, for a city wit
   }
 });
 
-test("the metro opens to its lines, each at what the line says it costs, and farm tax to farms", () => {
+test("metro, buses and ferries open to their lines, each at what the line says it costs, and farm tax to farms", () => {
   const city = everything();
   const costs = (all: { dollars: number }[]) => all.map(({ dollars }) => dollars.toFixed(6)).sort();
-  const lines = report(city).lines.map(({ costs: dollars }) => ({ dollars }));
-  expect(lines.length).toBe(2);
-  expect(costs(opened(city, "costs", "metro"))).toEqual(costs(lines));
+  const { lines } = report(city);
+  for (const [kind, name] of KINDS) {
+    const own = lines.filter((line) => line.kind === kind);
+    expect(own, name).toHaveLength(2);
+    expect(costs(opened(city, "costs", name))).toEqual(
+      costs(own.map((line) => ({ dollars: line.costs }))),
+    );
+  }
   expect(opened(city, "brings", "farms")).toMatchObject([{ name: "farm" }]);
 });
 

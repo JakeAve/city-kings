@@ -18,7 +18,7 @@ function start() {
       const { fare } = city;
       await new Promise((done) => setTimeout(done, 5));
       if (disk.full) throw new Error("Full");
-      disk.fare = fare;
+      disk.fare = fare!;
     },
     close: async () => {
       disk.closed++;
