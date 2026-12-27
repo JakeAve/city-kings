@@ -251,11 +251,13 @@ export function withinReach(
   places: Places,
   limit: number,
   hasCar = true,
+  /** Only places with this much room. */
+  least = Number.MIN_VALUE,
 ): Uint8Array {
   const { first, to, extra, needsCar, now } = net;
   const reach = new Uint8Array(best.length);
   begin(limit);
-  for (let at = 0; at < reach.length; at++) if (places.room[at]! > 0) arrive(at, 0, NONE);
+  for (let at = 0; at < reach.length; at++) if (places.room[at]! >= least) arrive(at, 0, NONE);
   for (let time = 0; time <= limit; time++)
     for (let entry = head[time]!; entry !== NONE; entry = following[entry]!) {
       const at = queued[entry]!;
@@ -270,4 +272,37 @@ export function withinReach(
     }
   finish();
   return reach;
+}
+
+/**
+ * How many people would come to `door`, as far as `enough`. `come` says how many of those at a node would, if it takes them
+ * this long. It looks backward from the door, and changes nothing.
+ */
+export function comersTo(
+  net: Network,
+  door: number,
+  hasCar: boolean,
+  limit: number,
+  enough: number,
+  come: (at: number, time: number) => number,
+): number {
+  const { first, to, extra, needsCar, now } = net;
+  let comers = 0;
+  begin(limit);
+  arrive(door, 0, NONE);
+  search: for (let time = 0; time <= limit; time++)
+    for (let entry = head[time]!; entry !== NONE; entry = following[entry]!) {
+      const at = queued[entry]!;
+      if (best[at] !== time) continue;
+      comers += come(at, time);
+      if (comers >= enough) break search;
+      for (let e = first[at]!, end = first[at + 1]!; e < end; e++) {
+        if (!hasCar && needsCar[e]) continue;
+        const other = to[e]!;
+        const sooner = time + extra[e]! + now[other]!;
+        if (sooner <= limit && sooner < best[other]!) arrive(other, sooner, at);
+      }
+    }
+  finish();
+  return comers;
 }

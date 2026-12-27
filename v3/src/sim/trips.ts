@@ -7,11 +7,13 @@ import {
   roll,
   type Route,
   SIZE,
+  type Trip,
   tripKey,
   Use,
 } from "./city";
 import { spread } from "./fields";
 import {
+  comersTo,
   FAR,
   isOpen,
   Layer,
@@ -263,6 +265,65 @@ export function hire(
   return true;
 }
 
+type Kind = "work" | "shop";
+
+/**
+ * People who would come to the first Shop or workplace on a street, as far as `enough`: those who found nothing, those
+ * who now take longer, and those who would move in for a job. Without this, such a lot opens, stays empty and closes, again and again.
+ */
+export function wouldCome(
+  city: City,
+  rules: Rules,
+  { net, streets }: Layout,
+  traffic: Traffic,
+  kind: Kind,
+  street: number,
+  enough: number,
+  /** By node: people who would move in if there were a job for them. */
+  waiting: () => Map<number, number>,
+): number {
+  const { wanting, comers } = traffic;
+  const known = comers[kind].get(street);
+  if (known !== undefined) return known;
+  const trips = (wanting[kind] ??= tripsByStreet(city, streets, kind));
+  // Only the first Shops of a city trust in people to come. Later ones would take the jobs, and wait for shoppers in vain.
+  const part = kind === "work" ? 1 : traffic.shopJobs ? 0 : rules.trips.shoppers;
+  const minutes = kind === "work" ? rules.trips.workMinutes : rules.trips.shopMinutes;
+  const door = node(Layer.Foot, street);
+  let count = 0;
+  for (const hasCar of [true, false])
+    count += comersTo(net, door, hasCar, minutes * MINUTE, enough - count, (at, time) => {
+      let sum = hasCar && part ? (waiting().get(at) ?? 0) * part : 0;
+      for (const { left, routes } of trips.get(tripKey(at, hasCar)) ?? []) {
+        sum += left;
+        for (const route of routes) if (route.time > time + MINUTE) sum += route.count;
+      }
+      return sum;
+    });
+  comers[kind].set(street, count);
+  return count;
+}
+
+/** By the `tripKey` of the node where they start. */
+function tripsByStreet(city: City, streets: Layout["streets"], kind: Kind) {
+  const all = new Map<number, Trip[]>();
+  for (const [key, trip] of city[kind]) {
+    const hasCar = key % 2 === 0;
+    const at = tripKey(node(Layer.Foot, streets.door[key >> 1]!), hasCar);
+    const trips = all.get(at);
+    if (trips) trips.push(trip);
+    else all.set(at, [trip]);
+  }
+  return all;
+}
+
+/** What `wouldCome` found so far. A week starts without it, so that what happens never depends on who asked before. */
+export function forgetComers(traffic: Traffic) {
+  traffic.wanting = {};
+  traffic.waiting = undefined;
+  traffic.comers = { work: new Map(), shop: new Map() };
+}
+
 export interface Traffic {
   people: number;
   /** Jobs on the map and beyond it. */
@@ -280,6 +341,10 @@ export interface Traffic {
   openShops: Places;
   /** By street, where a search found fewer jobs than it wanted: how many. Jobs only get fewer while homes grow, so nobody looks again. */
   tooFew: Map<number, number>;
+  /** For `wouldCome`: the trips from each street, who waits for a job, and what it found. All are filled when somebody asks. */
+  wanting: Partial<Record<Kind, Map<number, Trip[]>>>;
+  waiting?: Map<number, number>;
+  comers: Record<Kind, Map<number, number>>;
   /** By street: jobs, and those of them in Shops. */
   jobsAt: Float64Array;
   countersAt: Float64Array;
@@ -317,6 +382,8 @@ export function countTrips(city: City, rules: Rules, layout: Layout): Traffic {
     openPlaces,
     openShops,
     tooFew: new Map(),
+    wanting: {},
+    comers: { work: new Map(), shop: new Map() },
     jobsAt: jobs,
     countersAt: counters,
     shoppers: new Float64Array(SIZE),

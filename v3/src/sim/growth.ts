@@ -1,10 +1,11 @@
 import type { Rules } from "../balance";
 import { type City, density, roll, Use } from "./city";
 import { farm } from "./farms";
-import { rateOf } from "./income";
+import { putUpOf, rateOf } from "./income";
 import { type Shares, type Supply, supplyOf } from "./grid";
+import { Layer, node, withinReach } from "./network";
 import { powerOf } from "./power";
-import { hire, jobsFor, sizeOf } from "./trips";
+import { hire, jobsFor, MINUTE, sizeOf, forgetComers, wouldCome } from "./trips";
 import { waterOf } from "./water";
 import type { Layout, Life } from "./world";
 
@@ -80,7 +81,8 @@ function scoreOf(city: City, rules: Rules, { businesses }: Life, i: number, use:
 
 /**
  * Everything a lot needs for its next level, most telling first. `putsUp` is the highest tax rate it stands.
- * `isQuick` only asks whether any job is open for a home, for when `hire` counts them after this.
+ * `isQuick` leaves out what is slow to count: whether enough jobs are open for a home, and who would come to the first Shop
+ * or workplace on a street.
  */
 export function checksFor(
   city: City,
@@ -128,12 +130,32 @@ export function checksFor(
     const all = jobs + totals.farm + totals.otherJobs;
     below("demand", totals.homes, all * growth.peoplePerJob);
   } else {
-    // An empty lot opens where it would last. On a street without others nobody knows, so it tries.
+    // An empty lot opens where it would last. The first on its street asks who would come, which is slow.
+    const holds = land.holds[LOT[use]][1]!;
+    const first = (kind: "work" | "shop", part: number) =>
+      wouldCome(
+        city,
+        rules,
+        layout,
+        traffic,
+        kind,
+        door,
+        part * holds,
+        () => (traffic.waiting ??= waitingForJobs(city, rules, layout, life, totals)),
+      ) / holds;
     if (level || traffic.jobsAt[door])
       atLeast("workers", traffic.staffed[door]!, level ? growth.workersGrow : growth.workersLeave);
-    if (use === Use.Shops && (level || traffic.countersAt[door])) {
-      const shoppers = traffic.shoppers[door]! + businesses.visitors[i]!;
-      atLeast("shoppers", shoppers, level ? growth.shoppersGrow : growth.shoppersLeave);
+    else if (!isQuick) atLeast("workers", first("work", growth.workersGrow), growth.workersGrow);
+    if (use === Use.Shops) {
+      const visitors = businesses.visitors[i]!;
+      if (level || traffic.countersAt[door])
+        atLeast(
+          "shoppers",
+          traffic.shoppers[door]! + visitors,
+          level ? growth.shoppersGrow : growth.shoppersLeave,
+        );
+      else if (!isQuick)
+        atLeast("shoppers", first("shop", growth.shoppersGrow) + visitors, growth.shoppersGrow);
     }
     below("demand", jobs, totals.homes * growth.jobsPerPerson + growth.jobsAhead);
   }
@@ -156,6 +178,29 @@ export function missingFor(...lot: LotAt): Need[] {
   // Counting jobs is slow in a big city, and only matters when all else is fine.
   return missing.some((need) => need !== "power" && need !== "water") ? missing : failed(false);
 }
+
+/**
+ * By street: the people who would move in, or into a bigger home, if there were jobs. Or a town would wait for jobs, and they
+ * for it. Counting jobs for each home is slow, so one look for the whole city finds who is far from a place with many.
+ */
+function waitingForJobs(city: City, rules: Rules, layout: Layout, life: Life, totals: Totals) {
+  const all = new Map<number, number>();
+  const { homes } = rules.land.holds;
+  const limit = Math.round(rules.trips.workMinutes * MINUTE);
+  const many = withinReach(layout.net, life.traffic.openPlaces, limit, true, rules.growth.manyJobs);
+  for (const i of layout.streets.lots) {
+    if (city.use[i] !== Use.Homes) continue;
+    const at = node(Layer.Foot, layout.streets.door[i]!);
+    if (many[at]) continue;
+    const putsUp = Object.values(putUpOf(city, rules, layout, life, i)).reduce((a, b) => a + b, 0);
+    const checks = checksFor(city, rules, layout, life, totals, i, putsUp, true);
+    if (checks.some(({ ok, need }) => !ok && need !== "jobs" && need !== "demand")) continue;
+    const level = city.level[i]!;
+    all.set(at, (all.get(at) ?? 0) + homes[level + 1]! - homes[level]!);
+  }
+  return all;
+}
+
 type LotAt = [
   city: City,
   rules: Rules,
@@ -193,6 +238,7 @@ function isInTrouble(
 export function grow(city: City, rules: Rules, layout: Layout, life: Life, putsUp: Float64Array) {
   const totals = totalsOf(city, rules, layout, life);
   farm(city, rules, layout, life);
+  forgetComers(life.traffic);
   for (const i of layout.streets.lots) {
     const [use, level] = [city.use[i], city.level[i]!];
     if (!isLot(use)) continue;
@@ -200,7 +246,12 @@ export function grow(city: City, rules: Rules, layout: Layout, life: Life, putsU
     if (checks.every((check) => check.ok) && roll(city) < rules.growth.grow) {
       const holds = rules.land.holds[LOT[use]];
       const more = holds[level + 1]! - holds[level]!;
-      if (use === Use.Homes && !hire(city, rules, layout, life.traffic, i, more)) continue;
+      if (use === Use.Homes) {
+        if (!hire(city, rules, layout, life.traffic, i, more)) continue;
+      } else if (!level) {
+        const all = checksFor(city, rules, layout, life, totals, i, putsUp[i]!);
+        if (!all.every((check) => check.ok)) continue;
+      }
       city.level[i] = level + 1;
       totals[LOT[use]] += more;
       for (const need of ["power", "water"] as const)
