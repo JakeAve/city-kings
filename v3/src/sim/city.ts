@@ -101,8 +101,8 @@ export interface City {
   rules: RuleChanges;
   /** Percent. */
   taxes: Taxes;
-  /** Dollars a year for 1,000 riders a day. */
-  fare: number;
+  /** Dollars a year for 1,000 riders a day, 0 for free rides. Null until the player has chosen, which the first stop asks for. */
+  fare: number | null;
   /** What each business asks, as a part of the price at which nobody comes. */
   prices: Record<Business, number>;
 

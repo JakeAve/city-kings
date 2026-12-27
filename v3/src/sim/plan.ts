@@ -7,8 +7,10 @@ export interface Plan {
   /** Change in dollars a year. */
   upkeep: number;
   why: string | null;
-  /** What will stand on the land. */
+  /** What will stand on the land, or how a ferry or bus will run. */
   fits?: string;
+  /** It has a stop, and the first one in a city needs the player's choice of a fare. */
+  isStop?: boolean;
   apply: () => void;
 }
 export const refuse = (why: string): Plan => ({ price: 0, upkeep: 0, why, apply: () => {} });

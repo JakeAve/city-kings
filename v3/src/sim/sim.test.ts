@@ -15,6 +15,7 @@ import {
 import { forget } from "./world";
 
 const TOWN: Action[] = [
+  { do: "fare", dollars: 50 },
   { do: "road", kind: "road", from: [40, 40], to: [70, 40] },
   { do: "road", kind: "road", from: [55, 20], to: [55, 70] },
   { do: "road", kind: "dirt", from: [40, 50], to: [70, 50] },

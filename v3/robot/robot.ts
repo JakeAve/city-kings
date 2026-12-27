@@ -468,6 +468,7 @@ export function robot(seat: Seat, habits: Habits): (now: Report) => Outcome {
       if (isStreet && from < 0) from = n;
       if (isStreet || from < 0) continue;
       const action: Action = { do: "bus", from: tileOf(from), to: tileOf(n - 1) };
+      if (seat.quote(action).asks === "fare") act({ do: "fare", dollars: rules.money.fare });
       const { price, upkeep } = seat.quote(action);
       const isLong = n - from > BLOCK;
       const canRun = now.budget.net > upkeep * BUS_SHARE && canPay(price);

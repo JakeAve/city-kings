@@ -512,8 +512,8 @@ function islands(p: Pen) {
   });
 }
 
-/** Homes north of a wide river, jobs south of it: everyone has to cross. */
-function crossing(p: Pen) {
+/** Homes north of a wide river, jobs south of it: everyone has to cross, by ferry, over a bridge, or not at all. */
+function crossing(p: Pen, how: "none" | "ferry" | "bridge" | "both") {
   const street = (n: number, down: boolean) => (down && n === 3 ? "avenue" : "road");
   p.water(0, 40, 119, 53);
   p.grid(
@@ -540,17 +540,20 @@ function crossing(p: Pen) {
   );
   for (const x of [39, 67]) {
     p.road(x, 33, x, 39);
-    p.ferry(x, 40, x, 53);
+    if (how === "ferry" || how === "both") p.ferry(x, 40, x, 53);
   }
-  p.road(53, 33, 53, 55, "avenue", true);
+  p.road(53, 33, 53, 39, "avenue");
+  if (how === "ferry") p.ferry(53, 40, 53, 53);
+  if (how === "bridge" || how === "both") p.road(53, 39, 53, 54, "avenue", true);
   for (const y of [19, 33, 55, 69]) p.bus(32, y, 81, y);
   for (const x of [39, 53, 67]) {
     p.bus(x, 12, x, 39);
     p.bus(x, 55, x, 76);
   }
+  // Each bank has its own power and water, because only a bridge carries them.
   put(p, {
-    gas: inColumn(84, [57, 61]),
-    pump: inRow([41, 50], 37),
+    gas: inColumn(84, [14, 57]),
+    pump: [...inRow([41, 50], 37), [48, 56]],
     stadium1: [[84, 65]],
     police2: [[47, 20]],
     fire2: [[61, 20]],
@@ -765,7 +768,10 @@ function edge(p: Pen) {
 /** Small ones first. */
 export const CITIES: readonly Plan[] = [
   { id: "farms", name: "Farm valley", draw: farms },
-  { id: "crossing", name: "Ferry town", draw: crossing, fails: true },
+  { id: "crossing", name: "Ferry town", draw: (p) => crossing(p, "both"), fails: true },
+  { id: "crossing-none", name: "... no crossing", draw: (p) => crossing(p, "none"), fails: true },
+  { id: "crossing-ferry", name: "... ferries", draw: (p) => crossing(p, "ferry"), fails: true },
+  { id: "crossing-bridge", name: "... bridge", draw: (p) => crossing(p, "bridge"), fails: true },
   { id: "suburb", name: "Suburb of only houses", draw: (p) => suburb(p, "nothing"), fails: true },
   { id: "garden", name: "Garden town", draw: garden },
   { id: "villages", name: "Villages on a railway", draw: villages },

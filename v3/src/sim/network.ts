@@ -6,15 +6,32 @@ export const Layer = {
   Car: 0,
   TrainAcross: 1,
   TrainDown: 2,
-  Bus: 3,
-  Foot: 4,
-  Ferry: 5,
+  BusAcross: 3,
+  BusDown: 4,
+  Foot: 5,
+  /** The way a ferry sails from this dock, so that ferries from one dock are apart. */
+  FerryRight: 6,
+  FerryLeft: 7,
+  FerryDown: 8,
+  FerryUp: 9,
 } as const;
 export type Layer = (typeof Layer)[keyof typeof Layer];
-const LAYERS = 6;
+export const LAYERS = Object.keys(Layer).length;
+/** What people pay a fare for. */
+export const RIDES = {
+  metro: [Layer.TrainAcross, Layer.TrainDown],
+  bus: [Layer.BusAcross, Layer.BusDown],
+  ferry: [Layer.FerryRight, Layer.FerryLeft, Layer.FerryDown, Layer.FerryUp],
+} as const;
+export type Ride = keyof typeof RIDES;
+const RIDE_OF = new Map<Layer, Ride>(
+  (Object.keys(RIDES) as Ride[]).flatMap((ride) => RIDES[ride].map((layer) => [layer, ride])),
+);
 export const node = (layer: Layer, tile: number) => layer * SIZE + tile;
 export const layerOf = (at: number): Layer => Math.floor(at / SIZE) as Layer;
 export const tileOf = (at: number) => at % SIZE;
+/** What people ride at this node, or null on foot and by car. */
+export const rideAt = (at: number): Ride | null => RIDE_OF.get(layerOf(at)) ?? null;
 
 /** Two nodes people can go between, and the time that takes on top of the nodes themselves. */
 export interface Link {
@@ -44,6 +61,8 @@ export class Links {
   readonly links: Link[] = [];
   /** Nodes that one vehicle goes between, so people stay in it. They make the lines: see `lines.ts`. */
   readonly rides: [number, number][] = [];
+  /** Where people walk from one stop to another without paying again. */
+  readonly changes: [number, number][] = [];
   readonly time = new Uint16Array(SIZE * LAYERS);
   readonly room = new Float64Array(SIZE * LAYERS).fill(Infinity);
   join(a: number, b: number, time = 0, needsCar = false) {
@@ -52,6 +71,10 @@ export class Links {
   ride(a: number, b: number) {
     this.join(a, b);
     this.rides.push([a, b]);
+  }
+  change(a: number, b: number, time: number) {
+    this.join(a, b, time);
+    this.changes.push([a, b]);
   }
   cross(at: number, time: number, room = Infinity) {
     this.time[at] = time;
@@ -84,13 +107,24 @@ export function buildNetwork({ links, time, room }: Links, jam: Network["jam"]):
   return { first, to, extra, needsCar, time, now: Uint16Array.from(time), room, load, jam };
 }
 
+const [BUS_ACROSS, BUS_DOWN] = [node(Layer.BusAcross, 0), node(Layer.BusDown, 0)];
+/** The time to cross a node with the people who are on it. It follows from the loads alone, never from their order. */
+function slow({ now, time, load, room, jam }: Network, at: number) {
+  const over = Math.max(0, load[at]! / room[at]! - jam.from);
+  now[at] = Math.round(time[at]! * Math.min(jam.most, 1 + jam.slope * over));
+  // A bus waits as long as the cars around it.
+  if (at >= BUS_ACROSS && at < BUS_DOWN + SIZE) now[at]! += now[tileOf(at)]! - time[tileOf(at)]!;
+}
+
 /** Puts the people of some routes on their way, or takes them off with -1. */
 export function travel(net: Network, routes: Route[], sign: 1 | -1) {
   for (const { count, path } of routes)
     for (const at of path) {
-      const load = (net.load[at]! += sign * count);
-      const over = Math.max(0, load / net.room[at]! - net.jam.from);
-      net.now[at] = Math.round(net.time[at]! * Math.min(net.jam.most, 1 + net.jam.slope * over));
+      net.load[at]! += sign * count;
+      slow(net, at);
+      if (at >= SIZE) continue;
+      if (net.time[BUS_ACROSS + at]) slow(net, BUS_ACROSS + at);
+      if (net.time[BUS_DOWN + at]) slow(net, BUS_DOWN + at);
     }
 }
 
@@ -211,9 +245,14 @@ export function seek(
   return { routes, left };
 }
 
-/** 1 for every node from which a driver can reach some place with room. It looks from all places at once, backward. */
-export function withinReach(net: Network, places: Places, limit: number): Uint8Array {
-  const { first, to, extra, now } = net;
+/** 1 for every node from which people can reach some place with room. It looks from all places at once, backward. */
+export function withinReach(
+  net: Network,
+  places: Places,
+  limit: number,
+  hasCar = true,
+): Uint8Array {
+  const { first, to, extra, needsCar, now } = net;
   const reach = new Uint8Array(best.length);
   begin(limit);
   for (let at = 0; at < reach.length; at++) if (places.room[at]! > 0) arrive(at, 0, NONE);
@@ -223,6 +262,7 @@ export function withinReach(net: Network, places: Places, limit: number): Uint8A
       if (best[at] !== time) continue;
       reach[at] = 1;
       for (let e = first[at]!, end = first[at + 1]!; e < end; e++) {
+        if (!hasCar && needsCar[e]) continue;
         const other = to[e]!;
         const sooner = time + extra[e]! + now[other]!;
         if (sooner <= limit && sooner < best[other]!) arrive(other, sooner, at);

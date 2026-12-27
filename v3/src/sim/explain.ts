@@ -26,11 +26,11 @@ import { type Check, checksFor, isLot, totalsOf } from "./growth";
 import { putUpOf, rateOf, type PutUp } from "./income";
 import { buildingAt } from "./land";
 import { type Harvest, percentOf } from "./farms";
-import { type TrackInfo, trackAt } from "./lines";
+import { type RideInfo, rideOn } from "./lines";
 import { RUNS } from "./business";
 import { type Books, booksOf, dollarsAt, taxFrom } from "./money";
 import { nextSize } from "./needs";
-import { layerOf, Layer, tileOf } from "./network";
+import { layerOf, Layer, RIDES, tileOf } from "./network";
 import { POWER, powerFrom } from "./power";
 import { count, floodFrom, parkReach, tilesOf } from "./sites";
 import { isRoad, roadUpkeep, streetsBy } from "./roads";
@@ -39,6 +39,7 @@ import { trackKind } from "./transit";
 import { sizeOf, type WorkProblem, workProblemOf } from "./trips";
 import { type ValueParts, valueParts } from "./value";
 import { WATER, type WaterFrom, waterFrom } from "./water";
+import { type WithoutCar, withoutCarAt } from "./withoutCar";
 import { layoutOf, lifeOf, rulesOf } from "./world";
 
 const NAMES = {
@@ -63,7 +64,10 @@ export interface Explain {
   track: TrackKind | null;
   hasStation: boolean;
   /** The lines over this tile, who rides them and why not, and what a station here serves. */
-  metro: TrackInfo | null;
+  metro: RideInfo | null;
+  bus: RideInfo | null;
+  /** Also on the water that ferries sail over. */
+  ferry: RideInfo | null;
   hasBusStop: boolean;
   hasPowerLine: boolean;
   /** Dollars a month of everything on this tile, or of the whole building. A ferry costs half at each dock, and a fare is paid where people get on first. */
@@ -157,6 +161,8 @@ export interface Explain {
     problem: WorkProblem | null;
     routes: Route[];
   };
+  /** Its people who have no car, how they go to work, and why some can't. */
+  withoutCar?: WithoutCar | null;
 }
 
 /** Everything about one tile. */
@@ -174,7 +180,9 @@ export function explain(city: City, tile: number): Explain {
     is: NAMES[use],
     track: city.track[tile] === Track.None ? null : trackKind(city, tile),
     hasStation: (city.stops[tile]! & Stop.Station) !== 0,
-    metro: trackAt(city, rules, layout, life, tile),
+    metro: rideOn(city, rules, layout, life, "metro", tile),
+    bus: rideOn(city, rules, layout, life, "bus", tile),
+    ferry: rideOn(city, rules, layout, life, "ferry", tile),
     hasBusStop: (city.stops[tile]! & Stop.Bus) !== 0,
     hasPowerLine: city.powerLine[tile] === 1,
     ...dollarsAt(city, tile, building ?? site),
@@ -286,6 +294,7 @@ export function explain(city: City, tile: number): Explain {
     crime: surroundings.crime[tile]!,
     pollution: surroundings.pollution[tile]!,
   };
+  if (isHome) answer.withoutCar = withoutCarAt(city, rules, layout, life, tile);
   if (isHome)
     answer.work = {
       minutes: traffic.minutes[tile]!,
@@ -295,7 +304,7 @@ export function explain(city: City, tile: number): Explain {
     };
   return answer;
 }
-const STREET: Layer[] = [Layer.Car, Layer.Foot, Layer.Bus];
+const STREET: Layer[] = [Layer.Car, Layer.Foot, ...RIDES.bus];
 const isOnStreet = (at: number) => STREET.includes(layerOf(at));
 
 function farmNeeds({ isWorked, fields, short, harvest, starts }: NonNullable<Explain["farm"]>) {

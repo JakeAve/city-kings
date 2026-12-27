@@ -15,10 +15,11 @@ import {
   FAR,
   isOpen,
   Layer,
-  layerOf,
   type Links,
   node,
   Places,
+  type Ride,
+  rideAt,
   seek,
   tileOf,
   travel,
@@ -75,7 +76,7 @@ export function linkFeet(city: City, rules: Rules, links: Links) {
 }
 
 /** People of a home without a car. Whole people, so that sums don't depend on their order. */
-const withoutCar = (city: City, rules: Rules, i: number, people: number) =>
+export const withoutCar = (city: City, rules: Rules, i: number, people: number) =>
   Math.round(people * rules.trips.noCar[incomeOf(city, i)]);
 const shoppersOf = (rules: Rules, people: number) => Math.round(people * rules.trips.shoppers);
 
@@ -133,7 +134,7 @@ function jobsByDoor(city: City, rules: Rules, { streets, firms }: Layout) {
   return { jobs, counters, people, shopJobs };
 }
 
-function roomOf(city: City, rules: Rules, layout: Layout): Room {
+export function roomOf(city: City, rules: Rules, layout: Layout): Room {
   const { jobs, counters, people, shopJobs } = jobsByDoor(city, rules, layout);
   const { shoppers, shoppersPerJob, spareCounters } = rules.trips;
   const each = shopJobs
@@ -276,6 +277,7 @@ export interface Traffic {
   /** By street: 1 where a driver can reach a job that is still open. */
   openJobs: Uint8Array;
   openPlaces: Places;
+  openShops: Places;
   /** By street, where a search found fewer jobs than it wanted: how many. Jobs only get fewer while homes grow, so nobody looks again. */
   tooFew: Map<number, number>;
   /** By street: jobs, and those of them in Shops. */
@@ -287,18 +289,18 @@ export interface Traffic {
   /** Everyone who pays a fare, to work and to Shops, and by the node of the stop where they get on first. */
   fares: number;
   boarded: Map<number, number>;
-  withoutCar: { people: number; jobless: number };
+  /** `shoppers` of them go shopping, and `shopless` of those find no Shop. */
+  withoutCar: { people: number; jobless: number; shoppers: number; shopless: number };
   joblessPeople: number;
   shoplessPeople: number;
 }
 
-const uses = (path: number[], ...layers: Layer[]) =>
-  path.some((at) => layers.includes(layerOf(at)));
+const uses = (path: number[], ride: Ride) => path.some((at) => rideAt(at) === ride);
 
 export function countTrips(city: City, rules: Rules, layout: Layout): Traffic {
   const { streets } = layout;
   const { jobs, counters, people, shopJobs } = jobsByDoor(city, rules, layout);
-  const openPlaces = roomOf(city, rules, layout).work;
+  const { work: openPlaces, shop: openShops } = roomOf(city, rules, layout);
   const traffic: Traffic = {
     people,
     jobs: jobs.reduce((sum, n) => sum + n, 0),
@@ -313,6 +315,7 @@ export function countTrips(city: City, rules: Rules, layout: Layout): Traffic {
       Math.round(rules.trips.workMinutes * MINUTE),
     ).slice(node(Layer.Foot, 0), node(Layer.Foot, SIZE)),
     openPlaces,
+    openShops,
     tooFew: new Map(),
     jobsAt: jobs,
     countersAt: counters,
@@ -320,14 +323,14 @@ export function countTrips(city: City, rules: Rules, layout: Layout): Traffic {
     riders: { train: 0, bus: 0, ferry: 0 },
     fares: 0,
     boarded: new Map(),
-    withoutCar: { people: 0, jobless: 0 },
+    withoutCar: { people: 0, jobless: 0, shoppers: 0, shopless: 0 },
     joblessPeople: 0,
     shoplessPeople: 0,
   };
   const { riders, boarded } = traffic;
   // One fare for the whole trip, also for those who change.
   const payFare = (count: number, path: number[]) => {
-    const stop = path.find((at) => layerOf(at) !== Layer.Car && layerOf(at) !== Layer.Foot);
+    const stop = path.find(rideAt);
     if (stop === undefined) return;
     traffic.fares += count;
     boarded.set(stop, (boarded.get(stop) ?? 0) + count);
@@ -344,13 +347,17 @@ export function countTrips(city: City, rules: Rules, layout: Layout): Traffic {
         traffic.withoutCar.people += work.count;
         traffic.withoutCar.jobless += work.left;
       }
+      if (!hasCar && shop) {
+        traffic.withoutCar.shoppers += shop.count;
+        traffic.withoutCar.shopless += shop.left;
+      }
       jobless += work?.left ?? 0;
       for (const { count, path, time: long } of work?.routes ?? []) {
         working += count;
         time += count * long;
         traffic.staffed[tileOf(path.at(-1)!)]! += count;
-        const train = uses(path, Layer.TrainAcross, Layer.TrainDown);
-        const [bus, ferry] = [uses(path, Layer.Bus), uses(path, Layer.Ferry)];
+        const train = uses(path, "metro");
+        const [bus, ferry] = [uses(path, "bus"), uses(path, "ferry")];
         if (train) riders.train += count;
         if (bus) riders.bus += count;
         if (ferry) riders.ferry += count;

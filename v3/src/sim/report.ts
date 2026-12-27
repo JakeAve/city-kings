@@ -7,13 +7,14 @@ import { percentOf } from "./farms";
 import { isLot, type Need, missingFor, totalsOf } from "./growth";
 import { type HeritageSite, heritageSites } from "./heritage";
 import { putUpOf } from "./income";
-import { type BusyStation, busiestOf, type Line, linesOf } from "./lines";
+import { type BusyStop, busiestOf, type Line, linesOf } from "./lines";
 import { type Budget, budgetOf } from "./money";
 import { reportPower } from "./power";
 import type { SupplyReport } from "./supply";
 import { MINUTE, sizeOf, WORK_PROBLEMS, type WorkProblem, workProblemOf } from "./trips";
 import { reportWater, type WaterReport } from "./water";
 import type { Visitors } from "./visitors";
+import { type FootProblem, footProblems } from "./withoutCar";
 import { layoutOf, lifeOf, rulesOf } from "./world";
 
 /** The whole city in numbers. Shares are from 0 to 1. */
@@ -35,7 +36,13 @@ export interface Report {
   filled: { shops: number; works: number; farms: number };
   jobless: number;
   shopless: number;
-  withoutCar: { people: number; jobless: number };
+  /** The shares of them without a job and without a Shop, and how many have no job for which reason. */
+  withoutCar: {
+    people: number;
+    jobless: number;
+    shopless: number;
+    noWork: Record<FootProblem, number>;
+  };
 
   /** Minutes to work: half of the people travel less than `half`, nine in ten less than `long`. */
   commute: { half: number; long: number };
@@ -44,9 +51,9 @@ export interface Report {
   /** Everyone who pays a fare, a day. */
   fares: number;
   roads: { full: number; fullest: number };
-  /** Each metro line, and the stations that most people use. */
+  /** Each line of the metro, the buses and the ferries, and the stops that most people use. */
   lines: Line[];
-  busiest: BusyStation[];
+  busiest: BusyStop[];
 
   power: SupplyReport;
   water: WaterReport;
@@ -157,7 +164,7 @@ export function report(city: City): Report {
   const farms = layout.farms.filter(({ units }) => units);
   const fields = farms.reduce((sum, { units }) => sum + units, 0);
   const people = Math.max(1, traffic.people);
-  const metro = linesOf(city, rules, layout, life);
+  const transit = linesOf(city, rules, layout, life);
   const { train, bus, ferry } = traffic.riders;
   const { withoutCar } = traffic;
   return {
@@ -176,13 +183,15 @@ export function report(city: City): Report {
     withoutCar: {
       people: withoutCar.people,
       jobless: withoutCar.jobless / Math.max(1, withoutCar.people),
+      shopless: withoutCar.shopless / Math.max(1, withoutCar.shoppers),
+      noWork: footProblems(city, rules, layout, life),
     },
     commute: { half: half!, long: long! },
     riders: { train: train / people, bus: bus / people, ferry: ferry / people },
     fares: traffic.fares,
     roads,
-    lines: metro.lines,
-    busiest: busiestOf(city, metro),
+    lines: transit.lines,
+    busiest: busiestOf(city, transit),
     power: reportPower(city, rules, layout, totals.power, waiting.power),
     water: reportWater(city, rules, layout, life, totals.water, waiting.water),
     landValue: landValue / people,
