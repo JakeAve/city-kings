@@ -15,4 +15,6 @@ export { report, type Report } from "./report";
 export { WORK_PROBLEMS, type WorkProblem } from "./trips";
 export { type Tool, TOOLS } from "./tools";
 export { sites } from "./sites";
+export type { Riders } from "./riders";
+export { FOOT_PROBLEMS, type FootProblem, type WithoutCar } from "./withoutCar";
 export { step, WEEKS_A_MONTH } from "./step";

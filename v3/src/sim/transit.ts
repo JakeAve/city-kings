@@ -21,6 +21,8 @@ import {
 import { Layer, type Links, node, rideAt } from "./network";
 import { fieldUpkeep, inTheWay, line, type Plan, refuse, wipe } from "./plan";
 import { crossingProblem, isRoad, isStreet } from "./roads";
+import { count } from "./sites";
+import { MINUTE } from "./trips";
 
 const TRACKS = { rail: Track.Rail, subway: Track.Subway } as const;
 export const trackKind = (city: City, i: number): TrackKind =>
@@ -202,6 +204,7 @@ export function planStation(city: City, rules: Rules, at: At): Plan {
     price: station,
     upkeep: stationUpkeep,
     why: null,
+    isStop: true,
     apply: () => (city.stops[i]! |= Stop.Station),
   };
 }
@@ -237,6 +240,8 @@ export function planBus(city: City, rules: Rules, from: At, to: At, every: numbe
     price: stop * stops.length,
     upkeep: upkeep * added + stopUpkeep * stops.length,
     why: null,
+    isStop: stops.length > 0,
+    fits: count(stops.length, "new stop"),
     apply: () => {
       for (const i of route) city.bus[i]! |= way;
       for (const i of stops) city.stops[i]! |= Stop.Bus;
@@ -252,6 +257,7 @@ export function planBusStop(city: City, rules: Rules, at: At): Plan {
     price: rules.transit.bus.stop,
     upkeep: rules.transit.bus.stopUpkeep,
     why: null,
+    isStop: true,
     apply: () => (city.stops[i]! |= Stop.Bus),
   };
 }
@@ -271,10 +277,19 @@ export function planFerry(city: City, rules: Rules, from: At, to: At): Plan {
   // Two ferries may share a dock or cross, but not sail the same water.
   if (city.ferries.some((each) => ferryTiles(each).filter((i) => tiles.includes(i)).length > 1))
     return refuse("There is already a ferry here");
+  const { dock, time, wait, room } = rules.transit.ferry;
+  // The time on board and at both docks.
+  const minutes = Math.round((lengthOf(ferry) * time + 2 * wait) / MINUTE);
+  const { reach } = rules.transit;
+  const isFar = [ferry.from, ferry.to].some((i) => !streetsNear(city, i, reach).length);
   return {
-    price: 2 * rules.transit.ferry.dock,
+    price: 2 * dock,
     upkeep: ferryUpkeep(rules, ferry),
     why: null,
+    isStop: true,
+    fits:
+      `About ${minutes} minutes from dock to dock, with room for ${room.toLocaleString("en-US")} people a day. It carries no cars, power or water` +
+      (isFar ? `. A dock has no street within ${reach} tiles yet, so nobody could get on` : ""),
     apply: () => city.ferries.push(ferry),
   };
 }

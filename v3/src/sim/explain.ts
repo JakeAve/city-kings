@@ -32,6 +32,7 @@ import { trackKind } from "./transit";
 import { sizeOf, type WorkProblem, workProblemOf } from "./trips";
 import { type ValueParts, valueParts } from "./value";
 import { WATER, type WaterFrom, waterFrom } from "./water";
+import { type WithoutCar, withoutCarAt } from "./withoutCar";
 import { layoutOf, lifeOf, rulesOf } from "./world";
 
 const NAMES = {
@@ -146,6 +147,8 @@ export interface Explain {
     problem: WorkProblem | null;
     routes: Route[];
   };
+  /** Its people who have no car, how they go to work, and why some can't. */
+  withoutCar?: WithoutCar | null;
 }
 
 /** Everything about one tile. */
@@ -279,6 +282,7 @@ export function explain(city: City, tile: number): Explain {
     crime: surroundings.crime[tile]!,
     pollution: surroundings.pollution[tile]!,
   };
+  if (isHome) answer.withoutCar = withoutCarAt(city, rules, layout, life, tile);
   if (isHome)
     answer.work = {
       minutes: traffic.minutes[tile]!,

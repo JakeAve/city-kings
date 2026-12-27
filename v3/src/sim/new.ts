@@ -23,7 +23,7 @@ export function newCity({ name, seed, map, funds, rules = {} }: NewCity): City {
     lastMonth: null,
     rules: structuredClone(rules),
     taxes: { low: 0, middle: 0, high: 0, shops: 0, works: 0 },
-    fare: 0,
+    fare: null,
     prices: { stadium: 0, runway: 0, pier: 0 },
     ground: new Uint8Array(SIZE),
     use: new Uint8Array(SIZE),
@@ -45,7 +45,6 @@ export function newCity({ name, seed, map, funds, rules = {} }: NewCity): City {
   city.funds = funds ?? money.start;
   // A file can't hold anything else.
   if (!Number.isFinite(city.funds)) throw new Error("A city needs a sum of money");
-  city.fare = money.fare;
   city.value.fill(value.start);
   for (const key in city.taxes) city.taxes[key as keyof City["taxes"]] = money.tax;
   for (const key in city.prices) city.prices[key as keyof City["prices"]] = business.price;

@@ -14,10 +14,11 @@ import { type ClearWhat, type LotUse, planBuilding, planClear, planLots } from "
 import { type Serves, servesOf } from "./lines";
 import { free, type Plan, refuse } from "./plan";
 import { planPowerLine } from "./power";
+import { type Riders, ridersWith } from "./riders";
 import { planRoad } from "./roads";
 import { planBus, planBusStop, planFerry, planStation, planTrack } from "./transit";
 import { planUndo, watch } from "./undo";
-import { changed, forget, layoutOf, rulesOf } from "./world";
+import { changed, forget, layoutOf, lifeOf, rulesOf } from "./world";
 
 /** Everything a player can do. Plain data: it can be written to a file and played again. */
 export type Action =
@@ -53,6 +54,10 @@ export interface Quote {
   upkeep: number;
   /** Why it isn't allowed. Null when it is. */
   why: string | null;
+  /** Only one thing is missing: the player's choice of free rides or a fare. Do the action `fare`, then this one again. */
+  asks?: "fare";
+  /** For another fare: riders a day now, about how many there would be, and the fares they would pay a month. Only `quote` says it. */
+  riders?: Riders;
   /** For a new station or bus stop: who could walk to it. Only `quote` says it. */
   serves?: Serves;
   /** What the whole piece of land will hold: "1 runway", or what it is too small for. For airports, seaports, farms and parks. What a pump would give. */
@@ -123,11 +128,18 @@ function planFor(city: City, rules: Rules, action: Action): Plan {
   }
 }
 
-function read(city: City, { price, upkeep, why, fits }: Plan): Quote {
+function read(city: City, { price, upkeep, why, fits, isStop }: Plan): Quote {
   const short = why === null && price > 0 && price > city.funds;
   const reason = short ? `It costs $${price} and the city has $${Math.floor(city.funds)}` : why;
   const answer: Quote = { ok: reason === null, price, upkeep: upkeep / 12, why: reason };
-  return fits ? { ...answer, fits } : answer;
+  if (fits) answer.fits = fits;
+  if (!answer.ok || !isStop || city.fare !== null) return answer;
+  return {
+    ...answer,
+    ok: false,
+    why: "First choose if rides are free or have a fare",
+    asks: "fare",
+  };
 }
 
 /** What an action would cost, and why it isn't allowed. Changes nothing. */
@@ -142,6 +154,10 @@ export function quote(city: City, action: Action): Quote {
       action.do === "station" ? "metro" : "bus",
       tileAt(...action.at),
     );
+  if (action.do === "fare" && answer.ok) {
+    const riders = ridersWith(city, rules, layoutOf(city), lifeOf(city), action.dollars);
+    if (riders) answer.riders = riders;
+  }
   return answer;
 }
 

@@ -15,6 +15,7 @@ import {
 
 const UNDO: Action = { do: "undo" };
 const TOWN: Action[] = [
+  { do: "fare", dollars: 50 },
   { do: "road", kind: "road", from: [40, 40], to: [70, 40] },
   { do: "road", kind: "dirt", from: [55, 30], to: [55, 60] },
   { do: "zone", use: "homes", density: "medium", from: [40, 37], to: [54, 43] },

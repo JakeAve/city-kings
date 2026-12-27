@@ -85,7 +85,7 @@ export function budgetOf(city: City, rules: Rules, layout: Layout, life: Life): 
     shops: 0,
     works: 0,
     farms: 0,
-    fares: (life.traffic.fares / 1000) * city.fare,
+    fares: (life.traffic.fares / 1000) * (city.fare ?? 0),
     stadium: 0,
     runway: 0,
     pier: 0,

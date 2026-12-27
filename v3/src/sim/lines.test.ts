@@ -19,6 +19,7 @@ const TWO_TOWNS: Action[] = [
   { do: "zone", use: "works", density: "medium", from: [70, 38], to: [80, 42] },
   { do: "build", type: "gas", at: [90, 38] },
 ];
+const FREE: Action = { do: "fare", dollars: 0 };
 const MIDDLE: Action = { do: "track", kind: "subway", from: [30, 43], to: [60, 43] };
 const RAIL: Action[] = [
   { do: "track", kind: "rail", from: [12, 43], to: [29, 43] },
@@ -31,7 +32,7 @@ const STATIONS: Action[] = [
 
 function city(...actions: Action[]): City {
   const made = newCity({ name: "Test", seed: 7, map: "empty", funds: 1_000_000 });
-  for (const action of actions) expect(act(made, action)).toMatchObject({ ok: true });
+  for (const action of [FREE, ...actions]) expect(act(made, action)).toMatchObject({ ok: true });
   return made;
 }
 function grown(...actions: Action[]): City {

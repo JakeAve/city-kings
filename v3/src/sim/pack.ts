@@ -3,7 +3,7 @@ import { newCity } from "./new";
 import { forget, rulesOf } from "./world";
 
 /** Goes up whenever older files can't be read any more. There are no migrations. */
-export const FORMAT = "city-kings-3/5";
+export const FORMAT = "city-kings-3/7";
 
 const BYTES = [
   "ground",

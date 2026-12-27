@@ -17,6 +17,7 @@ import {
   type TrackKind,
   Use,
   WIDTH,
+  withChanges,
   xOf,
   yOf,
 } from "../src/sim/index";
@@ -232,7 +233,8 @@ export function build(
   draw(pen);
   const water = [...pen.wet.keys()].filter((i) => pen.wet[i]);
   const city = newCity({ name, seed, map: water, funds: 1e9, rules });
-  for (const action of pen.actions()) {
+  const fare: Action = { do: "fare", dollars: withChanges(rules ?? {}).money.fare };
+  for (const action of [fare, ...pen.actions()]) {
     const { ok, why } = act(city, action);
     if (!ok) throw new Error(`${name}: ${JSON.stringify(action)}: ${why}`);
   }

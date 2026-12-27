@@ -245,9 +245,14 @@ export function seek(
   return { routes, left };
 }
 
-/** 1 for every node from which a driver can reach some place with room. It looks from all places at once, backward. */
-export function withinReach(net: Network, places: Places, limit: number): Uint8Array {
-  const { first, to, extra, now } = net;
+/** 1 for every node from which people can reach some place with room. It looks from all places at once, backward. */
+export function withinReach(
+  net: Network,
+  places: Places,
+  limit: number,
+  hasCar = true,
+): Uint8Array {
+  const { first, to, extra, needsCar, now } = net;
   const reach = new Uint8Array(best.length);
   begin(limit);
   for (let at = 0; at < reach.length; at++) if (places.room[at]! > 0) arrive(at, 0, NONE);
@@ -257,6 +262,7 @@ export function withinReach(net: Network, places: Places, limit: number): Uint8A
       if (best[at] !== time) continue;
       reach[at] = 1;
       for (let e = first[at]!, end = first[at + 1]!; e < end; e++) {
+        if (!hasCar && needsCar[e]) continue;
         const other = to[e]!;
         const sooner = time + extra[e]! + now[other]!;
         if (sooner <= limit && sooner < best[other]!) arrive(other, sooner, at);

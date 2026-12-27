@@ -3,7 +3,8 @@ export const transit = {
   rail: { price: 20, upkeep: 1.4, overWater: 5, station: 150, stationUpkeep: 30 },
   subway: { price: 80, upkeep: 2.8, overWater: 2, station: 300, stationUpkeep: 50 },
   bus: { upkeep: 0.6, stop: 25, stopUpkeep: 4, every: 4, slower: 1, room: 4_000 },
-  ferry: { dock: 100, dockUpkeep: 12, upkeep: 0.5, time: 2, wait: 4, room: 3_000 },
+  ferry: { dock: 100, dockUpkeep: 12, upkeep: 0.5, time: 2, wait: 2, room: 3_000 },
+  /** A ferry's `wait` is half of the time people wait, once at each dock. */
   trainTime: 1,
   stopTime: 1,
   changeTime: 4,
@@ -16,4 +17,6 @@ export const transit = {
   reach: 3,
   /** Dollars of fare, a year for 1,000 riders a day, that feel like one minute more. */
   fareMinute: 25,
+  /** To say what another fare would do, this many homes are asked at most. */
+  asked: 300,
 };

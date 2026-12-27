@@ -185,7 +185,11 @@
           "0.5",
         )}
       {/each}
-      {@render setting("Fare, $", city.fare, (dollars) => ({ do: "fare", dollars }), "5")}
+      {#if city.fare === null}
+        <p>Fare: the city asks when you build its first stop.</p>
+      {:else}
+        {@render setting("Fare, $", city.fare, (dollars) => ({ do: "fare", dollars }), "5")}
+      {/if}
       {#each Object.entries(city.prices) as [key, share] (key)}
         {@render setting(
           `${words(key)} price, 0 to 1`,

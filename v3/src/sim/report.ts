@@ -12,6 +12,7 @@ import { reportPower } from "./power";
 import type { SupplyReport } from "./supply";
 import { MINUTE, sizeOf, WORK_PROBLEMS, type WorkProblem, workProblemOf } from "./trips";
 import { reportWater, type WaterReport } from "./water";
+import { type FootProblem, footProblems } from "./withoutCar";
 import { layoutOf, lifeOf, rulesOf } from "./world";
 
 /** The whole city in numbers. Shares are from 0 to 1. */
@@ -33,7 +34,13 @@ export interface Report {
   filled: { shops: number; works: number; farms: number };
   jobless: number;
   shopless: number;
-  withoutCar: { people: number; jobless: number };
+  /** The shares of them without a job and without a Shop, and how many have no job for which reason. */
+  withoutCar: {
+    people: number;
+    jobless: number;
+    shopless: number;
+    noWork: Record<FootProblem, number>;
+  };
 
   /** Minutes to work: half of the people travel less than `half`, nine in ten less than `long`. */
   commute: { half: number; long: number };
@@ -167,6 +174,8 @@ export function report(city: City): Report {
     withoutCar: {
       people: withoutCar.people,
       jobless: withoutCar.jobless / Math.max(1, withoutCar.people),
+      shopless: withoutCar.shopless / Math.max(1, withoutCar.shoppers),
+      noWork: footProblems(city, rules, layout, life),
     },
     commute: { half: half!, long: long! },
     riders: { train: train / people, bus: bus / people, ferry: ferry / people },
