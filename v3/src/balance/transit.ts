@@ -1,7 +1,7 @@
 /** Times are in thirds of a minute. Prices are for a tile, a station, a stop or a dock. Upkeep is dollars a year. */
 export const transit = {
   rail: { price: 20, upkeep: 1.4, overWater: 5, station: 150, stationUpkeep: 30 },
-  subway: { price: 80, upkeep: 2.8, overWater: 2, station: 300, stationUpkeep: 50 },
+  subway: { price: 80, upkeep: 2, overWater: 2, station: 300, stationUpkeep: 40 },
   bus: { upkeep: 0.6, stop: 25, stopUpkeep: 4, every: 4, slower: 1, room: 4_000 },
   ferry: { dock: 100, dockUpkeep: 12, upkeep: 0.5, time: 2, wait: 2, room: 3_000 },
   /** A ferry's `wait` is half of the time people wait, once at each dock. */
