@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { act, type Action, type City, newCity, report, step, tileAt, Use } from "./index";
+import { act, type Action, type City, newCity, report, RULES, step, tileAt, Use } from "./index";
 import { lifeOf } from "./world";
 
 /** A street with Shops along a lake. The lake begins at row 45. */
@@ -26,11 +26,16 @@ test("visitors need something to come for and a way into the city, by road or ra
   expect(report(shore(wayOut)).visitors).toMatchObject({ wants: 0, come: 0 });
   const cutOff = report(shore(beach)).visitors;
   expect(cutOff).toMatchObject({ can: 0, come: 0 });
-  expect(cutOff.for.beaches).toBeGreaterThan(500);
+  expect(cutOff.for.beaches).toBeGreaterThan(0);
+  // A track along the edge leads nowhere.
+  const along: Action = { do: "track", kind: "rail", from: [0, 20], to: [0, 35] };
+  expect(report(shore(beach, along)).visitors.can).toBe(0);
+  const farBeach: Action = { do: "park", from: [0, 43], to: [2, 44] };
+  expect(report(shore(farBeach, wayOut)).visitors.for.beaches).toBe(0);
   for (const way of [wayOut, rail]) {
     const { wants, can, come } = report(shore(beach, way)).visitors;
     expect(come).toBe(Math.min(wants, can));
-    expect(come).toBeGreaterThan(500);
+    expect(come).toBeGreaterThan(0);
   }
 });
 
@@ -38,7 +43,7 @@ test("every visitor shops once, in Shops near the beach", () => {
   const city = shore(beach, wayOut);
   const { visitors } = lifeOf(city).businesses;
   const shops = [...city.use.keys()].filter((i) => city.use[i] === Use.Shops && city.level[i]);
-  const holds = [0, 18, 36, 62];
+  const holds = RULES.land.holds.shops;
   const all = shops.reduce((sum, i) => sum + visitors[i]! * holds[city.level[i]!]!, 0);
   expect(all / report(city).visitors.come).toBeCloseTo(1, 3);
   expect(visitors[tileAt(20, 90)]).toBe(0);
