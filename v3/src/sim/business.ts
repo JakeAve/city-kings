@@ -1,5 +1,15 @@
 import type { Rules } from "../balance";
-import { type Building, type Business, type City, incomeOf, SIZE, Use, xOf, yOf } from "./city";
+import {
+  type Building,
+  type Business,
+  type City,
+  incomeOf,
+  SIZE,
+  tileAt,
+  Use,
+  xOf,
+  yOf,
+} from "./city";
 import { isStreet, waysOut } from "./roads";
 import type { Site, Zone } from "./sites";
 import { sizeOf, type Traffic } from "./trips";
@@ -60,13 +70,34 @@ export function findFirms(city: City, rules: Rules, sites: Site[]): Firm[] {
   return firms;
 }
 
+/** Everything that serves people, flights or goods, and how many a day. */
+export function venuesOf(city: City, rules: Rules, { sites }: Pick<Layout, "sites">) {
+  const { sizes } = rules.business;
+  return [
+    ...city.buildings.filter(isStadium).map((of) => ({
+      of,
+      tile: tileAt(of.x, of.y),
+      business: "stadium" as const,
+      serves: sizes[of.type as Size].serves,
+    })),
+    ...sites.map((of) => ({
+      of,
+      tile: of.tiles[0]!,
+      business: RUNS[of.zone],
+      serves: sizes[RUNS[of.zone]].serves * of.works,
+    })),
+  ];
+}
+
 export function runBusinesses(
   city: City,
   rules: Rules,
-  { streets, sites }: Layout,
+  layout: Layout,
   traffic: Traffic,
 ): Businesses {
+  const { streets } = layout;
   const { flights, soldHome, sizes } = rules.business;
+  const venues = venuesOf(city, rules, layout);
   const people = { low: 0, middle: 0, high: 0 };
   let [shops, works] = [0, 0];
   for (const i of streets.lots) {
@@ -86,14 +117,7 @@ export function runBusinesses(
   const boost = { homes: 0, shops: 0, works: 0 };
   const trade = {} as Businesses["trade"];
   for (const kind of KINDS) {
-    const can =
-      kind === "stadium"
-        ? city.buildings
-            .filter(isStadium)
-            .reduce((sum, { type }) => sum + sizes[type as Size].serves, 0)
-        : sites
-            .filter(({ zone }) => RUNS[zone] === kind)
-            .reduce((sum, { works }) => sum + sizes[kind].serves * works, 0);
+    const can = venues.reduce((sum, each) => sum + (each.business === kind ? each.serves : 0), 0);
     const served = Math.min(can, wants[kind] * (1 - city.prices[kind]));
     trade[kind] = { can, wants: wants[kind], served };
     const share = wants[kind] ? served / wants[kind] : 0;
