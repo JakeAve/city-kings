@@ -24,6 +24,8 @@ export type Action =
   | { do: "zone"; use: LotUse; density: Density; from: At; to: At }
   | { do: "farm"; from: At; to: At }
   | { do: "park"; from: At; to: At }
+  /** Marks land in any shape. Runways, terminals and piers fill it by themselves. */
+  | { do: "airport" | "seaport"; from: At; to: At }
   /** `at` is the top left tile. */
   | { do: "build"; type: BuildingType; at: At }
   | { do: "track"; kind: TrackKind; from: At; to: At }
@@ -51,6 +53,8 @@ export interface Quote {
   why: string | null;
   /** For a new station: who could walk to it. Only `quote` says it. */
   serves?: Serves;
+  /** What the whole piece of land will hold: "1 runway", or what it is too small for. For airports, seaports and parks. */
+  fits?: string;
 }
 
 const isIn = (n: number, from: number, to: number) => Number.isFinite(n) && n >= from && n <= to;
@@ -63,6 +67,8 @@ function planFor(city: City, rules: Rules, action: Action): Plan {
       return planLots(city, rules, action.use, action.density, action.from, action.to);
     case "farm":
     case "park":
+    case "airport":
+    case "seaport":
       return planLots(city, rules, action.do, null, action.from, action.to);
     case "build":
       return planBuilding(city, rules, action.type, action.at);
@@ -113,10 +119,11 @@ function planFor(city: City, rules: Rules, action: Action): Plan {
   }
 }
 
-function read(city: City, { price, upkeep, why }: Plan): Quote {
+function read(city: City, { price, upkeep, why, fits }: Plan): Quote {
   const short = why === null && price > 0 && price > city.funds;
   const reason = short ? `It costs $${price} and the city has $${Math.floor(city.funds)}` : why;
-  return { ok: reason === null, price, upkeep: upkeep / 12, why: reason };
+  const answer: Quote = { ok: reason === null, price, upkeep: upkeep / 12, why: reason };
+  return fits ? { ...answer, fits } : answer;
 }
 
 /** What an action would cost, and why it isn't allowed. Changes nothing. */

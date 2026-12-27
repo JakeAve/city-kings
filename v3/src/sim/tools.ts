@@ -26,7 +26,7 @@ export const TOOLS: Tool[] = [
       action: (from, to) => ({ do: "zone", use, density, from, to }),
     })),
   ),
-  ...(["farm", "park"] as const).map((name): Tool => ({
+  ...(["farm", "park", "airport", "seaport"] as const).map((name): Tool => ({
     name,
     drag: "area",
     action: (from, to) => ({ do: name, from, to }),

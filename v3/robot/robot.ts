@@ -1,15 +1,8 @@
 // A simple player. It lays a grid of streets with blocks of 6 by 6 tiles between them, and fills it outward from the middle.
 // It only has a `Seat`: the map, prices, and what the city says about itself.
 
-import {
-  type Action,
-  type At,
-  type BuildingType,
-  HEIGHT,
-  type Report,
-  ROAD_KINDS,
-  WIDTH,
-} from "../src/sim";
+import { type Action, type At, HEIGHT, type Report, ROAD_KINDS, WIDTH } from "../src/sim";
+import { PLOTS, type Thing } from "../bench/pen";
 import type { Seat } from "./game";
 import type { Habits, LotUse } from "./habits";
 
@@ -269,15 +262,29 @@ export function robot(seat: Seat, habits: Habits): (now: Report) => Outcome {
     return block;
   }
 
+  /** Side, price and upkeep of a building, or of the land for one runway or pier. */
+  function needs(type: Thing): { size: number; price: number; upkeep: number } {
+    if (type !== "runway" && type !== "pier") return rules.buildings[type];
+    const { do: zone, size } = PLOTS[type];
+    const { price, upkeep } = rules.land[zone];
+    return { size, price: price * size ** 2, upkeep: upkeep * size ** 2 };
+  }
+
   /** Puts a building into a block for services, or beside the water, or into a new block. */
-  function place(type: BuildingType, goal: { x: number; y: number }): boolean {
-    const { size, price } = rules.buildings[type];
+  function place(type: Thing, goal: { x: number; y: number }): boolean {
+    const { size, price } = needs(type);
+    const plan = ([x, y]: At): Action =>
+      type === "runway" || type === "pier"
+        ? { do: PLOTS[type].do, from: [x, y], to: [x + size - 1, y + size - 1] }
+        : { do: "build", type, at: [x, y] };
     if (!canPay(price)) return false;
     const spotIn = (block: Block): At | null => {
       const [x, y] = interior(block).from;
       for (let n = 0; n < (BLOCK - size) ** 2; n++) {
         const at: At = [x + (n % (BLOCK - size)), y + Math.floor(n / (BLOCK - size))];
-        if (seat.quote({ do: "build", type, at }).ok) return at;
+        const { ok, price: asked, fits } = seat.quote(plan(at));
+        // Marked land leaves out what isn't free, and may be too small.
+        if (ok && asked === price && /^\d|^$/.test(fits ?? "")) return at;
       }
       return null;
     };
@@ -289,7 +296,7 @@ export function robot(seat: Seat, habits: Habits): (now: Report) => Outcome {
       .sort(near);
     for (const block of open) {
       const at = spotIn(block);
-      if (at) return act({ do: "build", type, at });
+      if (at) return act(plan(at));
     }
     if (type === "pump" || type === "pier") {
       const shore = good.filter((b) => !used.has(b) && spotIn(b)).sort(near)[0];
@@ -298,11 +305,11 @@ export function robot(seat: Seat, habits: Habits): (now: Report) => Outcome {
       if (!canPay(price + priceOf(sides.map((side) => roadFor(side))))) return false;
       used.set(shore, "service");
       pave(sides);
-      return act({ do: "build", type, at: spotIn(shore)! });
+      return act(plan(spotIn(shore)!));
     }
     const block = take("service", goal);
     const at = block && spotIn(block);
-    return at ? act({ do: "build", type, at }) : false;
+    return at ? act(plan(at)) : false;
   }
 
   // ---- What the city asks for
@@ -363,11 +370,11 @@ export function robot(seat: Seat, habits: Habits): (now: Report) => Outcome {
   }
 
   function businesses(now: Report) {
-    for (const [type, each] of Object.entries(habits.businesses) as [BuildingType, number][]) {
+    for (const [type, each] of Object.entries(habits.businesses) as [Thing, number][]) {
       const kind = type.startsWith("stadium") ? "stadium" : (type as "runway" | "pier");
       const { serves } = rules.business.sizes[type as keyof typeof rules.business.sizes];
       const has = now.businesses[kind].can / serves;
-      const upkeep = rules.buildings[type].upkeep / 12;
+      const upkeep = needs(type).upkeep / 12;
       if (now.people >= each * (has + 1) && now.budget.net > upkeep + STILL_EARNS)
         place(type, kind === "stadium" ? middle : worksMiddle);
     }
