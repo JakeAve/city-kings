@@ -1,7 +1,8 @@
 import type { Rules } from "../balance";
-import { type City, DENSITIES, density, Use } from "./city";
+import { around, type City, DENSITIES, density, SIZE, Use, xOf, yOf } from "./city";
+import { spread } from "./fields";
 import type { Check, Need } from "./growth";
-import type { WorkProblem } from "./trips";
+import { sizeOf, type Traffic, type WorkProblem } from "./trips";
 
 // Rounded so that a number that isn't enough never looks enough.
 const down = (n: number) => `${Math.floor(n * 10 + 1e-6) / 10}`;
@@ -78,4 +79,21 @@ export function nextSize(
     return `It is as big as ${name} land allows${more}`;
   }
   return `Level ${next} needs ${words[failed.need](failed.has, failed.needs)}`;
+}
+
+/** Where the people live who find no Shop, as a sentence, or null if there are none. */
+export function shoplessWords(city: City, rules: Rules, { shopless }: Traffic): string | null {
+  const reach = rules.trips.shoplessNear;
+  const people = Float32Array.from({ length: SIZE }, (_, i) =>
+    shopless[i] ? shopless[i]! * sizeOf(city, rules, i) : 0,
+  );
+  const near = spread(people, reach);
+  let best = -1;
+  // On a home, or it could be a place between two towns.
+  for (let i = 0; i < SIZE; i++) if (people[i] && (best < 0 || near[i]! > near[best]!)) best = i;
+  if (best < 0) return null;
+  let there = 0;
+  around(best, reach, (i) => void (there += people[i]!));
+  const isMost = there > people.reduce((sum, n) => sum + n, 0) / 2;
+  return `${isMost ? "Most" : "Many"} people without a Shop in reach live around ${xOf(best)}, ${yOf(best)}`;
 }

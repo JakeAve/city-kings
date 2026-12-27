@@ -51,6 +51,8 @@ const [NONE, MOST]: Color[] = [
   [245, 240, 225],
   [150, 0, 40],
 ];
+/** Where a layer has nothing to say, so that it never looks like 0. */
+const NOTHING: Color = [150, 160, 165];
 /** Pixels a tile, from which letters fit. */
 const LETTERS_FROM = 14;
 
@@ -87,7 +89,13 @@ function colorOf(city: City, i: number): Color {
 }
 
 /** The highest value of a layer, or 1 for shares. */
-export const topOf = (layer: Float32Array) => layer.reduce((most, n) => Math.max(most, n), 1);
+export const topOf = (layer: Float32Array) => layer.reduce((most, n) => (n > most ? n : most), 1);
+
+function heatOf(city: City, i: number, value: number, top: number): Color {
+  if (!(value > 0) && city.ground[i] === Ground.Water) return WATER;
+  if (Number.isNaN(value)) return NOTHING;
+  return mix(NONE!, MOST!, Math.min(1, Math.max(0, value / top)));
+}
 
 const small = () => new OffscreenCanvas(WIDTH, HEIGHT);
 
@@ -97,12 +105,7 @@ export function paint(city: City, layer: Float32Array | null): OffscreenCanvas {
   const image = new ImageData(WIDTH, HEIGHT);
   const top = layer ? topOf(layer) : 1;
   for (let i = 0; i < SIZE; i++) {
-    const color = layer
-      ? layer[i]! > 0 || city.ground[i] !== Ground.Water
-        ? mix(NONE!, MOST!, Math.min(1, Math.max(0, layer[i]! / top)))
-        : WATER
-      : colorOf(city, i);
-    image.data.set([...color, 255], i * 4);
+    image.data.set([...(layer ? heatOf(city, i, layer[i]!, top) : colorOf(city, i)), 255], i * 4);
   }
   canvas.getContext("2d")!.putImageData(image, 0, 0);
   return canvas;

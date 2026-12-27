@@ -109,7 +109,7 @@ test("no tool changes a heritage site, also when it is empty", () => {
   expect(act(city, mark(true)).why).toContain("no homes, Shops or Works");
 });
 
-test("a mark can be undone later, but not onto a building that has grown", () => {
+test("a mark can be undone later, and undoing its end brings a building back to the size it kept", () => {
   const city = town();
   act(city, mark(true));
   pass(city, 3);
@@ -121,7 +121,11 @@ test("a mark can be undone later, but not onto a building that has grown", () =>
   act(city, mark(false));
   expect(act(city, { do: "undo" }).ok).toBe(true);
   expect(sizes(city)).toEqual(kept);
+  const before = city.heritage.slice();
   act(city, mark(false));
   pass(city, 30);
-  expect(act(city, { do: "undo" }).why).toContain("has changed at");
+  expect(city.level.some((level, i) => before[i]! && level > before[i]!)).toBe(true);
+  expect(act(city, { do: "undo" }).ok).toBe(true);
+  expect(sizes(city)).toEqual(kept);
+  expect(city.level.some((level, i) => before[i]! && level > before[i]!)).toBe(false);
 });

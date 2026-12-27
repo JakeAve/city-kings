@@ -1,17 +1,22 @@
 import type { Rules } from "../balance";
-import { type City, SIZE, type Trip, Use, xOf, yOf } from "./city";
+import type { Action } from "./act";
+import { type City, density, SIZE, type Trip, Use, xOf, yOf } from "./city";
+import { isLot } from "./growth";
 import { type Plan, refuse } from "./plan";
+import { groupsOf } from "./sites";
 import { WEEKS_A_MONTH } from "./step";
+import { lookForWork, sizeOf } from "./trips";
+import { changed, layoutOf } from "./world";
 
 /** Bytes that describe one thing together, so they come back together. */
 const SURFACE = ["use", "kind", "level", "income", "natural"];
-/** These change every week, also on empty lots, so a change in them doesn't matter. */
-const DRIFTS = ["income", "natural"];
+/** These change by themselves every week. Everything else is as the last action left it. */
+const DRIFTS = ["level", "income", "natural"];
 
 /** Tiles of one of the city's arrays. */
 interface Patch {
   name: string;
-  tiles: number[];
+  tiles: Uint16Array;
   before: Uint8Array;
   after: Uint8Array;
 }
@@ -24,6 +29,7 @@ interface List {
 type Trips = Record<"work" | "shop", Map<number, Trip>>;
 /** What one action changed. */
 interface Entry {
+  action: Action;
   week: number;
   /** Funds before and after it. */
   funds: [number, number];
@@ -34,6 +40,17 @@ interface Entry {
   lists: List[];
   /** Trips that ended because of it. */
   trips: Trips;
+}
+/** What undo takes back. */
+export interface Undoes {
+  action: Action;
+  /** Weeks since then. */
+  weeks: number;
+  /** What was built on the land since, and goes with it: homes, Shops and Works, and the people in them. */
+  lots: number;
+  people: number;
+  /** Dollars of upkeep for what comes back, as if it had been there all the time. It is in the price. */
+  owed: number;
 }
 
 // Never saved: an opened city has nothing to undo. Not part of the caches in `world.ts`, which may be forgotten any time.
@@ -53,7 +70,12 @@ const isSame = (a: unknown[], b: unknown[]) =>
 const words = (bytes: Uint8Array) => new Uint32Array(bytes.buffer, bytes.byteOffset, SIZE / 4);
 
 /** Call it before an action, and what it gives after the action. That remembers what the action changed. */
-export function watch(city: City, { price, upkeep }: Plan, rules: Rules): () => void {
+export function watch(
+  city: City,
+  action: Action,
+  { price, upkeep }: Plan,
+  rules: Rules,
+): () => void {
   const { funds } = city;
   const arrays = new Map([...arraysOf(city)].map(([name, bytes]) => [name, bytes.slice()]));
   const lists = new Map([...listsOf(city)].map(([name, list]) => [name, [...list]]));
@@ -63,6 +85,7 @@ export function watch(city: City, { price, upkeep }: Plan, rules: Rules): () => 
 
   return () => {
     const entry: Entry = {
+      action,
       week: city.week,
       funds: [funds, city.funds],
       price,
@@ -82,9 +105,11 @@ export function watch(city: City, { price, upkeep }: Plan, rules: Rules): () => 
       return tiles;
     };
     const now = new Map(arraysOf(city));
-    const surface = [...new Set(SURFACE.flatMap((name) => differs(name, now.get(name)!)))];
+    const surface = Uint16Array.from(
+      new Set(SURFACE.flatMap((name) => differs(name, now.get(name)!))),
+    );
     for (const [name, bytes] of now) {
-      const tiles = SURFACE.includes(name) ? surface : differs(name, bytes);
+      const tiles = SURFACE.includes(name) ? surface : Uint16Array.from(differs(name, bytes));
       if (!tiles.length) continue;
       const pick = (from: Uint8Array) => Uint8Array.from(tiles, (i) => from[i]!);
       entry.patches.push({ name, tiles, before: pick(arrays.get(name)!), after: pick(bytes) });
@@ -101,33 +126,18 @@ export function watch(city: City, { price, upkeep }: Plan, rules: Rules): () => 
     const history = histories.get(city) ?? [];
     histories.set(city, history);
     // People have found other ways since, so older trips only take up memory.
-    for (const old of history)
-      if (old.week !== city.week) old.trips = { work: new Map(), shop: new Map() };
+    if (history.length && history.at(-1)!.week !== city.week)
+      for (const { trips } of history) for (const old of Object.values(trips)) old.clear();
     history.push(entry);
-    if (history.length > rules.undo.most) history.shift();
+    while (history.length > rules.undo.most || history[0]!.week < city.week - rules.undo.weeks)
+      history.shift();
   };
 }
 
-const isGround = ({ name }: Patch) => name === "ground";
-/** The action only took things away. A stop is one bit of its byte. */
-const onlyCleared = ({ patches, lists }: Entry) =>
-  !patches.some(isGround) &&
-  patches.every(({ name, before, after }) =>
-    after.every((n, k) => n === before[k] || n === 0 || (name === "stops" && !(n & ~before[k]!))),
-  ) &&
-  lists.every(({ before, after }) => after.every((each) => before.includes(each)));
-
-/** The action only marked land on which nothing has been built. */
-const onlyMarked = ({ patches, lists }: Entry) =>
-  !lists.length &&
-  patches.every(({ name, after }) => {
-    if (name === "use") return after.every((use) => use >= Use.Homes && use <= Use.Farm);
-    // Making a site heritage has no price, so it can always be taken back.
-    if (name === "heritage") return true;
-    return name === "level" ? after.every((level) => level === 0) : SURFACE.includes(name);
-  });
-
-/** Takes back the last action that changed the map. */
+/**
+ * Takes back the last action that changed the map. The newest goes first, so what the player made is again exactly as it was
+ * before, and that was a sound city. Only what people did since has to be made to fit.
+ */
 export function planUndo(city: City, rules: Rules): Plan {
   const history = histories.get(city);
   const last = history?.at(-1);
@@ -136,49 +146,65 @@ export function planUndo(city: City, rules: Rules): Plan {
   if (weeks > rules.undo.weeks) return refuse("The last change was too long ago to undo");
 
   const bytes = new Map(arraysOf(city));
-  for (const { name, tiles, before, after } of last.patches) {
+  for (const { name, tiles, after } of last.patches) {
     if (DRIFTS.includes(name)) continue;
-    // A building that has grown since it was ordinary again is too big for the size it kept.
-    const grew = (i: number, kept: number) => name === "heritage" && kept && city.level[i]! > kept;
-    const at = tiles.find((i, k) => bytes.get(name)![i] !== after[k] || grew(i, before[k]!));
+    const at = tiles.find((i, k) => bytes.get(name)![i] !== after[k]);
     if (at !== undefined)
       return refuse(`The city has changed at ${xOf(at)}, ${yOf(at)} since, so it can't be undone`);
   }
   const lists = new Map(listsOf(city));
-  for (const { name, before, after } of last.lists)
-    if (after.some((each) => !before.includes(each) && !lists.get(name)!.includes(each)))
-      return refuse("What was built is gone, so it can't be undone");
+  if (last.lists.some(({ name, after }) => !isSame(lists.get(name)!, after)))
+    return refuse("What was built is gone, so it can't be undone");
 
-  // A plant that ran for a week let homes grow, and they stay. With its price back it would have been free.
-  const isCleared = onlyCleared(last);
-  if (weeks && !isCleared && !onlyMarked(last))
-    return refuse(
-      last.patches.some(isGround)
-        ? "The ground has been like this for a week or more. Dredge it or fill it again"
-        : "It has been in use for a week or more, so it can only be cleared",
-    );
-  // What was cleared comes back as if it had been there all the time, so its upkeep is still owed.
-  const owed = isCleared ? (Math.max(0, -last.upkeep) * weeks) / (12 * WEEKS_A_MONTH) : 0;
+  const use = last.patches.find(({ name }) => name === "use");
+  /** The land gets another use, so what stands on it goes. Otherwise only its density changes. */
+  const turns = (k: number) => use!.before[k] !== use!.after[k];
+  const built = [...(use?.tiles ?? [])].filter(
+    (i, k) => turns(k) && city.level[i] && isLot(city.use[i]),
+  );
+  const people = built
+    .filter((i) => city.use[i] === Use.Homes)
+    .reduce((sum, i) => sum + sizeOf(city, rules, i), 0);
+  // What comes back is as if it had been there all the time, so its upkeep is still owed.
+  const owed = (Math.max(0, -last.upkeep) * weeks) / (12 * WEEKS_A_MONTH);
 
   return {
     price: owed - last.price,
     upkeep: 0 - last.upkeep,
     why: null,
+    undoes: { action: last.action, weeks, lots: built.length, people, owed },
     apply: () => {
       history.pop();
       for (const { name, tiles, before } of last.patches)
-        tiles.forEach((i, k) => (bytes.get(name)![i] = before[k]!));
-      for (const { name, before, after } of last.lists) {
+        tiles.forEach((i, k) => {
+          if (!DRIFTS.includes(name) || turns(k)) bytes.get(name)![i] = before[k]!;
+        });
+      for (const { name, before } of last.lists) {
         const now = lists.get(name)!;
-        const others = now.filter((each) => !before.includes(each) && !after.includes(each));
-        const old = before.filter((each) => now.includes(each) || !after.includes(each));
-        now.splice(0, now.length, ...old, ...others);
+        now.splice(0, now.length, ...before);
       }
-      if (weeks) return;
+      if (weeks) return settleIn(city, rules, last);
       for (const kind of ["work", "shop"] as const)
         for (const [key, trip] of last.trips[kind]) city[kind].set(key, trip);
       // Adding and taking off a price can leave a tiny part of a cent.
       if (city.funds === last.funds[1] - (owed - last.price)) city.funds = last.funds[0];
     },
   };
+}
+
+/** Buildings and people since the action fit what the land is again. */
+function settleIn(city: City, rules: Rules, { patches }: Entry) {
+  for (const { name, tiles } of patches)
+    for (const i of tiles) {
+      if (name === "heritage" && city.heritage[i])
+        city.level[i] = Math.min(city.level[i]!, city.heritage[i]!);
+      if (name === "kind" && isLot(city.use[i]))
+        city.level[i] = Math.min(city.level[i]!, rules.land[density(city, i)].top);
+    }
+  // A farm is worked as a whole, and this may have put two parts together.
+  for (const farm of groupsOf((i) => city.use[i] === Use.Farm))
+    if (farm.some((i) => city.level[i])) for (const i of farm) city.level[i] = 1;
+  // People who are back, have less room or lost their job with this don't wait a week to look for work and Shops.
+  changed(city, "map");
+  lookForWork(city, rules, layoutOf(city), true);
 }
