@@ -1,4 +1,5 @@
 import { expect, test } from "vite-plus/test";
+import { build, type LotKind } from "../../bench/pen";
 import { QUICK } from "../../bench/quick";
 import { act, newCity, step, Use } from "./index";
 
@@ -33,4 +34,30 @@ test("Shops and Works that nobody would come to stay empty, instead of opening a
   expect(open).toBeGreaterThan(0);
   expect(open).toBeLessThan(lots.length / 2);
   expect(opened / lots.length).toBeLessThan(0.1);
+});
+
+test("most Shops land in a mixed town is built, and its Shops don't open and close again and again", () => {
+  const blocks = ["HHSW", "SWHH", "HHSW", "SWHH"];
+  const lot = { H: ["homes", "medium"], S: ["shops", "medium"], W: ["works", "medium"] } as const;
+  const city = build(
+    "Test",
+    (pen) => {
+      pen.grid(20, 20, 4, 4, (x, y): LotKind => lot[blocks[y]![x] as keyof typeof lot]);
+      pen.put("gas", 30, 50);
+      for (const x of [26, 36, 40, 44]) pen.put("tower", x, 50);
+    },
+    3,
+    QUICK,
+  );
+  for (let week = 0; week < 50; week++) step(city);
+  const shops = [...city.use.keys()].filter((i) => city.use[i] === Use.Shops);
+  const closed = new Map<number, number>();
+  for (let week = 0; week < 60; week++) {
+    const before = city.level.slice();
+    step(city);
+    for (const i of shops) if (before[i] && !city.level[i]) closed.set(i, (closed.get(i) ?? 0) + 1);
+  }
+  // It was 68% when a Shop needed people without one, because the first Shops served everybody.
+  expect(shops.filter((i) => city.level[i]).length / shops.length).toBeGreaterThan(0.75);
+  expect(Math.max(0, ...closed.values())).toBeLessThan(3);
 });

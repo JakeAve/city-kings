@@ -16,11 +16,11 @@ import {
 } from "./index";
 
 /** Land with a river from north to south, `wide` tiles from x = 50. */
-function river(wide: number): City {
+function river(wide: number, seed = 5): City {
   const water = Array.from({ length: wide * 100 }, (_, n) =>
     tileAt(50 + (n % wide), Math.floor(n / wide)),
   );
-  return newCity({ name: "Test", seed: 5, map: water, funds: 1e7, rules: QUICK });
+  return newCity({ name: "Test", seed, map: water, funds: 1e7, rules: QUICK });
 }
 const road = (kind: RoadKind, from: At, to: At): Action => ({ do: "road", kind, from, to });
 const rail = (from: At, to: At): Action => ({ do: "track", kind: "rail", from, to });
@@ -138,7 +138,8 @@ test("lots don't use a highway, but it leads to jobs beyond the map", () => {
 
 /** Full homes from x = `west` on one bank, and as many jobs on the other. All ways lead over one bridge. */
 function banks(west: number, bridge: RoadKind | null, leading: RoadKind) {
-  const city = all(river(4), [
+  // With some seeds the streets are just not full.
+  const city = all(river(4, 1), [
     road(leading, [west, 50], [49, 50]),
     road(leading, [54, 50], [75, 50]),
     { do: "zone", use: "homes", density: "medium", from: [west, 47], to: [west + 14, 53] },

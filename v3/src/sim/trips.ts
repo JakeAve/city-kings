@@ -17,6 +17,7 @@ import {
   FAR,
   isOpen,
   Layer,
+  layerOf,
   type Links,
   node,
   Places,
@@ -80,12 +81,6 @@ export function linkFeet(city: City, rules: Rules, links: Links) {
 /** People of a home without a car. Whole people, so that sums don't depend on their order. */
 export const withoutCar = (city: City, rules: Rules, i: number, people: number) =>
   Math.round(people * rules.trips.noCar[incomeOf(city, i)]);
-function livesAt(city: City, rules: Rules, { streets }: Pick<Layout, "streets">) {
-  const all = new Float64Array(SIZE);
-  for (const i of streets.lots)
-    if (city.use[i] === Use.Homes) all[streets.door[i]!]! += sizeOf(city, rules, i);
-  return all;
-}
 const shoppersOf = (rules: Rules, people: number) => Math.round(people * rules.trips.shoppers);
 
 /** After the map changed: people whose way is gone have to look again, the others keep their jobs. */
@@ -127,12 +122,15 @@ interface Room {
 function jobsByDoor(city: City, rules: Rules, { streets, firms }: Layout) {
   const jobs = new Float64Array(SIZE);
   const counters = new Float64Array(SIZE);
+  const homes = new Float64Array(SIZE);
   let [people, shopJobs] = [0, 0];
   for (const i of streets.lots) {
     const size = sizeOf(city, rules, i);
     const door = streets.door[i]!;
-    if (city.use[i] === Use.Homes) people += size;
-    else jobs[door]! += size;
+    if (city.use[i] === Use.Homes) {
+      people += size;
+      homes[door]! += size;
+    } else jobs[door]! += size;
     if (city.use[i] === Use.Shops && !city.office[i]) {
       counters[door]! += size;
       shopJobs += size;
@@ -140,7 +138,7 @@ function jobsByDoor(city: City, rules: Rules, { streets, firms }: Layout) {
   }
   const lotJobs = jobs.slice();
   for (const firm of firms) jobs[firm.door]! += firm.jobs;
-  return { jobs, lotJobs, counters, people, shopJobs };
+  return { jobs, lotJobs, counters, homes, people, shopJobs };
 }
 
 export function roomOf(city: City, rules: Rules, layout: Layout): Room {
@@ -277,10 +275,8 @@ export function hire(
   return true;
 }
 
-type Kind = "work" | "shop";
-
 /**
- * People who would come to the first Shop or workplace on a street, as far as `enough`: those who found nothing, those
+ * People who would come to work at the first Shop or workplace on a street, as far as `enough`: those without a job, those
  * who now take longer, and those who would move in for a job. Without this, such a lot opens, stays empty and closes, again and again.
  */
 export function wouldCome(
@@ -288,64 +284,72 @@ export function wouldCome(
   rules: Rules,
   { net, streets }: Layout,
   traffic: Traffic,
-  kind: Kind,
   street: number,
   enough: number,
   /** By node: people who would move in if there were a job for them. */
   waiting: () => Map<number, number>,
 ): number {
-  const { wanting, comers } = traffic;
-  const known = comers[kind].get(street);
+  const known = traffic.comers.get(street);
   if (known !== undefined) return known;
-  const trips = (wanting[kind] ??= tripsByStreet(city, streets, kind));
-  // Only the first Shops of a city trust in people to come. Later ones would take the jobs, and wait for shoppers in vain.
-  const part = kind === "work" ? 1 : traffic.shopJobs ? 0 : rules.trips.shoppers;
-  const minutes = kind === "work" ? rules.trips.workMinutes : rules.trips.shopMinutes;
+  const trips = (traffic.wanting ??= tripsByStreet(city, streets));
   const door = node(Layer.Foot, street);
   let count = 0;
   for (const hasCar of [true, false])
-    count += comersTo(net, door, hasCar, minutes * MINUTE, enough - count, (at, time) => {
-      let sum = hasCar && part ? (waiting().get(at) ?? 0) * part : 0;
-      for (const { left, routes } of trips.get(tripKey(at, hasCar)) ?? []) {
-        sum += left;
-        for (const route of routes) if (route.time > time + MINUTE) sum += route.count;
-      }
-      return sum;
-    });
-  comers[kind].set(street, count);
+    count += comersTo(
+      net,
+      door,
+      hasCar,
+      rules.trips.workMinutes * MINUTE,
+      enough - count,
+      (at, time) => {
+        let sum = hasCar ? (waiting().get(at) ?? 0) : 0;
+        for (const { left, routes } of trips.get(tripKey(at, hasCar)) ?? []) {
+          sum += left;
+          for (const route of routes) if (route.time > time + MINUTE) sum += route.count;
+        }
+        return sum;
+      },
+    );
+  traffic.comers.set(street, count);
   return count;
 }
 
-/** Shoppers who live in reach of a street, for each Shops job in reach, with `more` jobs added. */
-export function marketAt(
+/**
+ * Shoppers who live in reach of a street by car, for each Shops job in reach, with `more` jobs added. It also counts those
+ * who shop elsewhere now. The first Shops of a city count on people who would move in for a job too, or both would wait for
+ * each other.
+ */
+export function shoppersNear(
   rules: Rules,
   { net }: Layout,
   traffic: Traffic,
   street: number,
   more: number,
+  /** By node: people who would move in if there were a job for them. */
+  waiting?: () => Map<number, number>,
 ): number {
-  let known = traffic.markets.get(street);
-  if (!known) {
-    const [door, limit] = [node(Layer.Foot, street), Math.round(rules.trips.shopMinutes * MINUTE)];
-    known = { people: 0, jobs: 0 };
-    const found = known;
-    comersTo(net, door, true, limit, Infinity, (at) => {
-      if (at < SIZE) {
-        found.people += traffic.livesAt[at]!;
-        found.jobs += traffic.countersAt[at]!;
-      }
+  let near = traffic.near.get(street);
+  if (!near) {
+    let [people, jobs] = [0, 0];
+    const later = traffic.shopJobs ? undefined : waiting?.();
+    const door = node(Layer.Foot, street);
+    comersTo(net, door, true, rules.trips.shopMinutes * MINUTE, Infinity, (at) => {
+      if (layerOf(at) !== Layer.Foot) return 0;
+      people += traffic.livesAt[tileOf(at)]! + (later?.get(at) ?? 0);
+      jobs += traffic.countersAt[tileOf(at)]!;
       return 0;
     });
-    traffic.markets.set(street, known);
+    near = { shoppers: people * rules.trips.shoppers, jobs };
+    traffic.near.set(street, near);
   }
-  const jobs = known.jobs + more;
-  return jobs ? (known.people * rules.trips.shoppers) / jobs : 0;
+  const jobs = near.jobs + more;
+  return jobs ? near.shoppers / jobs : 0;
 }
 
 /** By the `tripKey` of the node where they start. */
-function tripsByStreet(city: City, streets: Layout["streets"], kind: Kind) {
+function tripsByStreet(city: City, streets: Layout["streets"]) {
   const all = new Map<number, Trip[]>();
-  for (const [key, trip] of city[kind]) {
+  for (const [key, trip] of city.work) {
     const hasCar = key % 2 === 0;
     const at = tripKey(node(Layer.Foot, streets.door[key >> 1]!), hasCar);
     const trips = all.get(at);
@@ -355,11 +359,12 @@ function tripsByStreet(city: City, streets: Layout["streets"], kind: Kind) {
   return all;
 }
 
-/** What `wouldCome` found so far. A week starts without it, so that what happens never depends on who asked before. */
+/** What `wouldCome` and `shoppersNear` found so far. A week starts without it, so that what happens never depends on who asked before. */
 export function forgetComers(traffic: Traffic) {
-  traffic.wanting = {};
+  traffic.wanting = undefined;
   traffic.waiting = undefined;
-  traffic.comers = { work: new Map(), shop: new Map() };
+  traffic.comers = new Map();
+  traffic.near = new Map();
 }
 
 export interface Traffic {
@@ -380,15 +385,17 @@ export interface Traffic {
   /** By street, where a search found fewer jobs than it wanted: how many. Jobs only get fewer while homes grow, so nobody looks again. */
   tooFew: Map<number, number>;
   /** For `wouldCome`: the trips from each street, who waits for a job, and what it found. All are filled when somebody asks. */
-  wanting: Partial<Record<Kind, Map<number, Trip[]>>>;
+  wanting?: Map<number, Trip[]>;
   waiting?: Map<number, number>;
-  comers: Record<Kind, Map<number, number>>;
+  comers: Map<number, number>;
+  /** For `shoppersNear`: the shoppers and Shops jobs in reach of a street. */
+  near: Map<number, { shoppers: number; jobs: number }>;
   /** By street: all jobs, those in Shops, Works and farms, and those in Shops. */
   jobsAt: Float64Array;
   lotJobsAt: Float64Array;
   countersAt: Float64Array;
+  /** By street: people who live at it. */
   livesAt: Float64Array;
-  markets: Map<number, { people: number; jobs: number }>;
   shoppers: Float64Array;
   /** People a day by the way they go to work. Someone can use more than one. */
   riders: { train: number; bus: number; ferry: number };
@@ -405,7 +412,7 @@ const uses = (path: number[], ride: Ride) => path.some((at) => rideAt(at) === ri
 
 export function countTrips(city: City, rules: Rules, layout: Layout): Traffic {
   const { streets } = layout;
-  const { jobs, lotJobs, counters, people, shopJobs } = jobsByDoor(city, rules, layout);
+  const { jobs, lotJobs, counters, homes, people, shopJobs } = jobsByDoor(city, rules, layout);
   const { work: openPlaces, shop: openShops } = roomOf(city, rules, layout);
   const traffic: Traffic = {
     people,
@@ -423,13 +430,12 @@ export function countTrips(city: City, rules: Rules, layout: Layout): Traffic {
     openPlaces,
     openShops,
     tooFew: new Map(),
-    wanting: {},
-    comers: { work: new Map(), shop: new Map() },
+    comers: new Map(),
+    near: new Map(),
     jobsAt: jobs,
     lotJobsAt: lotJobs,
     countersAt: counters,
-    livesAt: livesAt(city, rules, layout),
-    markets: new Map(),
+    livesAt: homes,
     shoppers: new Float64Array(SIZE),
     riders: { train: 0, bus: 0, ferry: 0 },
     fares: 0,

@@ -20,14 +20,17 @@ export const growth = {
   /** A home grows only if fewer than `joblessGrow` find no job, and shrinks when more than `joblessLeave` do. */
   joblessGrow: 0.25,
   joblessLeave: 0.45,
-  /** Shops and Works grow when this full of workers and shoppers, and shrink when emptier than the second pair. */
+  /** Shops and Works grow when this part of their jobs is taken, and shrink when less than the second is. */
   workersGrow: 0.85,
-  shoppersGrow: 0.5,
   workersLeave: 0.5,
-  shoppersLeave: 0.25,
-  marketOpen: 0.6,
-  marketGrow: 1.4,
-  marketLeave: 0.4,
+  /**
+   * Shoppers who live in reach for each Shops job in reach, also when they shop elsewhere now, or the first Shops would
+   * serve everybody and keep the others from opening. An empty Shop opens and an open one grows if there are this many with
+   * its new jobs, and it shrinks below the last.
+   */
+  shoppersOpen: 0.6,
+  shoppersGrow: 0.8,
+  shoppersLeave: 0.4,
   /** From this level on a lot needs fire cover, and from the other a paved road. */
   fireFrom: 4,
   fireCover: 0.3,
