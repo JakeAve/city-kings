@@ -7,7 +7,11 @@ export function words(name: string): string {
 }
 export const number = (n: number) =>
   n.toLocaleString("en-US", { maximumFractionDigits: Math.abs(n) < 100 ? 2 : 0 });
-export const dollars = (n: number) => `${n < 0 ? "−" : ""}$${number(Math.abs(n))}`;
+/** Cents have two places: $0.50. */
+export const dollars = (n: number) => {
+  const text = number(Math.abs(n));
+  return `${n < 0 ? "−" : ""}$${/\.\d$/.test(text) ? `${text}0` : text}`;
+};
 export const signed = (n: number) => (n < 0 ? "" : "+") + dollars(n);
 
 /** The money a month, and when it runs out or a debt is paid back. */

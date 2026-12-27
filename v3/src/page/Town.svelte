@@ -6,7 +6,6 @@
     heldBack,
     layers,
     type Quote,
-    quote,
     report,
     type Taxes,
     type Tool,
@@ -18,6 +17,7 @@
   import Budget from "./Budget.svelte";
   import Map from "./Map.svelte";
   import Rules from "./Rules.svelte";
+  import Setting from "./Setting.svelte";
   import Tree from "./Tree.svelte";
   import { dollars, number, outlook, signed, words } from "./words";
 
@@ -39,9 +39,12 @@
   const city = $derived((void game.turn, { ...game.city }));
   const now = $derived((void game.turn, report(game.city)));
   const tile = $derived((void game.turn, chosen === null ? null : explain(game.city, chosen)));
-  const reasons = $derived(
-    Object.entries(now.heldBack).sort((a, b) => b[1] - a[1]) as [Reason, number][],
-  );
+  const reasons = $derived.by(() => {
+    // The one on the map stays in the list when its last lot is gone.
+    const shown = layer.startsWith(WAITS) ? { [layer.slice(WAITS.length)]: 0 } : {};
+    const all = Object.entries({ ...shown, ...now.heldBack }) as [Reason, number][];
+    return all.sort((a, b) => b[1] - a[1]);
+  });
   const heat = $derived.by(() => {
     void game.turn;
     if (layer.startsWith(WAITS)) return heldBack(game.city, layer.slice(WAITS.length) as Reason);
@@ -56,7 +59,8 @@
     return `Year ${year}, month ${month}, week ${(city.week % WEEKS_A_MONTH) + 1}`;
   });
   const costs = ({ ok, price, upkeep, why, fits, net }: Quote) => {
-    if (ok && net !== undefined) return `the city then has ${signed(net)} a month`;
+    if (ok && net !== undefined)
+      return `the city then has ${signed(net)} a month, before anybody moves`;
     const now = price < 0 ? `${dollars(-price)} back` : `${dollars(price)} now`;
     const main = ok ? `${now}, ${signed(upkeep)} upkeep a month` : why;
     return [main, fits].filter(Boolean).join(". ");
@@ -74,19 +78,6 @@
     if (!event.repeat) undo();
   }
 
-  /** The number a player is typing for a tax, fare or price, and what it would do. */
-  let trial: { name: string; n: number; action: Action } | null = $state.raw(null);
-  const outcome = $derived.by(() => {
-    void game.turn;
-    return trial && quote(game.city, trial.action);
-  });
-  function agree(event: SubmitEvent) {
-    event.preventDefault();
-    if (!trial) return;
-    const answer = game.act(trial.action);
-    done(answer);
-    if (answer.ok) trial = null;
-  }
   async function leave() {
     if (await game.close(false)) return onleave();
     if (!confirm("The latest changes aren't saved. Leave the city anyway?")) return;
@@ -106,25 +97,7 @@
 <svelte:document onvisibilitychange={() => document.hidden && void game.save()} />
 
 {#snippet setting(name: string, value: number, action: (n: number) => Action, step: string)}
-  <form onsubmit={agree}>
-    <label>
-      {name}
-      <input
-        type="number"
-        min="0"
-        {step}
-        value={trial?.name === name ? trial.n : value}
-        oninput={({ currentTarget: { valueAsNumber: n } }) =>
-          (trial = n === value ? null : { name, n, action: action(n) })
-        }
-      />
-    </label>
-    {#if trial?.name === name && outcome}
-      <output>{costs(outcome)}</output>
-      <button disabled={!outcome.ok}>Agree</button>
-      <button type="button" onclick={() => (trial = null)}>Cancel</button>
-    {/if}
-  </form>
+  <Setting {game} {name} {value} {step} {action} say={costs} ondone={done} />
 {/snippet}
 
 <div class="town">
