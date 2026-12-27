@@ -1,5 +1,5 @@
 // How long a week takes on maps of several sizes, full of copies of the metro city, and how much memory it needs.
-//   npx vpx v3/bench/size.ts [120x100,256x256,384x384] [weeks=60]
+//   npx vpx v3/bench/size.ts [120x100,256x256,512x512,1024x1024] [weeks=60]
 
 // @ts-expect-error The repo has no types for Node, which only scripts need.
 import process from "node:process";
