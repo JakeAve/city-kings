@@ -16,6 +16,8 @@ export const trips = {
   spareCounters: 1.1,
   /** The part of the homes that look again each week. */
   lookAgain: 0.25,
+  /** Streets this many minutes apart by car reach about the same jobs, so of those that find too few only one looks in a week. */
+  sameJobs: 2,
   noCar: { low: 0.35, middle: 0.12, high: 0.05 },
   /** A tile on foot along the streets. */
   walk: 150,

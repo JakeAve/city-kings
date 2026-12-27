@@ -41,10 +41,11 @@ const reaches = new WeakMap<Life["traffic"], Partial<Record<Kind, Reach>>>();
 function reachOf(rules: Rules, { net }: Layout, { traffic }: Life, kind: Kind): Reach {
   const known = reaches.get(traffic) ?? {};
   reaches.set(traffic, known);
+  if (known[kind]) return known[kind];
   const places = kind === "work" ? traffic.openPlaces : traffic.openShops;
   const limit = minutesFor(rules, kind) * MINUTE;
   const empty = withTimes(net, net.time);
-  return (known[kind] ??= {
+  return (known[kind] = {
     now: withinReach(net, places, limit, false),
     empty: withinReach(empty, places, limit, false),
     ever: withinReach(empty, places, FAR - 1, false),

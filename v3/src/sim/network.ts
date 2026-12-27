@@ -134,7 +134,11 @@ export function buildNetwork({ links, time, room }: Links, jam: Network["jam"]):
   const compact = { placeOf, nodeAt, first, links: pairs, now: nowOf(nodeAt, time) };
   return { time, now: Uint16Array.from(time), room, load, jam, compact };
 }
-const nowOf = (nodeAt: Int32Array, now: Uint16Array) => Uint16Array.from(nodeAt, (at) => now[at]!);
+function nowOf(nodeAt: Int32Array, now: Uint16Array) {
+  const own = new Uint16Array(nodeAt.length);
+  nodeAt.forEach((at, n) => (own[n] = now[at]!));
+  return own;
+}
 /** The same network with other times to cross each node. */
 export const withTimes = (net: Network, now: Uint16Array): Network => ({
   ...net,
@@ -322,43 +326,76 @@ export interface Found {
   routes: Route[];
   left: number;
 }
-/** Looks outward from `door` for one kind of place or two at once, and gives everyone's routes. It changes nothing. */
+/**
+ * Looks outward from `door` for one kind of place or two at once, and gives everyone's routes. It changes nothing. Most of a
+ * week is spent here, so it has a loop of its own and not that of `explore`: a call for each place would double its time.
+ */
 export function seek({ compact }: Network, door: number, hasCar: boolean, wants: Want[]): Found[] {
   const found = wants.map(({ count }): Found => ({ routes: [], left: count }));
   const open = wants.map(({ places }) => places.open);
-  const isDone = (n: number) => !found[n]!.left || !open[n];
-  const rooms = wants.map(({ places }) => places.room);
-  /** Those who still look, and how far. */
-  let [looking, limit] = [0, NONE];
-  const count = () => {
-    [looking, limit] = [0, NONE];
+  let limit = NONE;
+  /** How far those who still look go. */
+  const lookOn = () => {
+    limit = NONE;
     wants.forEach((want, n) => {
-      if (isDone(n)) return;
-      looking |= 1 << n;
-      limit = Math.max(limit, want.limit);
+      if (found[n]!.left && open[n]) limit = Math.max(limit, want.limit);
     });
   };
-  count();
+  lookOn();
   const start = compact.placeOf[door]!;
-  if (!looking || start < 0) return found;
+  if (limit < 0 || start < 0) return found;
   begin(compact, limit);
-  const [a, b] = [rooms[0]!, rooms[1] ?? rooms[0]!];
-  explore(compact, [start], hasCar, limit, false, (at, time) => {
-    if (time > limit) return true;
-    if (!(a[at]! > 0) && !(b[at]! > 0)) return false;
-    wants.forEach((want, n) => {
-      const room = rooms[n]![at]!;
-      if (room <= 0 || time > want.limit || isDone(n)) return;
+  const { nodeAt, first, links, now } = compact;
+  const [times, from, line, after, heads, tails] = [best, back, queued, following, head, tail];
+  const [a, b] = [wants[0]!.places.room, wants.at(-1)!.places.room];
+  const most = hasCar ? 2 * CAR : CAR;
+
+  const settle = (at: number, time: number) =>
+    wants.forEach(({ places, limit }, n) => {
+      const each = found[n]!;
+      const room = places.room[at]!;
+      if (room <= 0 || time > limit || !each.left || !open[n]) return;
       const path: number[] = [];
-      for (let from = at; from !== NONE; from = back[from]!) path.push(compact.nodeAt[from]!);
-      const going = Math.min(found[n]!.left, room);
-      found[n]!.routes.push({ count: going, time, path: path.reverse() });
-      found[n]!.left -= going;
+      for (let back = at; back !== NONE; back = from[back]!) path.push(nodeAt[back]!);
+      const count = Math.min(each.left, room);
+      each.routes.push({ count, time, path: path.reverse() });
+      each.left -= count;
       open[n]! -= room;
     });
-    count();
-    return !looking;
-  });
+
+  times[start] = 0;
+  from[start] = NONE;
+  line[0] = start;
+  after[0] = NONE;
+  heads[0] = tails[0] = 0;
+  let size = 1;
+  for (let time = 0; time <= limit; time++)
+    for (let entry = heads[time]!; entry !== NONE; entry = after[entry]!) {
+      const at = line[entry]!;
+      if (times[at] !== time) continue;
+      if (a[at]! > 0 || b[at]! > 0) {
+        settle(at, time);
+        lookOn();
+        if (time > limit) break;
+      }
+      const leaves = time + now[at]!;
+      if (leaves > limit) continue;
+      for (let e = first[at]!, end = first[at + 1]!; e < end; e += 2) {
+        const cost = links[e + 1]!;
+        if (cost >= most) continue;
+        const other = links[e]!;
+        const arrives = leaves + (cost & (CAR - 1));
+        if (arrives > limit || arrives >= times[other]!) continue;
+        times[other] = arrives;
+        from[other] = at;
+        line[size] = other;
+        after[size] = NONE;
+        if (heads[arrives] === NONE) heads[arrives] = size;
+        else after[tails[arrives]!] = size;
+        tails[arrives] = size++;
+      }
+    }
+  for (let entry = 0; entry < size; entry++) times[line[entry]!] = FAR;
   return found;
 }
 
