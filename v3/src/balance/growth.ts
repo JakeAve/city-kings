@@ -4,7 +4,7 @@ export const growth = {
     homes: [0, 20, 50, 75, 95, 110],
     shops: [0, 10, 30, 60, 80, 95],
     /** A lot on Shops land that opens where shoppers are missing. */
-    offices: [0, 100, 110, 125, 140, 155],
+    offices: [0, 100, 125, 150, 165, 180],
     works: [0, 15, 45, 65, 75, 85],
   },
   worksScore: 80,
