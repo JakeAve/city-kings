@@ -21,5 +21,8 @@ export const buildings = {
   stadium2: { size: 4, price: 4_500, upkeep: 340, pollution: 0 },
   stadium3: { size: 6, price: 9_600, upkeep: 700, pollution: 0 },
 };
-/** Pumps and piers need water within this many tiles. */
-export const shore = { reach: 3 };
+/**
+ * Pumps and piers need water within `reach` tiles. For a pump or a dam it is one piece of at least `least` tiles, as all
+ * water of a new map is, so that a hole in the ground is no river.
+ */
+export const shore = { reach: 3, least: 20 };
