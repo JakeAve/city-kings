@@ -1,6 +1,19 @@
 import { expect, test } from "vite-plus/test";
 import { QUICK } from "../../bench/quick";
-import { act, type City, newCity, pack, report, step, unpack, Use, xOf, yOf } from "./index";
+import {
+  act,
+  type City,
+  explain,
+  newCity,
+  pack,
+  report,
+  step,
+  tileAt,
+  unpack,
+  Use,
+  xOf,
+  yOf,
+} from "./index";
 
 /** More land for Shops than the homes can fill, and too few Works for their people. */
 function town(): City {
@@ -27,14 +40,17 @@ test("a lot without shoppers opens as an office, keeps its kind, and a file keep
   const other = town();
   let changes = 0;
   let before = new Map(kindsOf(city));
+  const empty = tileAt(40, 38);
   for (let week = 0; week < 80; week++) {
+    // Both ask who would come to an empty lot, and the other town is never asked.
+    report(city);
+    explain(city, empty);
     step(city);
     step(other);
     const now = new Map(kindsOf(city));
     for (const [i, kind] of now) if (before.has(i) && before.get(i) !== kind) changes++;
     before = now;
   }
-  // Only one of them was looked at all the time.
   expect(pack(city)).toBe(pack(other));
   expect(changes).toBe(0);
   const kinds = [...before.values()];
