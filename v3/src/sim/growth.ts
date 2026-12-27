@@ -1,5 +1,6 @@
 import type { Rules } from "../balance";
 import { type City, density, roll, Use } from "./city";
+import { farm } from "./farms";
 import { rateOf } from "./income";
 import { powerOf } from "./power";
 import { sizeOf } from "./trips";
@@ -164,12 +165,10 @@ export function grow(
   hire: (home: number, newPeople: number) => boolean,
 ) {
   const totals = totalsOf(city, rules, layout, life);
+  farm(city, rules, layout, life);
   for (const i of layout.streets.lots) {
     const [use, level] = [city.use[i], city.level[i]!];
-    if (!isLot(use)) {
-      city.level[i] = 1;
-      continue;
-    }
+    if (!isLot(use)) continue;
     const checks = checksFor(city, rules, layout, life, totals, i, putsUp[i]!);
     if (checks.every((check) => check.ok) && roll(city) < rules.growth.grow) {
       const holds = rules.land.holds[LOT[use]];

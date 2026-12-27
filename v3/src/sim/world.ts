@@ -4,7 +4,8 @@ import type { City } from "./city";
 import { type Surroundings, surroundingsOf } from "./surroundings";
 import { buildNetwork, Links, type Network } from "./network";
 import { linkRoads, type Streets, streetsOf } from "./roads";
-import { type Site, sitesOf } from "./sites";
+import { type Harvests, harvestsOf } from "./farms";
+import { farmsOf, type Site, sitesOf } from "./sites";
 import { linkTransit } from "./transit";
 import { countTrips, keepOpenRoutes, linkFeet, type Traffic } from "./trips";
 import { type Scenery, sceneryOf } from "./value";
@@ -14,6 +15,7 @@ export interface Layout {
   streets: Streets;
   scenery: Scenery;
   sites: Site[];
+  farms: Site<"farm">[];
   firms: Firm[];
   net: Network;
 }
@@ -22,6 +24,7 @@ export interface Life {
   traffic: Traffic;
   businesses: Businesses;
   surroundings: Surroundings;
+  harvests: Harvests;
 }
 
 interface World {
@@ -43,7 +46,8 @@ export function layoutOf(city: City): Layout {
   const world = worldOf(city);
   if (world.layout) return world.layout;
   const { rules } = world;
-  const streets = streetsOf(city, rules);
+  const farms = farmsOf(city, rules);
+  const streets = streetsOf(city, rules, farms);
   const links = new Links();
   linkRoads(city, rules, links);
   linkFeet(city, rules, links);
@@ -55,6 +59,7 @@ export function layoutOf(city: City): Layout {
     net,
     scenery: sceneryOf(city, rules),
     sites,
+    farms,
     firms: findFirms(city, rules, sites),
   };
   keepOpenRoutes(city, world.layout);
@@ -68,7 +73,8 @@ export function lifeOf(city: City): Life {
   const traffic = countTrips(city, world.rules, layout);
   const businesses = runBusinesses(city, world.rules, layout, traffic);
   const surroundings = surroundingsOf(city, world.rules, layout, traffic);
-  return (world.life = { traffic, businesses, surroundings });
+  const around = { traffic, businesses, surroundings };
+  return (world.life = { ...around, harvests: harvestsOf(city, world.rules, layout, around) });
 }
 
 /** Say this after changing the map, or only the people. */

@@ -39,7 +39,7 @@ export function taxFrom(city: City, rules: Rules, layout: Layout, life: Life, i:
     case Use.Works:
       return filled * pays.works * taxes.works * (1 + boost.works);
     case Use.Farm:
-      return filled * pays.farm * taxes.works * (1 + boost.works);
+      return filled * pays.farm * taxes.works * (1 + boost.works) * life.harvests.share[i]!;
     default:
       return 0;
   }

@@ -40,7 +40,7 @@ export interface Quote {
   upkeep: number;
   /** Why it isn't allowed. Null when it is. */
   why: string | null;
-  /** What the whole piece of land will hold: "1 runway", or what it is too small for. For airports, seaports and parks. */
+  /** What the whole piece of land will hold: "1 runway", or what it is too small for. For airports, seaports, farms and parks. */
   fits?: string;
 }
 

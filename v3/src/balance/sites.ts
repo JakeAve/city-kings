@@ -14,6 +14,11 @@ export const sites = {
     pier: { long: 3, wide: 2, serves: 1, shore: 1 },
     yard: { long: 3, wide: 2, serves: 1, shore: 0 },
   },
+  farm: {
+    field: { long: 3, wide: 2, serves: 1, shore: 0 },
+    /** More fields than the map has room for, so a farm of any size has one. */
+    farmhouse: { long: 2, wide: 2, serves: 10_000, shore: 0 },
+  },
 };
 /** Ships sail between a pier and the edge of the map. 1 for the bridges they pass under. */
 export const ships = {

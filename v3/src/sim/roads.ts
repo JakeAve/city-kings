@@ -16,6 +16,7 @@ import {
   yOf,
 } from "./city";
 import { Layer, type Links, node } from "./network";
+import { type Site, tilesOf } from "./sites";
 import { fieldUpkeep, line, type Plan, refuse, wipe } from "./plan";
 
 export const isRoad = (city: City, i: number) => city.use[i] === Use.Road;
@@ -32,13 +33,18 @@ export interface Streets {
   paved: Uint8Array;
 }
 
-export function streetsOf(city: City, rules: Rules): Streets {
+export function streetsOf(city: City, rules: Rules, farms: Site<"farm">[]): Streets {
   const lots: number[] = [];
   const door = new Int32Array(SIZE).fill(-1);
   const paved = new Uint8Array(SIZE);
+  // One street is enough for a whole farm. Land without a field or farmhouse is no part of it.
+  const farmDoor = new Map(
+    farms.flatMap(({ parts, door }) => parts.flatMap(tilesOf).map((i) => [i, door] as const)),
+  );
   for (let i = 0; i < SIZE; i++) {
     const use = city.use[i]!;
     if (use < Use.Homes || use > Use.Farm) continue;
+    if (use === Use.Farm && !farmDoor.has(i)) continue;
     let nearest = Infinity;
     around(i, rules.roads.reach, (tile, steps) => {
       if (!isStreet(city, tile)) return;
@@ -48,6 +54,7 @@ export function streetsOf(city: City, rules: Rules): Streets {
         door[i] = tile;
       }
     });
+    if (door[i]! < 0) door[i] = farmDoor.get(i) ?? -1;
     if (door[i]! >= 0) lots.push(i);
   }
   const turn = new Map(lots.map((i) => [i, hash(city.seed, i)]));
