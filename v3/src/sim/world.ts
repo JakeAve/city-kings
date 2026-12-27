@@ -3,6 +3,8 @@ import { type Businesses, type Firm, findFirms, runBusinesses } from "./business
 import type { City } from "./city";
 import { type Surroundings, surroundingsOf } from "./surroundings";
 import { buildNetwork, Links, type Network } from "./network";
+import type { Grid } from "./grid";
+import { powerGridOf } from "./power";
 import { linkRoads, type Streets, streetsOf } from "./roads";
 import { type Harvests, harvestsOf } from "./farms";
 import { farmsOf, type Site, sitesOf } from "./sites";
@@ -18,6 +20,7 @@ export interface Layout {
   farms: Site<"farm">[];
   firms: Firm[];
   net: Network;
+  power: Grid;
 }
 /** What the people and buildings decide. It is worked out again after each week. */
 export interface Life {
@@ -57,6 +60,7 @@ export function layoutOf(city: City): Layout {
   world.layout = {
     streets,
     net,
+    power: powerGridOf(city, rules, streets),
     scenery: sceneryOf(city, rules),
     sites,
     farms,

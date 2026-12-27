@@ -2,15 +2,13 @@ import type { Rules } from "../balance";
 import { type City, density, roll, Use } from "./city";
 import { farm } from "./farms";
 import { rateOf } from "./income";
+import { type Shares, type Supply, supplyOf } from "./grid";
 import { powerOf } from "./power";
 import { sizeOf } from "./trips";
 import { waterOf } from "./water";
 import type { Layout, Life } from "./world";
 
-export interface Supply {
-  makes: number;
-  uses: number;
-}
+export type { Supply };
 /** Sums for the whole city. They change lot by lot as it grows, so it never grows past what is there. */
 export interface Totals {
   homes: number;
@@ -19,7 +17,8 @@ export interface Totals {
   farm: number;
   /** Jobs that aren't on lots: businesses, and beyond the map. */
   otherJobs: number;
-  power: Supply;
+  /** By network. */
+  power: Shares;
   water: Supply;
 }
 
@@ -125,11 +124,12 @@ export function checksFor(
     below("demand", jobs, totals.homes * growth.jobsPerPerson + growth.jobsAhead);
   }
   for (const [need, { makes, uses }] of [
-    ["power", totals.power],
+    ["power", supplyOf(layout.power, totals.power, i)],
     ["water", totals.water],
   ] as const) {
     const more = rules[need].uses[next]! - rules[need].uses[level]!;
-    if (more > 0) atLeast(need, makes - uses, more);
+    // Power is needed too when the next level uses no more: a dark lot never grows.
+    if (more > 0 || (need === "power" && rules.power.uses[next])) atLeast(need, makes - uses, more);
   }
   return checks;
 }
@@ -139,9 +139,11 @@ function isInTrouble(
   rules: Rules,
   layout: Layout,
   life: Life,
+  dark: Uint8Array,
   i: number,
   putsUp: number,
 ): boolean {
+  if (dark[i]) return true;
   const { growth } = rules;
   const { traffic, businesses } = life;
   const use = city.use[i]! as Lot;
@@ -176,11 +178,12 @@ export function grow(
       if (use === Use.Homes && !hire(i, more)) continue;
       city.level[i] = level + 1;
       totals[LOT[use]] += more;
+      const supplies = { power: supplyOf(layout.power, totals.power, i), water: totals.water };
       for (const need of ["power", "water"] as const)
-        totals[need].uses += rules[need].uses[level + 1]! - rules[need].uses[level]!;
+        supplies[need].uses += rules[need].uses[level + 1]! - rules[need].uses[level]!;
     } else if (
       level &&
-      isInTrouble(city, rules, layout, life, i, putsUp[i]!) &&
+      isInTrouble(city, rules, layout, life, totals.power.dark, i, putsUp[i]!) &&
       roll(city) < rules.growth.shrink
     )
       city.level[i] = level - 1;

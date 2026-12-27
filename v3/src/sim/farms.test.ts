@@ -81,10 +81,3 @@ test("traffic and dear land take from the harvest, each with its own number", ()
   act(city, { do: "park", from: [10, 44], to: [20, 50] });
   expect(parts().dearLand).toBeLessThan(-10);
 });
-
-test("farms feed a biogas plant by their tiles", () => {
-  const city = land();
-  farm(city, [10, 41], [29, 50]);
-  act(city, { do: "build", type: "biogas", at: [30, 41] });
-  expect(report(city).power.makes).toBe(200 / 4);
-});

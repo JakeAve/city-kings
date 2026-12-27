@@ -29,6 +29,7 @@ const TOWN: Action[] = [
   { do: "build", type: "gas", at: [72, 36] },
   { do: "build", type: "police1", at: [47, 45] },
   { do: "bus", from: [40, 40], to: [70, 40] },
+  { do: "powerLine", from: [72, 44], to: [72, 52] },
   { do: "track", kind: "subway", from: [55, 22], to: [55, 68] },
   { do: "station", at: [55, 41] },
   { do: "station", at: [55, 58] },
@@ -98,7 +99,7 @@ test("what the map brings and costs adds up to the budget", () => {
   const sum = { brings: brings.fares, costs: costs.ferries };
   const seen = new Set<string>();
   for (let i = 0; i < SIZE; i++) {
-    if (!city.use[i] && !city.track[i]) continue;
+    if (!city.use[i] && !city.track[i] && !city.powerLine[i]) continue;
     const here = explain(city, i);
     if (here.building) {
       const plot = `${here.building.x},${here.building.y}`;
