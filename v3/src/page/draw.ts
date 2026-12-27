@@ -168,9 +168,10 @@ export function draw(
       const isLot = use >= Use.Homes && use <= Use.Works;
       const letter = isRoad ? ROAD_LETTERS[city.kind[i]! - 1]! : LETTERS[use]!;
       on.fillStyle = isRoad ? "#fff" : "#000";
-      // A heritage site: how much of it is in use, and its size.
-      const level = kept ? `${city.level[i]}/${kept}` : city.level[i];
-      on.fillText(isLot ? `${letter}${level}` : letter, a + zoom / 2, b + zoom / 2);
+      // A heritage site that isn't full also says its size.
+      const now = city.level[i]!;
+      const level = kept && kept !== now ? `${now}/${kept}` : now;
+      on.fillText(isLot ? `${letter}${level}` : letter, a + zoom / 2, b + zoom / 2, zoom);
     }
 
   on.lineWidth = 1;

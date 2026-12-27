@@ -4,7 +4,7 @@ import type { Zone } from "./sites";
 import type { Trade } from "./business";
 import type { Station } from "./cover";
 import { percentOf } from "./farms";
-import { checksFor, isLot, type Need, totalsOf } from "./growth";
+import { isLot, type Need, missingFor, totalsOf } from "./growth";
 import { type HeritageSite, heritageSites } from "./heritage";
 import { putUpOf } from "./income";
 import { type BusyStation, busiestOf, type Line, linesOf } from "./lines";
@@ -23,7 +23,7 @@ export interface Report {
   budget: Budget;
   /** What the last month really brought. Null in the first month. */
   lastMonth: number | null;
-  /** Until the money is gone. Null when the city doesn't lose money. */
+  /** Until the money is gone, 0 when it is. Null when the city doesn't lose money. */
   monthsLeft: number | null;
 
   people: number;
@@ -113,13 +113,15 @@ export function report(city: City): Report {
       continue;
     }
     const limit = Object.values(putUpOf(city, rules, layout, life, i)).reduce((a, b) => a + b, 0);
-    const checks = checksFor(city, rules, layout, life, totals, i, limit);
-    const first = checks.find((check) => !check.ok)?.need ?? "growing";
-    const failed = new Set(checks.filter(({ ok }) => !ok).map(({ need }) => need));
-    if (failed.size === 1)
-      for (const need of ["power", "water"] as const) if (failed.has(need)) waiting[need].push(i);
+    const missing = missingFor(city, rules, layout, life, totals, i, limit);
+    const first = missing[0] ?? "growing";
+    if (missing.every((need) => need === first) && (first === "power" || first === "water"))
+      waiting[first].push(i);
     heldBack[first] = (heldBack[first] ?? 0) + 1;
-    const problem = first === "jobs" ? workProblemOf(city, rules, layout, traffic, door[i]!) : null;
+    const problem =
+      first === "jobs" || first === "jobless"
+        ? workProblemOf(city, rules, layout, traffic, door[i]!)
+        : null;
     if (problem) noWork[problem]++;
     if (use === Use.Shops) filled.shops += working;
     else if (use === Use.Works) filled.works += working;
@@ -160,7 +162,7 @@ export function report(city: City): Report {
     funds: city.funds,
     budget,
     lastMonth: city.lastMonth,
-    monthsLeft: budget.net < 0 ? Math.max(0, city.funds / -budget.net) : null,
+    monthsLeft: budget.net < 0 ? Math.max(0, (city.funds + city.monthSoFar) / -budget.net) : null,
     people: traffic.people,
     incomes,
     putsUp,
