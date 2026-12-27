@@ -15,7 +15,7 @@ export const business = {
   /** The nearest street must be within this many tiles. */
   reach: 6,
   /** The part of a stadium's fans who also buy something, in Shops within so many tiles of it. */
-  fans: { shop: 0, reach: 8 },
+  fans: { shop: 0.3, reach: 8 },
   /** Flights a day for each filled Shops job and each resident. */
   flights: { shops: 0.1, low: 0.01, middle: 0.03, high: 0.1 },
   /** Works sell this much to each filled Shops job at home. The rest goes by sea. */

@@ -95,7 +95,11 @@ function fillAlong(
   const filled: Filled = { parts: [], units: 0, short: "" };
 
   const fits = (name: string, n: number): Part | null => {
-    const { long, wide, shore } = recipe[name]!;
+    const { shore } = recipe[name]!;
+    // Rules can be changed in a running city, and a part without tiles would fit forever.
+    const [long, wide] = [recipe[name]!.long, recipe[name]!.wide].map((n) =>
+      Math.max(1, Math.round(n)),
+    ) as [number, number];
     const [pass, turn] = [Math.floor(n / land.length / 2), n % 2];
     const i = land[Math.floor(n / 2) % land.length]!;
     if (!free[i]) return null;
@@ -233,7 +237,7 @@ export const sites = (city: City): readonly Site[] => layoutOf(city).sites;
 /** How far a park of so many tiles is felt. */
 export function parkReach(rules: Rules, tiles: number): number {
   const { least, grow, most } = rules.value.parks.reach;
-  return Math.round(Math.min(most, least + grow * Math.sqrt(tiles)));
+  return Math.max(0, Math.round(Math.min(most, least + grow * Math.sqrt(tiles))));
 }
 
 const a = (name: string) => `${/^[aeiou]/.test(name) ? "an" : "a"} ${name}`;

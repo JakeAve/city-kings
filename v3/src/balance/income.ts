@@ -7,7 +7,7 @@ export const income = {
     base: 7,
     spread: 5,
     /** For each 1% a stadium adds. */
-    fun: 0,
+    fun: 0.1,
     low: { safe: 1, green: 1, near: 2, shops: 2, calm: 0 },
     middle: { safe: 3, green: 2, near: 2, shops: 1, calm: 1 },
     high: { safe: 4, green: 4, near: 1, shops: 1, calm: 3 },
