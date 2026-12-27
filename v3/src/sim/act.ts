@@ -1,6 +1,7 @@
 import { type RuleChanges, type Rules, withChanges } from "../balance";
 import type { At, BuildingType, Business, City, Density, RoadKind, Taxes, TrackKind } from "./city";
 import { type ClearWhat, type LotUse, planBuilding, planClear, planLots } from "./land";
+import { planHeritage } from "./heritage";
 import { free, type Plan, refuse } from "./plan";
 import { planPowerLine } from "./power";
 import { planRoad } from "./roads";
@@ -25,6 +26,8 @@ export type Action =
   | { do: "bus"; from: At; to: At; every?: number }
   | { do: "busStop"; at: At }
   | { do: "ferry"; from: At; to: At }
+  /** Homes, Shops and Works that keep their size for good, or not any more. */
+  | { do: "heritage"; on: boolean; from: At; to: At }
   | { do: "clear"; what: ClearWhat; from: At; to: At }
   | { do: "taxes"; rates: Partial<Taxes> }
   | { do: "fare"; dollars: number }
@@ -75,6 +78,8 @@ function planFor(city: City, rules: Rules, action: Action): Plan {
       return planBusStop(city, rules, action.at);
     case "ferry":
       return planFerry(city, rules, action.from, action.to);
+    case "heritage":
+      return planHeritage(city, action.on, action.from, action.to);
     case "clear":
       return planClear(city, rules, action.what, action.from, action.to);
     case "taxes": {

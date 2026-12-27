@@ -4,6 +4,7 @@ import type { Zone } from "./sites";
 import type { Trade } from "./business";
 import type { Station } from "./cover";
 import { checksFor, isLot, type Need, totalsOf } from "./growth";
+import { type HeritageSite, heritageSites } from "./heritage";
 import { putUpOf } from "./income";
 import { type Budget, budgetOf } from "./money";
 import { reportPower } from "./power";
@@ -53,6 +54,8 @@ export interface Report {
   boost: { homes: number; shops: number; works: number };
   /** Airports and seaports. `x`, `y` is one of their tiles, `works` the runways or piers that are of use. */
   sites: { zone: Zone; x: number; y: number; units: number; works: number; blocked: number }[];
+
+  heritage: HeritageSite[];
 
   /** Lots by what holds them back first. `growing` has all it needs, `noStreet` is out of reach of one. */
   heldBack: Partial<Record<Need | "growing" | "noStreet", number>>;
@@ -179,6 +182,7 @@ export function report(city: City): Report {
       works,
       blocked,
     })),
+    heritage: heritageSites(city),
     heldBack,
     noWork,
     levels,

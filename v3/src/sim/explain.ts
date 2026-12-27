@@ -92,6 +92,8 @@ export interface Explain {
   lot?: {
     density: Density | null;
     level: number;
+    /** The level a heritage site keeps, also when it stands empty. Null for all others. */
+    heritage: number | null;
     /** People, or jobs. */
     size: number;
     /** The part of the jobs that is taken. Always 1 for homes. */
@@ -212,6 +214,7 @@ export function explain(city: City, tile: number): Explain {
   answer.lot = {
     density: use === Use.Farm ? null : density(city, tile),
     level: city.level[tile]!,
+    heritage: city.heritage[tile] || null,
     size: sizeOf(city, rules, tile),
     filled: isHome ? 1 : street < 0 ? 0 : traffic.staffed[street]!,
     income: isHome && city.level[tile] ? incomeOf(city, tile) : null,

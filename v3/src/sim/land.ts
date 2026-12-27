@@ -13,6 +13,7 @@ import {
   Track,
   Use,
 } from "./city";
+import { heritageIn } from "./heritage";
 import { lineUpkeep } from "./power";
 import { area, type Field, fieldUpkeep, type Plan, refuse, wipe } from "./plan";
 import { isRoad, roadUpkeep } from "./roads";
@@ -34,6 +35,7 @@ const LOT = {
 /** Nothing stands here: open land, or a lot that is still empty. */
 const isFree = (city: City, i: number) =>
   !isWater(city, i) &&
+  !city.heritage[i] &&
   (city.use[i] === Use.Empty ||
     (city.level[i] === 0 && city.use[i]! >= Use.Homes && city.use[i]! <= Use.Farm));
 
@@ -53,9 +55,11 @@ export function planLots(
   // A building too big for a lower density stays as it is.
   const top = level ? rules.land[level].top : Infinity;
   const tiles = all.filter((i) =>
-    city.use[i] === becomes ? city.kind[i] !== kind && city.level[i]! <= top : isFree(city, i),
+    city.use[i] === becomes
+      ? city.kind[i] !== kind && city.level[i]! <= top && !city.heritage[i]
+      : isFree(city, i),
   );
-  if (!tiles.length) return refuse("There is no free land here");
+  if (!tiles.length) return refuse(heritageIn(city, all) ?? "There is no free land here");
   const price = level ? rules.land[level].price : rules.land[use as Field].price;
   const upkeep = level ? 0 : rules.land[use as Field].upkeep;
   return {
@@ -98,7 +102,7 @@ export function planBuilding(city: City, rules: Rules, type: BuildingType, at: A
     if (city.ferries.some((ferry) => ferryTiles(ferry).some((i) => tiles.includes(i))))
       return refuse("A ferry sails here");
   } else if (!tiles.every((i) => isFree(city, i)))
-    return refuse(`It needs ${size} by ${size} tiles of free land`);
+    return refuse(heritageIn(city, tiles) ?? `It needs ${size} by ${size} tiles of free land`);
   if (type === "pump") {
     const { reach } = rules.shore;
     let near = false;
@@ -165,6 +169,8 @@ export function planClear(city: City, rules: Rules, what: ClearWhat, from: At, t
     const gone = city.buildings.filter((each) => plotOf(rules, each).some((i) => inIt.has(i)));
     const plots = gone.flatMap((each) => plotOf(rules, each));
     tiles = [...new Set([...all.filter((i) => city.use[i] !== Use.Empty), ...plots])];
+    const why = heritageIn(city, tiles);
+    if (why) return refuse(why);
     for (const each of gone) upkeep -= rules.buildings[each.type].upkeep;
     for (const i of tiles) {
       if (isRoad(city, i)) upkeep -= roadUpkeep(city, rules, i) + busUpkeep(city, rules, i);

@@ -17,6 +17,7 @@ import {
   yOf,
 } from "./city";
 import { Layer, type Links, node } from "./network";
+import { heritageIn } from "./heritage";
 import { fieldUpkeep, line, type Plan, refuse, wipe } from "./plan";
 
 export const isRoad = (city: City, i: number) => city.use[i] === Use.Road;
@@ -193,6 +194,8 @@ export function planRoad(city: City, rules: Rules, kind: RoadKind, from: At, to:
   const { price, upkeep } = rules.roads[kind];
   const plan: Plan = { price: 0, upkeep: 0, why: null, apply: () => {} };
   const build: number[] = [];
+  const why = heritageIn(city, tiles);
+  if (why) return refuse(why);
   for (const i of tiles) {
     if (isRoad(city, i)) {
       if (city.kind[i]! >= rank) continue;

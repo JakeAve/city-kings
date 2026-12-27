@@ -46,6 +46,11 @@ export const TOOLS: Tool[] = [
   { name: "bus route", drag: "line", action: (from, to) => ({ do: "bus", from, to }) },
   { name: "bus stop", drag: "tile", action: (at) => ({ do: "busStop", at }) },
   { name: "ferry", drag: "ends", action: (from, to) => ({ do: "ferry", from, to }) },
+  ...[true, false].map((on): Tool => ({
+    name: on ? "heritage" : "heritage: end",
+    drag: "area",
+    action: (from, to) => ({ do: "heritage", on, from, to }),
+  })),
   ...(["surface", "track", "powerLine", "bus", "ferry"] as const).map((what): Tool => ({
     name: `clear: ${what}`,
     drag: "area",
