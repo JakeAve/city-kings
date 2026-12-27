@@ -10,6 +10,8 @@ export const transit = {
   /** Getting on or off, and each tile between the stop and the street. */
   boardTime: 4,
   walkToStop: 6,
+  /** People walk farther to a station than to a bus stop, and faster than along a street. `walk` is for a tile. */
+  station: { reach: 5, walk: 4 },
   /** Stops and docks are reached from streets this near. */
   reach: 3,
   /** Dollars of fare, a year for 1,000 riders a day, that feel like one minute more. */

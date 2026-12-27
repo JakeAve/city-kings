@@ -64,7 +64,8 @@ test("rail and subway that meet end to end are one line, and it carries people t
   // Everybody gets on at one station and off at the other.
   expect(now.busiest.map(({ users }) => users)).toEqual([line!.riders, line!.riders]);
   const { metro } = explain(made, tileAt(15, 43));
-  expect(metro!.station).toMatchObject({ users: line!.riders, people: now.people, jobs: 0 });
+  expect(metro!.station).toMatchObject({ users: line!.riders, jobs: 0 });
+  expect(metro!.station!.people).toBeGreaterThan(0);
   expect(explain(made, tileAt(40, 43)).metro!.riders).toBe(line!.riders);
 });
 
@@ -141,7 +142,7 @@ test("what the lines cost and bring adds up to the budget", () => {
 test("before it is built, a station says whom it would serve", () => {
   const made = grown(...RAIL, MIDDLE, ...STATIONS);
   const asked = quote(made, { do: "station", at: [70, 43] });
-  expect(asked.serves).toMatchObject({ people: 0, streets: 1 });
+  expect(asked.serves).toMatchObject({ people: 0, streets: 3 });
   expect(asked.serves!.jobs).toBeGreaterThan(0);
   act(made, { do: "station", at: [70, 43] });
   expect(explain(made, tileAt(70, 43)).metro!.station).toMatchObject(asked.serves!);
@@ -156,4 +157,22 @@ test("clearing what is above a subway leaves it and its stations", () => {
     track: "subway",
     hasStation: true,
   });
+});
+
+test("rail needs open land, and a subway goes under anything", () => {
+  const made = grown({ do: "park", from: [10, 45], to: [12, 45] });
+  const under = (y: number, kind: "rail" | "subway") =>
+    quote(made, { do: "track", kind, from: [10, y], to: [20, y] });
+  expect(report(made).jobs).toBeGreaterThan(0);
+  expect(under(45, "rail").why).toContain("in the way");
+  expect(under(45, "subway").ok).toBe(true);
+  expect(quote(made, { do: "track", kind: "rail", from: [70, 39], to: [80, 39] }).why).toContain(
+    "in the way",
+  );
+  // Nothing can be built on rail later, but on the land above a subway.
+  act(made, track(30, 60, 40, 60));
+  const zone: Action = { do: "zone", use: "homes", density: "light", from: [30, 60], to: [40, 60] };
+  expect(quote(made, zone).ok).toBe(false);
+  act(made, { do: "track", kind: "subway", from: [30, 60], to: [40, 60] });
+  expect(quote(made, zone).ok).toBe(true);
 });

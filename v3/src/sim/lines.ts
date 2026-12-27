@@ -89,9 +89,9 @@ function nameOf(tiles: number[]): string {
 function whyEmpty(city: City, rules: Rules, stations: number[]): string | null {
   if (!stations.length) return "It has no station, so nobody can get on";
   if (stations.length === 1) return "It has only one station, so there is nowhere to go";
-  const open = stations.filter((i) => streetsNear(city, rules, i).length);
+  const open = stations.filter((i) => streetsNear(city, i, rules.transit.station.reach).length);
   if (open.length < 2)
-    return `Fewer than two of its stations have a street within ${rules.transit.reach} tiles`;
+    return `Fewer than two of its stations have a street within ${rules.transit.station.reach} tiles`;
   return null;
 }
 
@@ -187,7 +187,7 @@ export function busiestOf(city: City, { lines, lineAt, users }: Lines): BusyStat
 
 /** Who can walk to a station on this tile. */
 export function servesOf(city: City, rules: Rules, layout: Layout, i: number): Serves {
-  const near = new Set(streetsNear(city, rules, i).map(({ tile }) => tile));
+  const near = new Set(streetsNear(city, i, rules.transit.station.reach).map(({ tile }) => tile));
   const serves: Serves = { streets: near.size, lots: 0, people: 0, jobs: 0 };
   for (const lot of layout.streets.lots) {
     if (!near.has(layout.streets.door[lot]!)) continue;
@@ -225,7 +225,7 @@ export function trackAt(
     here.length > 1 && !station
       ? "Lines cross here without a station, so nobody can change"
       : station && !station.streets
-        ? `There is no street within ${rules.transit.reach} tiles, so nobody can get in`
+        ? `There is no street within ${rules.transit.station.reach} tiles, so nobody can get in`
         : (here.find((line) => line.why)?.why ?? null);
   return {
     lines: here.map(({ name }) => name),

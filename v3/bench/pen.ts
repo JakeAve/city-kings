@@ -56,6 +56,8 @@ export class Pen {
   readonly use = new Uint8Array(SIZE);
   readonly kind = new Uint8Array(SIZE);
   readonly wet = new Uint8Array(SIZE);
+  /** Land that rail takes. */
+  private readonly rails = new Set<number>();
   private readonly bridges: Action[] = [];
   private readonly built: Action[] = [];
   private readonly transit: Action[] = [];
@@ -85,7 +87,7 @@ export class Pen {
     for (let y = y0; y <= y1; y++)
       for (let x = x0; x <= x1; x++) {
         const i = tileAt(x, y);
-        if (!isIn(x, y) || this.wet[i] || this.use[i]) continue;
+        if (!isIn(x, y) || this.wet[i] || this.use[i] || this.rails.has(i)) continue;
         this.use[i] = USES[lot];
         this.kind[i] = density ? DENSITIES.indexOf(density) + 1 : 0;
       }
@@ -145,6 +147,7 @@ export class Pen {
     for (let y = top; y < top + size; y++)
       for (let x = left; x < left + size; x++) {
         const i = tileAt(x, y);
+        if (this.rails.has(i)) return false;
         if (this.use[i] === Use.Road || this.use[i] === Use.Building || !!this.wet[i] !== isDam)
           return false;
       }
@@ -156,7 +159,7 @@ export class Pen {
     return false;
   }
 
-  /** Tracks, with stations at these places along the line. */
+  /** Tracks, with stations at these places along the line. Rail takes the land of lots and parks. */
   track(
     x0: number,
     y0: number,
@@ -166,6 +169,11 @@ export class Pen {
     stations: readonly number[] = [],
   ) {
     this.transit.push({ do: "track", kind, from: [x0, y0], to: [x1, y1] });
+    for (const i of kind === "rail" ? along(x0, y0, x1, y1) : []) {
+      if (this.use[i] === Use.Road) continue;
+      this.rails.add(i);
+      this.use[i] = this.kind[i] = 0;
+    }
     for (const n of stations) this.stations.add(x0 === x1 ? tileAt(x0, n) : tileAt(n, y0));
   }
   bus(x0: number, y0: number, x1: number, y1: number) {

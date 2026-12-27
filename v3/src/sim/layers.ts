@@ -12,7 +12,7 @@ export function layers(city: City): Record<string, Float32Array> {
   const stations = new Uint8Array(SIZE);
   for (let i = 0; i < SIZE; i++)
     if (city.stops[i]! & Stop.Station)
-      for (const { tile } of streetsNear(city, rules, i)) stations[tile]!++;
+      for (const { tile } of streetsNear(city, i, rules.transit.station.reach)) stations[tile]!++;
   const each = (value: (i: number) => number) =>
     Float32Array.from({ length: SIZE }, (_, i) => value(i));
   // 1 for a lot by a paved road, while there is enough for everyone.
