@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import {
     type Action,
     type At,
@@ -47,6 +48,8 @@
   /** The tile under the pointer, and where a drag began. */
   let at: At | null = $state.raw(null);
   let from: At | null = $state.raw(null);
+  /** Where something was just built. What building there again would cost is no news until the pointer moves on. */
+  let built: At | null = $state.raw(null);
   let pan: { x: number; y: number; view: View; moved: boolean } | null = null;
 
   const keep = (n: number, most: number) => Math.min(most - 1, Math.max(0, n));
@@ -57,8 +60,9 @@
     return [keep(x, WIDTH), keep(y, HEIGHT)];
   }
 
+  const isSame = (a: At, b: At | null) => a[0] === b?.[0] && a[1] === b[1];
   const ends = $derived.by((): [At, At] | null => {
-    if (!tool || !at) return null;
+    if (!tool || !at || (!from && isSame(at, built))) return null;
     if (!from || tool.drag === "tile") return [at, at];
     if (tool.drag !== "line") return [from, at];
     const isAcross = Math.abs(at[0] - from[0]) >= Math.abs(at[1] - from[1]);
@@ -109,6 +113,17 @@
     draw(canvas, game.city, tiles, view, mark, chosen, circles);
   });
 
+  // A tile chosen from a list may be outside of what is on the screen.
+  $effect(() => {
+    if (chosen === null) return;
+    const [x, y] = [xOf(chosen) + 0.5, yOf(chosen) + 0.5];
+    untrack(() => {
+      const [a, b] = [view.x + x * view.zoom, view.y + y * view.zoom];
+      if (a >= 0 && b >= 0 && a <= width && b <= height) return;
+      view = { ...view, x: width / 2 - x * view.zoom, y: height / 2 - y * view.zoom };
+    });
+  });
+
   // Only the first finger counts.
   function down(event: PointerEvent) {
     if (!event.isPrimary) return;
@@ -120,6 +135,7 @@
   function move(event: PointerEvent) {
     if (!event.isPrimary) return;
     at = tileUnder(event);
+    if (!isSame(at, built)) built = null;
     if (!pan) return;
     const [x, y] = [event.clientX - pan.x, event.clientY - pan.y];
     pan.moved ||= Math.hypot(x, y) > CLICK;
@@ -135,7 +151,11 @@
       ];
       if (!pan.moved && event.button === 0) chosen = inside(x, y) ? tileAt(x, y) : null;
       pan = null;
-    } else if (from && action) ondone(game.act(action), action);
+    } else if (from && action) {
+      const answer = game.act(action);
+      built = answer.ok ? at : null;
+      ondone(answer, action);
+    }
     from = null;
   }
   function cancel() {
