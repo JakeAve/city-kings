@@ -56,6 +56,9 @@ export class Pen {
   readonly use = new Uint8Array(SIZE);
   readonly kind = new Uint8Array(SIZE);
   readonly wet = new Uint8Array(SIZE);
+  /** Water that was there before anybody dug or filled. */
+  readonly nature = new Uint8Array(SIZE);
+  private readonly ground: Action[] = [];
   /** Land that rail takes. */
   private readonly rails = new Set<number>();
   private readonly line = new Uint8Array(SIZE);
@@ -67,7 +70,14 @@ export class Pen {
   /** Water between two corners. Draw it first. */
   water(x0: number, y0: number, x1: number, y1: number) {
     for (let y = y0; y <= y1; y++)
-      for (let x = x0; x <= x1; x++) if (isIn(x, y)) this.wet[tileAt(x, y)] = 1;
+      for (let x = x0; x <= x1; x++)
+        if (isIn(x, y)) this.wet[tileAt(x, y)] = this.nature[tileAt(x, y)] = 1;
+  }
+  /** Land dug into water, or water filled with land. Draw it after the water, and before anything else. */
+  reshape(what: "dredge" | "fill", x0: number, y0: number, x1: number, y1: number) {
+    this.ground.push({ do: what, from: [x0, y0], to: [x1, y1] });
+    for (let y = y0; y <= y1; y++)
+      for (let x = x0; x <= x1; x++) this.wet[tileAt(x, y)] = what === "dredge" ? 1 : 0;
   }
 
   /** A straight road. It leaves out water, unless it is a bridge. */
@@ -209,7 +219,7 @@ export class Pen {
       else if (lot) land.push({ do: "zone", use: lot, density: DENSITIES[kind - 1]!, ...line });
     }
     const stations = [...this.stations].map((i): Action => ({ do: "station", at: atOf(i) }));
-    return [...land, ...this.bridges, ...this.built, ...this.transit, ...stations];
+    return [...this.ground, ...land, ...this.bridges, ...this.built, ...this.transit, ...stations];
   }
 }
 
@@ -230,7 +240,7 @@ export function build(
 ): City {
   const pen = new Pen();
   draw(pen);
-  const water = [...pen.wet.keys()].filter((i) => pen.wet[i]);
+  const water = [...pen.nature.keys()].filter((i) => pen.nature[i]);
   const city = newCity({ name, seed, map: water, funds: 1e9, rules });
   for (const action of pen.actions()) {
     const { ok, why } = act(city, action);

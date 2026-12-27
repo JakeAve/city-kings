@@ -201,6 +201,23 @@ function bridgeProblem(
   return null;
 }
 
+/** The first bridge tile that is right as the city is and wouldn't be after a change. */
+export function brokenBridge(city: City, rules: Rules, after: City): number | undefined {
+  for (let i = 0; i < SIZE; i++) {
+    if (!isRoad(after, i) || !isWater(after, i)) continue;
+    const runs = [1, WIDTH].filter((way) =>
+      nextTo(i, way).some((each) => isWater(city, each) && isRoad(city, each)),
+    );
+    // One tile alone could go either way.
+    const isRight = (on: City) =>
+      (runs.length ? runs : [1, WIDTH]).some(
+        (way) => !bridgeProblem(on, rules, roadKind(on, i), [i], [i], way),
+      );
+    if (!isRight(after) && isRight(city)) return i;
+  }
+  return undefined;
+}
+
 /** Roads and rails cross straight over each other on land, once these new tiles have the road or the rail too. */
 export function crossingProblem(city: City, build: number[], what: "road" | "rail"): string | null {
   const added = new Set(build);
