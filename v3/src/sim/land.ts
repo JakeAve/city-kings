@@ -14,6 +14,7 @@ import {
   Use,
 } from "./city";
 import { area, fieldUpkeep, type Plan, refuse, wipe } from "./plan";
+import { lineUpkeep } from "./power";
 import { isRoad, roadUpkeep } from "./roads";
 import { busUpkeep, ferryTiles, ferryUpkeep, trackUpkeep } from "./transit";
 
@@ -108,7 +109,7 @@ export function planBuilding(city: City, rules: Rules, type: BuildingType, at: A
   };
 }
 
-export type ClearWhat = "surface" | "track" | "bus" | "ferry";
+export type ClearWhat = "surface" | "track" | "powerLine" | "bus" | "ferry";
 
 export function planClear(city: City, rules: Rules, what: ClearWhat, from: At, to: At): Plan {
   const all = area(from, to);
@@ -136,6 +137,12 @@ export function planClear(city: City, rules: Rules, what: ClearWhat, from: At, t
         city.track[i] = Track.None;
         city.stops[i]! &= ~Stop.Station;
       }
+    };
+  } else if (what === "powerLine") {
+    tiles = all.filter((i) => city.powerLine[i]);
+    for (const i of tiles) upkeep -= lineUpkeep(city, rules, i);
+    apply = () => {
+      for (const i of tiles) city.powerLine[i] = 0;
     };
   } else if (what === "bus") {
     tiles = all.filter((i) => city.bus[i] || city.stops[i]! & Stop.Bus);

@@ -52,6 +52,7 @@ function farms(p: Pen) {
     wind: inColumn(84, [50, 54]),
     biogas: [[84, 58]],
   });
+  p.powerLine(81, 51, 81, 57);
   for (const x of xs) for (const y of ys) p.zone(x + 1, y + 1, x + 2, y + 1, "homes", "light");
   for (const y of ys) p.zone(22, y - 3, 116, y + 3, "farm");
   for (const x of [22, 38, 52, 86, 102, 116]) p.zone(x - 3, 8, x + 3, 88, "farm");
@@ -222,6 +223,7 @@ function villages(p: Pen) {
     gas: [[38, 42]],
     pump: inRow([60, 63], 86),
   });
+  p.powerLine(39, 47, 39, 47);
   p.road(60, 62, 60, 85);
   p.put("fire1", 19, 50);
   p.put("police1", 19, 53);
@@ -351,6 +353,7 @@ function metro(p: Pen) {
   p.track(57, 22, 57, 71, "subway");
   p.put("nuclear", 9, 86);
   p.put("hydro", 1, 40);
+  p.powerLine(7, 42, 7, 42);
   p.put("gas", 107, 86);
   put(p, { pump: inColumn(6, [3, 6, 10, 13, 17, 20, 24]) });
   put(p, {
@@ -633,6 +636,7 @@ function resort(p: Pen) {
     police2: inRow([41, 76], 49),
     fire2: inRow([44, 79], 49),
   });
+  p.powerLine(98, 53, 99, 53);
   for (const y of [48, 62]) p.bus(20, y, 97, y);
 }
 

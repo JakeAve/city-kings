@@ -154,6 +154,10 @@ export class Pen {
     this.transit.push({ do: "track", kind, from: [x0, y0], to: [x1, y1] });
     for (const n of stations) this.stations.add(x0 === x1 ? tileAt(x0, n) : tileAt(n, y0));
   }
+  /** For plants more than 3 tiles from a paved road. */
+  powerLine(x0: number, y0: number, x1: number, y1: number) {
+    this.transit.push({ do: "powerLine", from: [x0, y0], to: [x1, y1] });
+  }
   bus(x0: number, y0: number, x1: number, y1: number) {
     this.transit.push({ do: "bus", from: [x0, y0], to: [x1, y1] });
   }

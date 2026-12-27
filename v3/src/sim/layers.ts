@@ -11,7 +11,7 @@ export function layers(city: City): Record<string, Float32Array> {
   const each = (value: (i: number) => number) =>
     Float32Array.from({ length: SIZE }, (_, i) => value(i));
   // 1 for a lot by a paved road, while there is enough for everyone.
-  const served = ({ makes, uses }: typeof power) =>
+  const served = ({ makes, uses }: typeof water) =>
     each((i) => (makes > 0 && makes >= uses ? streets.paved[i]! : 0));
   return {
     landValue: city.value.slice(),
@@ -20,7 +20,12 @@ export function layers(city: City): Record<string, Float32Array> {
     traffic: each((i) => (city.use[i] === Use.Road ? net.load[i]! / net.room[i]! : 0)),
     // 1, 2 and 3 for low, middle and high.
     income: each((i) => (city.use[i] === Use.Homes && city.level[i] ? city.income[i]! : 0)),
-    power: served(power),
+    // 1 where there is power: lots, roads, lines and plants. A half where a road or line has none, or a lot goes without.
+    power: each((i) => {
+      const net = Math.max(layout.power.net[i]!, layout.power.uses[i]!);
+      if (net < 0) return power.dark[i]! / 2;
+      return power.nets[net]!.makes > 0 && !power.dark[i] ? 1 : 0.5;
+    }),
     water: served(water),
     police: cover.police.slice(),
     fire: cover.fire.slice(),

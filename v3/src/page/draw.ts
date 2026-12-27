@@ -132,6 +132,10 @@ export function draw(
         on.fillStyle = city.track[i] === Track.Rail ? "#000" : "#e0218a";
         on.fillRect(a + zoom * 0.35, b + zoom * 0.35, zoom * 0.3, zoom * 0.3);
       }
+      if (city.powerLine[i]) {
+        on.fillStyle = "#c00";
+        on.fillRect(a + zoom * 0.7, b + zoom * 0.1, zoom * 0.2, zoom * 0.2);
+      }
       if (city.bus[i]) {
         on.fillStyle = "#ff0";
         on.fillRect(a + zoom * 0.1, b + zoom * 0.1, zoom * 0.2, zoom * 0.2);

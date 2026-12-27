@@ -5,6 +5,7 @@ import type { Station } from "./cover";
 import { checksFor, isLot, type Need, type Supply, totalsOf } from "./growth";
 import { putUpOf } from "./income";
 import { type Budget, budgetOf } from "./money";
+import { type PowerReport, reportPower } from "./power";
 import { MINUTE, sizeOf } from "./trips";
 import { layoutOf, lifeOf, rulesOf } from "./world";
 
@@ -37,7 +38,7 @@ export interface Report {
   fares: number;
   roads: { full: number; fullest: number };
 
-  power: Supply;
+  power: PowerReport;
   water: Supply;
   /** Averages over the people. */
   landValue: number;
@@ -77,6 +78,7 @@ export function report(city: City): Report {
   const filled = { shops: 0, works: 0, farms: 0 };
   const heldBack: Report["heldBack"] = {};
   const levels = rules.land.holds.homes.map(() => 0);
+  const waiting: number[] = [];
   let [landValue, crime, pollution, bare] = [0, 0, 0, 0];
 
   const inReach = new Set(lots);
@@ -94,6 +96,8 @@ export function report(city: City): Report {
     const limit = Object.values(putUpOf(city, rules, layout, life, i)).reduce((a, b) => a + b, 0);
     const checks = checksFor(city, rules, layout, life, totals, i, limit);
     const first = checks.find((check) => !check.ok)?.need ?? "growing";
+    if (first !== "growing" && checks.every(({ need, ok }) => ok || need === "power"))
+      waiting.push(i);
     heldBack[first] = (heldBack[first] ?? 0) + 1;
     if (use === Use.Shops) filled.shops += working;
     else if (use === Use.Works) filled.works += working;
@@ -147,7 +151,7 @@ export function report(city: City): Report {
     riders: { train: train / people, bus: bus / people, ferry: ferry / people },
     fares: traffic.fares,
     roads,
-    power: totals.power,
+    power: reportPower(city, rules, layout, totals.power, waiting),
     water: totals.water,
     landValue: landValue / people,
     crime: crime / people,
