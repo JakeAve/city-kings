@@ -25,6 +25,8 @@ export interface Job {
   /** The same city with other choices: all homes, Shops and Works on this land, and these taxes. */
   density?: Density;
   taxes?: Taxes;
+  /** Stops after so many blocks of weeks, settled or not, where that is enough to see. */
+  blocks?: number;
   /** A saved city to start from. */
   text?: string;
 }
@@ -53,7 +55,7 @@ const CALM = 2;
 const SHARE = 0.005;
 const FEW = 20;
 const LEAST = 10;
-const MOST = 20;
+const MOST = 30;
 
 export function withTries(rules: RuleChanges, tries: Tries): RuleChanges {
   const all = structuredClone(rules) as Record<string, unknown>;
@@ -109,7 +111,10 @@ export function grow(job: Job): Row {
   // A whole number of weeks between two looks.
   const each = Math.ceil(GROWS / withChanges(city.rules).growth.grow / LOOKS);
   let [before, calm, blocks] = [0, 0, 0];
-  while (blocks < LEAST || (calm < CALM && blocks < MOST)) {
+  while (
+    blocks < (job.blocks ?? LEAST) ||
+    (job.blocks === undefined && calm < CALM && blocks < MOST)
+  ) {
     numbers = {};
     for (let week = 1; week <= each * LOOKS; week++) {
       step(city);
