@@ -129,8 +129,14 @@ export class Game {
   }
   /** Gives the player a copy. Without a folder that is how a city is saved. */
   download() {
-    download(this.city);
+    try {
+      download(this.city);
+    } catch (error) {
+      this.problem = reason(error);
+      return;
+    }
     if (this.#open) return;
+    this.problem = null;
     this.#written = this.#changes;
     this.savedAt = new Date();
   }
