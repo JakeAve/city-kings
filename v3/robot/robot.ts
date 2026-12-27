@@ -64,6 +64,8 @@ export function robot(seat: Seat, habits: Habits): (now: Report) => Outcome {
   const used = new Map<Block, Use>();
   /** Every street tile it has laid. They are all joined. */
   const streets = new Set<number>();
+  /** Those that carry power and water. */
+  const paved = new Set<number>();
   const lines: Line[] = [];
   const blocks: Block[] = [];
   for (let y = 0; y < DOWN; y++)
@@ -93,6 +95,8 @@ export function robot(seat: Seat, habits: Habits): (now: Report) => Outcome {
 
   let funds = 0;
   let isShort = false;
+  /** The last search for a place by the water found none. */
+  let noShore = false;
   const holds = { homes: 0, shops: 0, works: 0 };
   let taxStep = 0;
   let month = 0;
@@ -173,7 +177,10 @@ export function robot(seat: Seat, habits: Habits): (now: Report) => Outcome {
   function pave(sides: Line[], kind = habits.road) {
     for (const side of sides) {
       if (side.tiles.every((tile) => streets.has(tile)) || !act(roadFor(side, kind))) continue;
-      for (const tile of side.tiles) streets.add(tile);
+      for (const tile of side.tiles) {
+        if (kind !== "dirt") paved.add(tile);
+        streets.add(tile);
+      }
       lines.push(side);
     }
   }
@@ -278,14 +285,17 @@ export function robot(seat: Seat, habits: Habits): (now: Report) => Outcome {
         ? { do: PLOTS[type].do, from: [x, y], to: [x + size - 1, y + size - 1] }
         : { do: "build", type, at: [x, y] };
     if (!canPay(price)) return false;
-    /** A pump that no street passes gives water to nobody. */
-    const isByStreet = ([x, y]: At) => {
+    /** A pump that no paved street passes gives water to nobody. `more` are streets it would pave. */
+    const isByStreet = ([x, y]: At, more: Set<number>) => {
       const { reach } = rules.water;
       for (let b = y - reach; b < y + size + reach; b++)
-        for (let a = x - reach; a < x + size + reach; a++) if (streets.has(key(a, b))) return true;
+        for (let a = x - reach; a < x + size + reach; a++) {
+          const tile = key(a, b);
+          if (paved.has(tile) || more.has(tile)) return true;
+        }
       return false;
     };
-    const spotIn = (block: Block, isJoined = true): At | null => {
+    const spotIn = (block: Block, more = new Set<number>()): At | null => {
       const [x, y] = interior(block).from;
       for (let n = 0; n < (BLOCK - size) ** 2; n++) {
         const at: At = [x + (n % (BLOCK - size)), y + Math.floor(n / (BLOCK - size))];
@@ -293,7 +303,7 @@ export function robot(seat: Seat, habits: Habits): (now: Report) => Outcome {
         // Marked land leaves out what isn't free, and may be too small.
         if (!ok || asked !== price || !/^\d|^$/.test(fits ?? "")) continue;
         // The price tag of a pump says when pollution takes some of its water.
-        if (type === "pump" && (fits?.includes(" of ") || (isJoined && !isByStreet(at)))) continue;
+        if (type === "pump" && (fits?.includes(" of ") || !isByStreet(at, more))) continue;
         return at;
       }
       return null;
@@ -309,15 +319,26 @@ export function robot(seat: Seat, habits: Habits): (now: Report) => Outcome {
       if (at) return act(plan(at));
     }
     if (type === "pump" || type === "pier") {
+      // Water needs a paved street all the way.
+      const kind = type === "pump" && habits.road === "dirt" ? "unpainted" : habits.road;
+      let sides: Line[] = [];
+      let at: At | null = null;
       const shore = good
-        .filter((b) => !used.has(b) && spotIn(b, false) && joined(sidesOf(b)).length)
-        .sort(near)[0];
-      if (!shore) return false;
-      const sides = joined(sidesOf(shore));
-      if (!canPay(price + priceOf(sides.map((side) => roadFor(side))))) return false;
+        .filter((b) => !used.has(b))
+        .sort(near)
+        .find((b) => {
+          sides = joined(sidesOf(b));
+          const tiles = sides.flatMap((side) => side.tiles);
+          if (type === "pump" && !tiles.some((tile) => paved.has(tile))) return false;
+          at = spotIn(b, new Set(tiles.filter((tile) => !streets.has(tile))));
+          return at !== null;
+        });
+      noShore = !shore;
+      if (!shore || !at) return false;
+      if (!canPay(price + priceOf(sides.map((side) => roadFor(side, kind))))) return false;
       used.set(shore, "service");
-      pave(sides);
-      return act(plan(spotIn(shore, false)!));
+      pave(sides, kind);
+      return act(plan(at));
     }
     const block = take("service", goal);
     const at = block && spotIn(block);
@@ -334,7 +355,8 @@ export function robot(seat: Seat, habits: Habits): (now: Report) => Outcome {
       if (!isLow || (need === "water" && !waiting && now.people < STATIONS_FROM)) continue;
       if (need === "water") {
         // A tower where there is no shore for a pump, not for want of money.
-        if (!place("pump", middle) && canPay(rules.buildings.pump.price)) place("tower", middle);
+        noShore = false;
+        if (!place("pump", middle) && noShore) place("tower", middle);
       } else {
         const most = uses * 2 + PLANT_AHEAD;
         const plant =
@@ -525,7 +547,8 @@ export function robot(seat: Seat, habits: Habits): (now: Report) => Outcome {
     for (const { from, to } of lines) {
       const action: Action = { do: "road", kind: "unpainted", from, to };
       const quote = seat.quote(action);
-      if (quote.ok && canPay(quote.price)) act(action);
+      if (quote.ok && canPay(quote.price) && act(action))
+        for (const tile of line(from, to).tiles) paved.add(tile);
     }
   }
 }

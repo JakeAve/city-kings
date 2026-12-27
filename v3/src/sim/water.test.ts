@@ -138,3 +138,27 @@ test("a pump near pollution gives less and says why, until its water is cleaned 
   make(city, [{ do: "clear", what: "surface", from: [44, 21], to: [44, 21] }]);
   expect(pump()).toEqual({ makes: 300, most: 300, why: null });
 });
+
+test("the way to a pump never turns over water, where no bridge can", () => {
+  const city = make(newCity({ ...START, map: RIVER }), [
+    { do: "road", kind: "road", from: [40, 20], to: [49, 20] },
+    { do: "road", kind: "road", from: [53, 26], to: [60, 26] },
+    { do: "build", type: "pump", at: [54, 28] },
+    { do: "park", from: [49, 0], to: [49, 99] },
+    { do: "park", from: [53, 0], to: [53, 99] },
+  ]);
+  const lack = () => explain(city, tileAt(45, 20)).water!.lack;
+  expect(lack()).toMatchObject({ breakAt: null, missing: 0 });
+  // With one free tile on the bank there is a straight bridge, and then a way on land.
+  make(city, [{ do: "clear", what: "surface", from: [49, 26], to: [49, 26] }]);
+  expect(lack()).toMatchObject({ breakAt: [52, 26] });
+  expect(quote(city, { do: "road", kind: "road", from: [49, 26], to: [53, 26] }).ok).toBe(true);
+});
+
+test("a pump never gives more than it can, whatever the rules say", () => {
+  const rules = { water: { dirt: { worst: 2 } } };
+  const city = make(newCity({ ...START, map: RIVER, rules }), [
+    { do: "build", type: "coal", at: [44, 21] },
+  ]);
+  expect(quote(city, { do: "build", type: "pump", at: [48, 21] }).fits).toContain("60 of 300");
+});

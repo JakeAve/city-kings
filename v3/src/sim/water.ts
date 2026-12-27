@@ -1,5 +1,5 @@
 import type { Rules } from "../balance";
-import { type Building, type City, Use } from "./city";
+import { type Building, type City, isWater, Use } from "./city";
 import { type Grid, gridOf, type Shares, shareOut } from "./grid";
 import { plotOf } from "./land";
 import { isStreet, type Streets } from "./roads";
@@ -53,7 +53,8 @@ export function waterFrom(
   };
   if (city.buildings.some((each) => each.type === "treatment" && isNear(each)))
     return { makes: most, most, why: null };
-  const part = Math.min(1, (pollution - dirt.clean) / (dirt.worst - dirt.clean));
+  // Changed rules can put `worst` below `clean`.
+  const part = pollution >= dirt.worst ? 1 : (pollution - dirt.clean) / (dirt.worst - dirt.clean);
   return {
     makes: Math.round(most * (1 - part * (1 - dirt.least))),
     most,
@@ -80,6 +81,7 @@ export const WATER: Kind = {
   way: "paved road",
   // A dirt road is in the way of nothing: it becomes a paved one.
   isOpen: (city, i) => city.use[i]! < Use.Park && city.level[i] === 0,
+  isStraight: isWater,
 };
 
 /** As for power, but lots without water are dry. */

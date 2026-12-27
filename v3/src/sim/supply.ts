@@ -25,6 +25,8 @@ export interface Kind {
   way: string;
   /** Where that can be built. */
   isOpen: (city: City, i: number) => boolean;
+  /** Where it can't turn, such as a bridge over water. */
+  isStraight?: (city: City, i: number) => boolean;
 }
 
 /** Why a network has too little, and where to mend it. */
@@ -59,7 +61,11 @@ export function lacksOf(
       return say(`It needs ${uses} and its ${kind.sources} make ${Math.floor(makes)}`);
     }
     if (!grid.fed) return say(`The city has no ${kind.source}`);
-    gaps ??= gapsOf(grid, (i) => kind.isOpen(city, i));
+    gaps ??= gapsOf(
+      grid,
+      (i) => kind.isOpen(city, i),
+      (i) => kind.isStraight?.(city, i) ?? false,
+    );
     const gap = gaps.get(net);
     const apart = `Not joined to a ${kind.source}`;
     if (!gap) return say(`${apart}, and there is no free way to one`);
