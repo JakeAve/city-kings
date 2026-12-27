@@ -41,12 +41,23 @@
     const month = Math.floor((city.week % WEEKS_A_YEAR) / WEEKS_A_MONTH) + 1;
     return `Year ${year}, month ${month}, week ${(city.week % WEEKS_A_MONTH) + 1}`;
   });
-  const costs = ({ ok, price, upkeep, why, fits }: Quote) =>
-    [ok ? `${dollars(price)} now, ${signed(upkeep)} upkeep a month` : why, fits]
-      .filter(Boolean)
-      .join(". ");
+  const costs = ({ ok, price, upkeep, why, fits }: Quote) => {
+    const now = price < 0 ? `${dollars(-price)} back` : `${dollars(price)} now`;
+    const main = ok ? `${now}, ${signed(upkeep)} upkeep a month` : why;
+    return [main, fits].filter(Boolean).join(". ");
+  };
   const done = (answer: Quote) =>
     void (said = answer.ok ? `Done: ${costs(answer)}` : `Not done. ${costs(answer)}`);
+
+  const undo = () => done(game.act({ do: "undo" }));
+  function key(event: KeyboardEvent) {
+    const isUndo = (event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey;
+    if (!isUndo || event.key.toLowerCase() !== "z") return;
+    // A box has its own undo.
+    if ((event.target as Element).closest?.("input, textarea, select")) return;
+    event.preventDefault();
+    if (!event.repeat) undo();
+  }
 
   /** A number the player sets. If it is refused, the box shows the old one again. */
   function set(input: HTMLInputElement, action: (n: number) => Action, before: number) {
@@ -63,6 +74,7 @@
 </script>
 
 <svelte:window
+  onkeydown={key}
   onbeforeunload={(event) => {
     if (!game.isDirty) return;
     void game.save();
@@ -125,6 +137,7 @@
 
   <nav aria-label="Tools">
     <button aria-pressed={!tool} onclick={() => (tool = null)}>Look</button>
+    <button title="Cmd+Z or Ctrl+Z" onclick={undo}>Undo</button>
     {#each TOOLS as each (each.name)}
       <button aria-pressed={tool === each} onclick={() => (tool = each)}>{each.name}</button>
     {/each}

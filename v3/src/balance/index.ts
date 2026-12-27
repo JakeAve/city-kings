@@ -11,6 +11,7 @@ import { roads } from "./roads";
 import { ships, sites } from "./sites";
 import { transit } from "./transit";
 import { trips } from "./trips";
+import { undo } from "./undo";
 import { value } from "./value";
 import { water } from "./water";
 
@@ -35,6 +36,7 @@ export const RULES = {
   business,
   sites,
   ships,
+  undo,
 };
 export type Rules = typeof RULES;
 
