@@ -6,10 +6,11 @@ import { stillWorks } from "./still-works";
 
 // A suburb with jobs, a factory town and a port. The metropolis is in a file of its own, on another core.
 stillWorks([
-  ["mixed", 12_000],
   ["factory", 27_000],
   ["harbor", 45_000],
 ]);
+// It starts slowly.
+stillWorks([["mixed", 12_000]], 5);
 
 test("an ordinary first town can be paid for with the first money, and pays its way at the first tax", () => {
   const pen = new Pen();
