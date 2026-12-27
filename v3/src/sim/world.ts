@@ -80,8 +80,8 @@ export function lifeOf(city: City): Life {
   if (world.life) return world.life;
   const layout = layoutOf(city);
   const traffic = countTrips(city, world.rules, layout);
-  const businesses = runBusinesses(city, world.rules, layout, traffic);
   const surroundings = surroundingsOf(city, world.rules, layout, traffic);
+  const businesses = runBusinesses(city, world.rules, layout, traffic, surroundings);
   const around = { traffic, businesses, surroundings };
   return (world.life = { ...around, harvests: harvestsOf(city, world.rules, layout, around) });
 }

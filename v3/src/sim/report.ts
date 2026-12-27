@@ -13,6 +13,7 @@ import { reportPower } from "./power";
 import type { SupplyReport } from "./supply";
 import { MINUTE, sizeOf, WORK_PROBLEMS, type WorkProblem, workProblemOf } from "./trips";
 import { reportWater, type WaterReport } from "./water";
+import type { Visitors } from "./visitors";
 import { layoutOf, lifeOf, rulesOf } from "./world";
 
 /** The whole city in numbers. Shares are from 0 to 1. */
@@ -64,6 +65,8 @@ export interface Report {
 
   /** Buildings that keep their size for good. */
   heritage: HeritageSite[];
+  /** People from elsewhere who come for beaches, heritage sites and stadiums. */
+  visitors: Visitors;
 
   /** Lots by what holds them back first. `growing` has all it needs, `noStreet` is out of reach of one. */
   heldBack: Partial<Record<Need | "growing" | "noStreet", number>>;
@@ -208,6 +211,7 @@ export function report(city: City): Report {
           0,
         ) / Math.max(1, fields),
     },
+    visitors: businesses.fromElsewhere,
     heldBack,
     noWork,
     levels,
