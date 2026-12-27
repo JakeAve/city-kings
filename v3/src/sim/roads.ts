@@ -17,7 +17,7 @@ import {
   yOf,
 } from "./city";
 import { Layer, type Links, node } from "./network";
-import { fieldUpkeep, line, type Plan, refuse, wipe } from "./plan";
+import { fieldUpkeep, inTheWay, line, type Plan, refuse, wipe } from "./plan";
 
 export const isRoad = (city: City, i: number) => city.use[i] === Use.Road;
 /** A road that lots, stops and people on foot can use. */
@@ -198,13 +198,11 @@ export function planRoad(city: City, rules: Rules, kind: RoadKind, from: At, to:
       if (city.kind[i]! >= rank) continue;
       plan.upkeep -= roadUpkeep(city, rules, i);
       plan.price -= rules.roads[roadKind(city, i)].price * bridgeTimes(city, rules, i);
-    } else if (city.use[i] !== Use.Empty && city.level[i]! > 0)
-      return refuse(`A building is in the way at ${xOf(i)}, ${yOf(i)}`);
-    else if (city.use[i]! >= Use.Park)
-      return refuse(`Something is in the way at ${xOf(i)}, ${yOf(i)}`);
-    if (city.ferries.some((ferry) => ferry.from === i || ferry.to === i))
-      return refuse(`A ferry dock is in the way at ${xOf(i)}, ${yOf(i)}`);
-    if (!isRoad(city, i)) plan.upkeep -= fieldUpkeep(city, rules, i);
+    } else {
+      const why = inTheWay(city, i);
+      if (why) return refuse(why);
+      plan.upkeep -= fieldUpkeep(city, rules, i);
+    }
     const times = bridgeTimes(city, rules, i);
     plan.price += price * times;
     plan.upkeep += upkeep * times;

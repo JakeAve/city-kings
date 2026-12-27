@@ -4,11 +4,12 @@ import {
   type At,
   type City,
   type Ferry,
-  HEIGHT,
+  inside,
   isWater,
   roadKind,
   SIZE,
   Stop,
+  tileAt,
   Track,
   type TrackKind,
   Use,
@@ -17,8 +18,8 @@ import {
   xOf,
   yOf,
 } from "./city";
-import { Layer, type Links, node } from "./network";
-import { line, type Plan, refuse } from "./plan";
+import { Layer, layerOf, type Links, node } from "./network";
+import { fieldUpkeep, inTheWay, line, type Plan, refuse, wipe } from "./plan";
 import { crossingProblem, isRoad, isStreet, pairs } from "./roads";
 
 const TRACKS = { rail: Track.Rail, subway: Track.Subway } as const;
@@ -29,15 +30,38 @@ const hasStop = (city: City, i: number, stop: Stop) => (city.stops[i]! & stop) !
 const lengthOf = ({ from, to }: Ferry) =>
   Math.abs(xOf(to) - xOf(from)) + Math.abs(yOf(to) - yOf(from));
 
+/** The streets within so many tiles of a stop, a station or a dock. */
+export function streetsNear(city: City, stop: number, reach: number) {
+  const found: { tile: number; steps: number }[] = [];
+  around(stop, reach, (tile, steps) => {
+    if (steps <= reach && isStreet(city, tile)) found.push({ tile, steps });
+  });
+  return found;
+}
+
+/** True if trains go on to the next tile to the right or below. Tracks that only run side by side don't join. */
+function joins(city: City, x: number, y: number, dx: 0 | 1, dy: 0 | 1): boolean {
+  const has = (a: number, b: number) => inside(a, b) && city.track[tileAt(a, b)] !== Track.None;
+  if (!has(x, y) || !has(x + dx, y + dy)) return false;
+  if (has(x - dx, y - dy) || has(x + 2 * dx, y + 2 * dy)) return true;
+  // Two tiles alone, next to two others: these are pieces of two tracks that run the other way.
+  return ![1, -1].some(
+    (by) => has(x + by * dy, y + by * dx) && has(x + dx + by * dy, y + dy + by * dx),
+  );
+}
+
 export function linkTransit(city: City, rules: Rules, links: Links) {
   const { transit } = rules;
   // Paid half when getting on and half when getting off.
   const fare = Math.round((city.fare / transit.fareMinute) * 1.5);
-  const board = (stop: number, at: number, wait: number) =>
-    around(stop, transit.reach, (tile, steps) => {
-      if (steps <= transit.reach && isStreet(city, tile))
-        links.join(node(Layer.Foot, tile), at, wait + steps * transit.walkToStop + fare);
-    });
+  const board = (stop: number, at: number, wait: number) => {
+    const isTrain = layerOf(at) === Layer.TrainAcross || layerOf(at) === Layer.TrainDown;
+    const { reach, walk } = isTrain
+      ? transit.station
+      : { reach: transit.reach, walk: transit.walkToStop };
+    for (const { tile, steps } of streetsNear(city, stop, reach))
+      links.join(node(Layer.Foot, tile), at, wait + steps * walk + fare);
+  };
 
   for (let i = 0; i < SIZE; i++) {
     if (city.bus[i] && isRoad(city, i)) {
@@ -78,16 +102,16 @@ function linkTrack(
   const time = transit.trainTime + (isStation ? transit.stopTime : 0);
   links.cross(across, time);
   links.cross(down, time);
-  const left = x > 0 && !!city.track[i - 1];
-  const right = x < WIDTH - 1 && !!city.track[i + 1];
-  const above = y > 0 && !!city.track[i - WIDTH];
-  const below = y < HEIGHT - 1 && !!city.track[i + WIDTH];
-  if (right) links.join(across, across + 1);
-  if (below) links.join(down, down + WIDTH);
+  const [left, right] = [joins(city, x - 1, y, 1, 0), joins(city, x, y, 1, 0)];
+  const [above, below] = [joins(city, x, y - 1, 0, 1), joins(city, x, y, 0, 1)];
+  if (right) links.ride(across, across + 1);
+  if (below) links.ride(down, down + WIDTH);
   const sides = [left, right, above, below].filter(Boolean).length;
+  // A tile alone is a line too, so that it can say why it carries nobody.
+  if (!sides) links.rides.push([across, across]);
   if ((left || right) && (above || below)) {
     // A bend is one line. Where lines cross, people change at a station.
-    if (sides === 2) links.join(across, down);
+    if (sides === 2) links.ride(across, down);
     else if (isStation) links.join(across, down, transit.changeTime);
   }
   if (!isStation) return;
@@ -109,11 +133,15 @@ export function planTrack(city: City, rules: Rules, kind: TrackKind, from: At, t
   const tiles = line(from, to)?.filter((i) => city.track[i]! < TRACKS[kind]);
   if (!tiles) return refuse("Tracks are drawn in a straight line on the map");
   if (!tiles.length) return refuse("There is already a track here");
-  const problem = kind === "rail" ? crossingProblem(city, tiles, "rail") : null;
+  // Rail needs open land, or crosses a road. A subway goes under anything.
+  const land = kind === "rail" ? tiles.filter((i) => !isRoad(city, i)) : [];
+  const blocked = land.map((i) => inTheWay(city, i)).find((why) => why !== null);
+  const problem = kind === "rail" ? (blocked ?? crossingProblem(city, tiles, "rail")) : null;
   if (problem) return refuse(problem);
   const { price, overWater, upkeep, station, stationUpkeep } = rules.transit[kind];
   let total = 0;
   let change = 0;
+  for (const i of land) change -= fieldUpkeep(city, rules, i);
   for (const i of tiles) {
     total += price * (isWater(city, i) ? overWater : 1);
     change += upkeep - trackUpkeep(city, rules, i);
@@ -126,7 +154,10 @@ export function planTrack(city: City, rules: Rules, kind: TrackKind, from: At, t
     price: total,
     upkeep: change,
     why: null,
-    apply: () => tiles.forEach((i) => (city.track[i] = TRACKS[kind])),
+    apply: () => {
+      for (const i of land) wipe(city, i);
+      for (const i of tiles) city.track[i] = TRACKS[kind];
+    },
   };
 }
 
