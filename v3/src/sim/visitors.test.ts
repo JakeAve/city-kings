@@ -56,3 +56,10 @@ test("dirty air empties a beach, heritage sites draw people too", () => {
   act(clean, { do: "heritage", on: true, from: [5, 38], to: [30, 40] });
   expect(report(clean).visitors.for.heritage).toBeGreaterThan(0);
 });
+
+test("at the highest price nobody comes, from elsewhere neither", () => {
+  const city = shore(beach, wayOut, { do: "build", type: "stadium1", at: [20, 34] });
+  expect(report(city).visitors.for.stadiums).toBeGreaterThan(0);
+  act(city, { do: "price", business: "stadium", share: 1 });
+  expect(report(city).visitors.for.stadiums).toBe(0);
+});

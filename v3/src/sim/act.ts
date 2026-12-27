@@ -103,7 +103,7 @@ function planFor(city: City, rules: Rules, action: Action): Plan {
     case "ferry":
       return planFerry(city, rules, action.from, action.to);
     case "heritage":
-      return planHeritage(city, action.on, action.from, action.to);
+      return planHeritage(city, rules, action.on, action.from, action.to);
     case "clear":
       return planClear(city, rules, action.what, action.from, action.to);
     case "dredge":

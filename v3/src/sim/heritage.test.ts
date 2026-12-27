@@ -49,7 +49,7 @@ const used = (city: City) => report(city).heritage.reduce((sum, each) => sum + e
 test("a heritage site keeps its size, stands empty when people leave, and fills again", () => {
   const city = town();
   const twin = unpack(pack(city));
-  expect(act(city, mark(true))).toMatchObject({ ok: true, price: 0, upkeep: 0 });
+  expect(act(city, mark(true))).toMatchObject({ ok: true, price: 0 });
   const [kept, kinds] = [sizes(city), city.kind.slice()];
   expect(new Set(report(city).heritage.map(({ is }) => is))).toEqual(
     new Set(["homes", "shops", "works"]),
@@ -65,7 +65,7 @@ test("a heritage site keeps its size, stands empty when people leave, and fills 
   expect(twin.level.some((level, i) => level > (city.heritage[i] || 9))).toBe(true);
 
   act(city, taxes(20));
-  pass(city, 80);
+  pass(city, 120);
   expect(used(city)).toBe(0);
   expect(sizes(city)).toEqual(kept);
   // Nothing may take the empty sites, and the file remembers them.

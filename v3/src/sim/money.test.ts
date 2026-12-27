@@ -12,6 +12,7 @@ import {
   pack,
   quote,
   report,
+  RULES,
   SIZE,
   step,
   tileAt,
@@ -89,7 +90,12 @@ beforeAll(() => {
     quoted += quote(city, action).upkeep;
     build(city, [action]);
   }
-  saved = pack(weeks(city, 60));
+  weeks(city, 60);
+  // Only what has grown can be kept.
+  const old: Action = { do: "heritage", on: true, from: [40, 37], to: [44, 43] };
+  quoted += quote(city, old).upkeep;
+  build(city, [old]);
+  saved = pack(city);
 });
 const everything = () => unpack(saved);
 
@@ -157,7 +163,7 @@ test("a road tile gives its whole street, and each tile is in one street", () =>
   ]);
   const street = explain(city, tileAt(12, 10)).road!.street;
   expect(street).toMatchObject({ from: [10, 10], to: [33, 10], tiles: 24 });
-  expect(street.costs).toBeCloseTo(1.4);
+  expect(street.costs).toBeCloseTo((24 * RULES.roads.road.upkeep) / 12);
   // The crossing belongs to the longer street.
   expect(explain(city, tileAt(20, 10)).road!.street).toEqual(street);
   expect(explain(city, tileAt(20, 13)).road!.street.tiles).toBe(9);
@@ -210,6 +216,7 @@ test("running out of money is seen coming, and a city in debt can pay it back an
     { do: "zone", use: "works", density: "light", from: [61, 37], to: [70, 43] },
     { do: "build", type: "wind", at: [72, 40] },
     { do: "build", type: "stadium1", at: [50, 33] },
+    { do: "taxes", rates: { low: 6, middle: 6, high: 6, shops: 6, works: 6 } },
   ]);
   weeks(city, 40);
   city.funds = 60;
