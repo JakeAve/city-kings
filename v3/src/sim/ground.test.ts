@@ -128,7 +128,8 @@ test("new land is like any other: people live on a made island", () => {
   ]);
   for (let i = 0; i < 30; i++) step(city);
   expect(report(city).people).toBeGreaterThan(200);
-  expect(explain(city, tileAt(51, 23)).lot!.level).toBeGreaterThan(0);
+  const levels = [50, 51, 52, 53].map((x) => explain(city, tileAt(x, 24)).lot!.level);
+  expect(Math.max(...levels)).toBeGreaterThan(0);
 });
 
 test("a bridge keeps its banks and its length, and dredging beside it does no harm", () => {

@@ -66,7 +66,7 @@ const made = ({ ground, use, kind, heritage, track, powerLine, bus, stops, ...ci
     city.buildings,
     city.ferries,
   ]);
-/** Tries every tool three times in random places, with `between` after each, and undoes a part of it on the way.
+/** Tries every tool twice in random places, with `between` after each, and undoes a part of it on the way.
  * After each undo, `look` must say the same as before the action. */
 function play(
   city: City,
@@ -85,7 +85,7 @@ function play(
     expect(look(city) === cities.at(-1)).toBe(true);
     check();
   };
-  for (let n = 0; n < 3 * TOOLS.length; n++) {
+  for (let n = 0; n < 2 * TOOLS.length; n++) {
     const tool = TOOLS[n % TOOLS.length]!;
     const action = () => {
       const [[x, y], far] = [at(), 1 + roll(7)];

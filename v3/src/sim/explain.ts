@@ -27,7 +27,7 @@ import { putUpOf, rateOf, type PutUp } from "./income";
 import { buildingAt } from "./land";
 import { type Harvest, percentOf } from "./farms";
 import { type RideInfo, rideOn } from "./lines";
-import { RUNS } from "./business";
+import { jobsIn, RUNS } from "./business";
 import { type Books, booksOf, dollarsAt, taxFrom } from "./money";
 import { nextSize, shoplessWords } from "./needs";
 import { layerOf, Layer, RIDES, tileOf } from "./network";
@@ -92,6 +92,13 @@ export interface Explain {
   givesWater?: WaterFrom;
   /** Police and fire: with more people in reach than it serves, it works only for this share. */
   station?: { reach: number; serves: number; people: number; works: number };
+  /** The jobs in a building, airport, seaport, station, bus stop or dock, and how many are taken. */
+  staff?: {
+    jobs: number;
+    filled: number;
+    /** The street its people come by, or -1. Without one it has no jobs. */
+    street: number;
+  };
   /** An airport or seaport. What it brings and costs is shared out over its tiles. */
   site?: {
     /** What stands on this tile, such as a runway. */
@@ -209,6 +216,18 @@ export function explain(city: City, tile: number): Explain {
     if (givesWater) answer.givesWater = givesWater;
   }
   if (building ?? site) answer.books = booksOf(city, rules, layout, life, (building ?? site)!);
+  const staff = layout.firms.filter(
+    (firm) =>
+      firm.stop === tile ||
+      (building && firm.building === building) ||
+      (site && firm.site === site),
+  );
+  if (staff.length || (building && jobsIn(rules, building)))
+    answer.staff = {
+      jobs: staff.reduce((sum, { jobs }) => sum + jobs, 0),
+      filled: staff.reduce((sum, { jobs, door }) => sum + jobs * traffic.staffed[door]!, 0),
+      street: staff[0]?.door ?? -1,
+    };
   const isAnyLot = use >= Use.Homes && use <= Use.Farm;
   const totals = totalsOf(city, rules, layout, life);
   const power = supplyAt(city, POWER, layout.power, totals.power, tile);

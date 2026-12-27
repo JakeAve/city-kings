@@ -4,24 +4,31 @@ import {
   type Business,
   type City,
   incomeOf,
+  HEIGHT,
   SIZE,
+  Stop,
   tileAt,
   Use,
+  WIDTH,
   xOf,
   yOf,
 } from "./city";
 import { isStreet, waysOut } from "./roads";
 import type { Site, Zone } from "./sites";
 import { plotOf } from "./land";
+import { streetsNear } from "./transit";
 import type { Surroundings } from "./surroundings";
 import { sizeOf, type Traffic } from "./trips";
 import { visit, type Visitors } from "./visitors";
 import type { Layout } from "./world";
 
-/** A workplace that isn't a lot: a stadium, runway or pier, or the jobs beyond the map. */
+/** A workplace that isn't a lot: a stadium, runway or pier, what the city runs itself, or the jobs beyond the map. */
 export interface Firm {
   building: Building | null;
   site?: Site;
+  /** The tile of a station, bus stop or dock. */
+  stop?: number;
+  /** Null for what the city runs and for jobs beyond the map. They bring no tax. */
   business: Business | null;
   door: number;
   jobs: number;
@@ -46,6 +53,31 @@ export const RUNS: Record<Zone, "runway" | "pier"> = { airport: "runway", seapor
 type Size = keyof Rules["business"]["sizes"];
 const isStadium = ({ type }: Building) => type.startsWith("stadium");
 
+/** Jobs in a building when a street is near it. */
+export function jobsIn(rules: Rules, { type }: Building): number {
+  const { cityJobs, business } = rules;
+  if (type in cityJobs) return Math.round(cityJobs[type as keyof typeof cityJobs]);
+  return type in business.sizes ? Math.round(business.sizes[type as Size].jobs) : 0;
+}
+
+/** The nearest street to a building, or -1. */
+function doorOf(city: City, rules: Rules, building: Building): number {
+  const { size } = rules.buildings[building.type];
+  const [x, y] = [building.x + (size - 1) / 2, building.y + (size - 1) / 2];
+  let [nearest, door] = [rules.business.reach, -1];
+  const most = Math.ceil(nearest);
+  for (let b = Math.max(0, building.y - most); b < Math.min(HEIGHT, building.y + size + most); b++)
+    for (
+      let a = Math.max(0, building.x - most);
+      a < Math.min(WIDTH, building.x + size + most);
+      a++
+    ) {
+      const far = Math.max(Math.abs(a - x), Math.abs(b - y)) - size / 2;
+      if (far < nearest && isStreet(city, tileAt(a, b))) [nearest, door] = [far, tileAt(a, b)];
+    }
+  return door;
+}
+
 export function findFirms(city: City, rules: Rules, sites: Site[]): Firm[] {
   const firms: Firm[] = waysOut(city, rules).map(({ tile, jobs }) => ({
     building: null,
@@ -54,18 +86,23 @@ export function findFirms(city: City, rules: Rules, sites: Site[]): Firm[] {
     jobs: Math.round(jobs),
   }));
   for (const building of city.buildings) {
-    if (!isStadium(building)) continue;
-    const { size } = rules.buildings[building.type];
-    const [x, y] = [building.x + (size - 1) / 2, building.y + (size - 1) / 2];
-    let [nearest, door] = [rules.business.reach, -1];
-    for (let i = 0; i < SIZE; i++) {
-      if (!isStreet(city, i)) continue;
-      const far = Math.max(Math.abs(xOf(i) - x), Math.abs(yOf(i) - y)) - size / 2;
-      if (far < nearest) [nearest, door] = [far, i];
-    }
-    const { jobs } = rules.business.sizes[building.type as Size];
-    if (door >= 0) firms.push({ building, business: "stadium", door, jobs: Math.round(jobs) });
+    const jobs = jobsIn(rules, building);
+    const door = jobs ? doorOf(city, rules, building) : -1;
+    const business = isStadium(building) ? "stadium" : null;
+    if (door >= 0) firms.push({ building, business, door, jobs });
   }
+  const { transit, cityJobs } = rules;
+  const addStop = (stop: number, reach: number, jobs: number) => {
+    const near = streetsNear(city, stop, reach).sort((a, b) => a.steps - b.steps)[0];
+    if (near && Math.round(jobs))
+      firms.push({ building: null, stop, business: null, door: near.tile, jobs: Math.round(jobs) });
+  };
+  city.stops.forEach((stops, i) => {
+    if (stops & Stop.Station) addStop(i, transit.station.reach, cityJobs.station);
+    if (stops & Stop.Bus) addStop(i, transit.reach, cityJobs.busStop);
+  });
+  for (const { from, to } of city.ferries)
+    for (const dock of [from, to]) addStop(dock, transit.reach, cityJobs.dock);
   for (const site of sites) {
     const { zone, door, units } = site;
     const jobs = Math.round(rules.business.sizes[RUNS[zone]].jobs * units);
