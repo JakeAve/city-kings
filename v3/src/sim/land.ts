@@ -65,7 +65,7 @@ export function planLots(
     upkeep: tiles.reduce((sum, i) => sum + upkeep - fieldUpkeep(city, rules, i), 0),
     why: null,
     fits:
-      use === "park" || use === "airport" || use === "seaport"
+      use === "park" || use === "airport" || use === "seaport" || use === "farm"
         ? whatFits(city, rules, use, tiles)
         : undefined,
     apply: () => {

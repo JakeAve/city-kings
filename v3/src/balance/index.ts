@@ -2,6 +2,7 @@ import { buildings, shore } from "./buildings";
 import { business } from "./business";
 import { cover } from "./cover";
 import { crime } from "./crime";
+import { farms } from "./farms";
 import { growth } from "./growth";
 import { income } from "./income";
 import { land } from "./land";
@@ -35,6 +36,7 @@ export const RULES = {
   money,
   business,
   sites,
+  farms,
   ships,
   undo,
 };
