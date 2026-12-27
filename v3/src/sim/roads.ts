@@ -61,7 +61,7 @@ const next = (i: number, by: number) =>
   i + by < 0 || i + by >= SIZE || (Math.abs(by) === 1 && yOf(i + by) !== yOf(i)) ? -1 : i + by;
 const nextTo = (i: number, by: number) => [next(i, by), next(i, -by)].filter((each) => each >= 0);
 /** The ways a line of tiles can run: one tile alone could go either way. */
-export const waysOf = (tiles: number[]) =>
+const waysOf = (tiles: number[]) =>
   tiles.length > 1 ? [Math.abs(tiles[1]! - tiles[0]!)] : [1, WIDTH];
 
 /** The tiles right of and below `i`, with the tiles beyond both ends of the pair (-1 off the map). */
