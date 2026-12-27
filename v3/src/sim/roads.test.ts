@@ -13,7 +13,6 @@ import {
   step,
   tileAt,
 } from "./index";
-import { canShipsPass } from "./roads";
 
 /** Land with a river from north to south, `wide` tiles from x = 50. */
 function river(wide: number): City {
@@ -75,16 +74,6 @@ test("a better road costs the difference, on land and water, and leaves what is 
   expect(quote(city, road("dirt", [40, 50], [60, 50])).why).toContain("already");
   // A part of a bridge can be better than the rest.
   expect(act(city, road("highway", [52, 50], [53, 50])).price).toBe(2 * 35 * bridge);
-});
-
-test("ships pass under avenues and highways only", () => {
-  const city = all(river(4), [
-    road("dirt", [48, 10], [54, 10]),
-    road("avenue", [48, 20], [54, 20]),
-    rail([48, 30], [54, 30]),
-  ]);
-  const passes = [10, 20, 30, 40].map((y) => canShipsPass(city, RULES, tileAt(51, y)));
-  expect(passes).toEqual([false, true, false, true]);
 });
 
 test("roads and rails cross straight, and never run along each other", () => {

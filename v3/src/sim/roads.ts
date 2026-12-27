@@ -129,11 +129,6 @@ const bridgeTimes = (city: City, rules: Rules, i: number) =>
 export const roadUpkeep = (city: City, rules: Rules, i: number) =>
   rules.roads[roadKind(city, i)].upkeep * bridgeTimes(city, rules, i);
 
-/** For a tile of water: false where a bridge is too low for ships. */
-export const canShipsPass = (city: City, rules: Rules, i: number) =>
-  city.track[i] !== Track.Rail &&
-  (!isRoad(city, i) || rules.roads[roadKind(city, i)].shipsPass > 0);
-
 const NO_BANK = "There is no land on the other side for a bridge";
 
 /** Why no bridge of this kind can stand where a line of road goes over water, or null. */
