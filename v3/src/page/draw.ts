@@ -80,7 +80,7 @@ function colorOf(city: City, i: number): Color {
   if (use === Use.Road) return ROADS[city.kind[i]! - 1]!;
   if (use === Use.Empty) return city.ground[i] === Ground.Water ? WATER : LAND;
   const color = COLORS[use]!;
-  const isLot = use >= Use.Homes && use <= Use.Works;
+  const isLot = use >= Use.Homes && use <= Use.Farm;
   // Land that is still empty is pale, and gets stronger with each level.
   return isLot ? mix(LAND, color, 0.35 + city.level[i]! * 0.16) : color;
 }
@@ -173,7 +173,7 @@ export function draw(
     on.strokeRect(x * zoom, y * zoom, side, side);
     if (side > 30) on.fillText(type, x * zoom + side / 2, y * zoom + side / 2, side);
   }
-  // What stands on an airport or seaport.
+  // What stands on an airport, seaport or farm.
   for (const { parts } of sites(city))
     for (const { name, x, y, across, down } of parts) {
       on.strokeRect(x * zoom, y * zoom, across * zoom, down * zoom);

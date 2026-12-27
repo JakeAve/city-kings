@@ -3,6 +3,7 @@ import { incomeOf, Use, xOf, yOf } from "./city";
 import type { Zone } from "./sites";
 import type { Trade } from "./business";
 import type { Station } from "./cover";
+import { percentOf } from "./farms";
 import { checksFor, isLot, type Need, totalsOf } from "./growth";
 import { putUpOf } from "./income";
 import { type BusyStation, busiestOf, type Line, linesOf } from "./lines";
@@ -57,6 +58,8 @@ export interface Report {
   boost: { homes: number; shops: number; works: number };
   /** Airports and seaports. `x`, `y` is one of their tiles, `works` the runways or piers that are of use. */
   sites: { zone: Zone; x: number; y: number; units: number; works: number; blocked: number }[];
+  /** Pieces of farm land with a farmhouse, those that are worked, their fields, and the mean harvest in percent. */
+  farms: { all: number; worked: number; fields: number; harvest: number };
 
   /** Lots by what holds them back first. `growing` has all it needs, `noStreet` is out of reach of one. */
   heldBack: Partial<Record<Need | "growing" | "noStreet", number>>;
@@ -142,6 +145,8 @@ export function report(city: City): Report {
     roads.fullest = Math.max(roads.fullest, full);
   });
 
+  const farms = layout.farms.filter(({ units }) => units);
+  const fields = farms.reduce((sum, { units }) => sum + units, 0);
   const people = Math.max(1, traffic.people);
   const metro = linesOf(city, rules, layout, life);
   const { train, bus, ferry } = traffic.riders;
@@ -186,6 +191,16 @@ export function report(city: City): Report {
       works,
       blocked,
     })),
+    farms: {
+      all: farms.length,
+      worked: farms.filter(({ tiles }) => city.level[tiles[0]!]).length,
+      fields,
+      harvest:
+        layout.farms.reduce(
+          (sum, { units }, n) => sum + units * percentOf(life.harvests.farms[n]!),
+          0,
+        ) / Math.max(1, fields),
+    },
     heldBack,
     noWork,
     levels,
