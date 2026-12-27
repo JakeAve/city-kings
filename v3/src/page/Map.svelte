@@ -1,6 +1,8 @@
 <script lang="ts">
   import {
     type At,
+    type BuildingType,
+    explain,
     HEIGHT,
     inside,
     layers,
@@ -11,7 +13,7 @@
     WIDTH,
     withChanges,
   } from "../sim";
-  import { draw, type Mark, paint, type View } from "./draw";
+  import { type Circle, draw, type Mark, paint, type View } from "./draw";
   import type { Game } from "./game.svelte";
 
   let {
@@ -77,6 +79,21 @@
       action.do === "build" ? withChanges(game.city.rules).buildings[action.type].size : 1;
     return { from: a, to: [b[0] + size - 1, b[1] + size - 1], ok: answer.ok };
   });
+  /** The area of a station before it is built, and of the one that is chosen. */
+  const circles = $derived.by((): Circle[] => {
+    void game.turn;
+    const { buildings, cover } = withChanges(game.city.rules);
+    const around = (type: BuildingType, x: number, y: number): Circle[] => {
+      if (!(type in cover)) return [];
+      const half = buildings[type].size / 2;
+      return [{ x: x + half, y: y + half, reach: cover[type as keyof typeof cover].reach }];
+    };
+    const old = chosen === null ? undefined : explain(game.city, chosen).building;
+    return [
+      ...(old ? around(old.type, old.x, old.y) : []),
+      ...(action?.do === "build" ? around(action.type, ...action.at) : []),
+    ];
+  });
   const tiles = $derived.by(() => {
     void game.turn;
     return paint(game.city, layer ? (layers(game.city)[layer] ?? null) : null);
@@ -84,7 +101,7 @@
   $effect(() => {
     // The canvas has to be painted again when its size changes.
     void [width, height];
-    draw(canvas, game.city, tiles, view, mark, chosen);
+    draw(canvas, game.city, tiles, view, mark, chosen, circles);
   });
 
   // Only the first finger counts.

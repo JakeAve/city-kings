@@ -8,6 +8,7 @@ import { land } from "./land";
 import { money } from "./money";
 import { power } from "./power";
 import { roads } from "./roads";
+import { ships, sites } from "./sites";
 import { transit } from "./transit";
 import { trips } from "./trips";
 import { value } from "./value";
@@ -32,6 +33,8 @@ export const RULES = {
   growth,
   money,
   business,
+  sites,
+  ships,
 };
 export type Rules = typeof RULES;
 

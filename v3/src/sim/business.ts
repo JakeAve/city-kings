@@ -1,12 +1,14 @@
 import type { Rules } from "../balance";
 import { type Building, type Business, type City, incomeOf, SIZE, Use, xOf, yOf } from "./city";
 import { isStreet, waysOut } from "./roads";
+import type { Site, Zone } from "./sites";
 import { sizeOf, type Traffic } from "./trips";
 import type { Layout } from "./world";
 
 /** A workplace that isn't a lot: a stadium, runway or pier, or the jobs beyond the map. */
 export interface Firm {
   building: Building | null;
+  site?: Site;
   business: Business | null;
   door: number;
   jobs: number;
@@ -21,16 +23,16 @@ export interface Businesses {
   trade: Record<Business, Trade>;
   /** What they add to homes, Shops and Works: 0.1 is 10%. */
   boost: { homes: number; shops: number; works: number };
-  /** Shoppers for each Shops job who came by plane. */
-  flownIn: number;
+  /** On Shops: shoppers for each job who came by plane, or to a stadium nearby. */
+  visitors: Float32Array;
 }
 
 const KINDS: Business[] = ["stadium", "runway", "pier"];
+export const RUNS: Record<Zone, "runway" | "pier"> = { airport: "runway", seaport: "pier" };
 type Size = keyof Rules["business"]["sizes"];
-export const businessOf = ({ type }: Building): Business | null =>
-  KINDS.find((kind) => type.startsWith(kind)) ?? null;
+const isStadium = ({ type }: Building) => type.startsWith("stadium");
 
-export function findFirms(city: City, rules: Rules): Firm[] {
+export function findFirms(city: City, rules: Rules, sites: Site[]): Firm[] {
   const firms: Firm[] = waysOut(city, rules).map(({ tile, jobs }) => ({
     building: null,
     business: null,
@@ -38,8 +40,7 @@ export function findFirms(city: City, rules: Rules): Firm[] {
     jobs: Math.round(jobs),
   }));
   for (const building of city.buildings) {
-    const business = businessOf(building);
-    if (!business) continue;
+    if (!isStadium(building)) continue;
     const { size } = rules.buildings[building.type];
     const [x, y] = [building.x + (size - 1) / 2, building.y + (size - 1) / 2];
     let [nearest, door] = [rules.business.reach, -1];
@@ -49,7 +50,12 @@ export function findFirms(city: City, rules: Rules): Firm[] {
       if (far < nearest) [nearest, door] = [far, i];
     }
     const { jobs } = rules.business.sizes[building.type as Size];
-    if (door >= 0) firms.push({ building, business, door, jobs: Math.round(jobs) });
+    if (door >= 0) firms.push({ building, business: "stadium", door, jobs: Math.round(jobs) });
+  }
+  for (const site of sites) {
+    const { zone, door, units } = site;
+    const jobs = Math.round(rules.business.sizes[RUNS[zone]].jobs * units);
+    if (door >= 0 && jobs) firms.push({ building: null, site, business: RUNS[zone], door, jobs });
   }
   return firms;
 }
@@ -57,7 +63,7 @@ export function findFirms(city: City, rules: Rules): Firm[] {
 export function runBusinesses(
   city: City,
   rules: Rules,
-  { streets }: Layout,
+  { streets, sites }: Layout,
   traffic: Traffic,
 ): Businesses {
   const { flights, soldHome, sizes } = rules.business;
@@ -80,9 +86,14 @@ export function runBusinesses(
   const boost = { homes: 0, shops: 0, works: 0 };
   const trade = {} as Businesses["trade"];
   for (const kind of KINDS) {
-    const can = city.buildings
-      .filter((each) => businessOf(each) === kind)
-      .reduce((sum, { type }) => sum + sizes[type as Size].serves, 0);
+    const can =
+      kind === "stadium"
+        ? city.buildings
+            .filter(isStadium)
+            .reduce((sum, { type }) => sum + sizes[type as Size].serves, 0)
+        : sites
+            .filter(({ zone }) => RUNS[zone] === kind)
+            .reduce((sum, { works }) => sum + sizes[kind].serves * works, 0);
     const served = Math.min(can, wants[kind] * (1 - city.prices[kind]));
     trade[kind] = { can, wants: wants[kind], served };
     const share = wants[kind] ? served / wants[kind] : 0;
@@ -90,5 +101,19 @@ export function runBusinesses(
       boost[use] += rules.business[kind].boost[use] * share;
   }
   const flownIn = traffic.shopJobs ? trade.runway.served / traffic.shopJobs : 0;
-  return { trade, boost, flownIn };
+  const visitors = new Float32Array(SIZE).fill(flownIn);
+  const { fans } = rules.business;
+  for (const building of city.buildings.filter(isStadium)) {
+    const served = (trade.stadium.served * sizes[building.type as Size].serves) / trade.stadium.can;
+    const { size } = rules.buildings[building.type];
+    const near = streets.lots.filter(
+      (i) =>
+        city.use[i] === Use.Shops &&
+        Math.max(building.x - xOf(i), xOf(i) - building.x - size + 1) <= fans.reach &&
+        Math.max(building.y - yOf(i), yOf(i) - building.y - size + 1) <= fans.reach,
+    );
+    const jobs = near.reduce((sum, i) => sum + sizeOf(city, rules, i), 0);
+    for (const i of near) visitors[i]! += (served * fans.shop) / Math.max(1, jobs);
+  }
+  return { trade, boost, visitors };
 }

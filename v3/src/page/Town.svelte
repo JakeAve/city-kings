@@ -41,10 +41,12 @@
     const month = Math.floor((city.week % WEEKS_A_YEAR) / WEEKS_A_MONTH) + 1;
     return `Year ${year}, month ${month}, week ${(city.week % WEEKS_A_MONTH) + 1}`;
   });
-  const costs = ({ ok, price, upkeep, why }: Quote) =>
-    ok ? `${dollars(price)} now, ${signed(upkeep)} upkeep a month` : (why ?? "");
+  const costs = ({ ok, price, upkeep, why, fits }: Quote) =>
+    [ok ? `${dollars(price)} now, ${signed(upkeep)} upkeep a month` : why, fits]
+      .filter(Boolean)
+      .join(". ");
   const done = (answer: Quote) =>
-    void (said = answer.ok ? `Done: ${costs(answer)}` : `Not done. ${answer.why}`);
+    void (said = answer.ok ? `Done: ${costs(answer)}` : `Not done. ${costs(answer)}`);
 
   /** A number the player sets. If it is refused, the box shows the old one again. */
   function set(input: HTMLInputElement, action: (n: number) => Action, before: number) {

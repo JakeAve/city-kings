@@ -123,7 +123,7 @@ export function planRoad(city: City, rules: Rules, kind: RoadKind, from: At, to:
       plan.upkeep -= roadUpkeep(city, rules, i);
     } else if (city.use[i] !== Use.Empty && city.level[i]! > 0)
       return refuse(`A building is in the way at ${xOf(i)}, ${yOf(i)}`);
-    else if (city.use[i] === Use.Building || city.use[i] === Use.Park)
+    else if (city.use[i]! >= Use.Park)
       return refuse(`Something is in the way at ${xOf(i)}, ${yOf(i)}`);
     if (city.ferries.some((ferry) => ferry.from === i || ferry.to === i))
       return refuse(`A ferry dock is in the way at ${xOf(i)}, ${yOf(i)}`);

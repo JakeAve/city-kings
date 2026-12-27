@@ -5,6 +5,9 @@ export const land = {
   heavy: { price: 25, top: 5 },
   farm: { price: 3, upkeep: 0 },
   park: { price: 10, upkeep: 0.5 },
+  /** What they hold is in `sites`. Pollution is for each tile. */
+  airport: { price: 125, upkeep: 14, pollution: 2 },
+  seaport: { price: 94, upkeep: 7.5, pollution: 1.5 },
   /** Price of clearing a tile. */
   clear: 0,
   holds: {
