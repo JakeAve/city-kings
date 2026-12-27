@@ -24,6 +24,7 @@ import { type TrackInfo, trackAt } from "./lines";
 import { RUNS } from "./business";
 import { jobTax, taxFrom, ticket, tileUpkeep } from "./money";
 import { layerOf, Layer, tileOf } from "./network";
+import { powerAt, powerFrom, type PowerHere } from "./power";
 import { count, floodFrom, parkReach, tilesOf } from "./sites";
 import { trackKind } from "./transit";
 import { sizeOf, type WorkProblem, workProblemOf } from "./trips";
@@ -54,6 +55,7 @@ export interface Explain {
   /** The lines over this tile, who rides them and why not, and what a station here serves. */
   metro: TrackInfo | null;
   hasBusStop: boolean;
+  hasPowerLine: boolean;
   /** Dollars a month of everything on this tile, or of the whole building. Fares and ferries aren't in it. */
   brings: number;
   costs: number;
@@ -65,7 +67,9 @@ export interface Explain {
     /** The homes whose people use it, on foot or by bus too. */
     homes: number[];
   };
-  building?: { type: BuildingType; x: number; y: number };
+  building?: { type: BuildingType; x: number; y: number; makesPower?: number };
+  /** On every road, line and plant that carries power, and on every lot. */
+  power?: PowerHere;
   /** Police and fire: with more people in reach than it serves, it works only for this share. */
   station?: { reach: number; serves: number; people: number; works: number };
   /** An airport or seaport. What it brings and costs is shared out over its tiles. */
@@ -128,6 +132,7 @@ export function explain(city: City, tile: number): Explain {
     hasStation: (city.stops[tile]! & Stop.Station) !== 0,
     metro: trackAt(city, rules, layout, life, tile),
     hasBusStop: (city.stops[tile]! & Stop.Bus) !== 0,
+    hasPowerLine: city.powerLine[tile] === 1,
     brings: taxFrom(city, rules, layout, life, tile) / 12,
     costs: tileUpkeep(city, rules, tile) / 12,
   };
@@ -147,6 +152,8 @@ export function explain(city: City, tile: number): Explain {
   const building = buildingAt(city, rules, tile);
   if (building) {
     answer.building = { ...building };
+    const makesPower = powerFrom(city, rules, life, building);
+    if (makesPower !== undefined) answer.building.makesPower = makesPower;
     answer.costs += rules.buildings[building.type].upkeep / 12;
     const firm = layout.firms.find((each) => each.building === building);
     if (firm?.business) {
@@ -157,6 +164,10 @@ export function explain(city: City, tile: number): Explain {
       answer.brings += (visitors + jobTax(city, rules, life, firm)) / 12;
     }
   }
+  const isAnyLot = use >= Use.Homes && use <= Use.Farm;
+  const totals = totalsOf(city, rules, layout, life);
+  if (isAnyLot || layout.power.net[tile]! >= 0)
+    answer.power = powerAt(city, layout, totals.power, tile);
   const station = surroundings.cover.stations.find((each) => each.building === building);
   if (station) {
     const { reach, serves, people } = station;
@@ -185,13 +196,12 @@ export function explain(city: City, tile: number): Explain {
     const tiles = floodFrom([tile], (i) => city.use[i] === Use.Park).size;
     answer.park = { tiles, reach: parkReach(rules, tiles) };
   }
-  if (use < Use.Homes || use > Use.Farm) return answer;
+  if (!isAnyLot) return answer;
 
   const street = layout.streets.door[tile]!;
   const isHome = use === Use.Homes;
   const putsUp = use === Use.Farm ? {} : putUpOf(city, rules, layout, life, tile);
   const limit = Object.values(putsUp).reduce((sum, n) => sum + n, 0);
-  const totals = totalsOf(city, rules, layout, life);
   const canGrow = isLot(use) && street >= 0;
   answer.lot = {
     density: use === Use.Farm ? null : density(city, tile),

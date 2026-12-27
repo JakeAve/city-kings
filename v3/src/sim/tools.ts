@@ -36,6 +36,7 @@ export const TOOLS: Tool[] = [
     drag: "tile",
     action: (at) => ({ do: "build", type, at }),
   })),
+  { name: "power line", drag: "line", action: (from, to) => ({ do: "powerLine", from, to }) },
   ...(["rail", "subway"] as const).map((kind): Tool => ({
     name: `track: ${kind}`,
     drag: "line",
@@ -45,7 +46,7 @@ export const TOOLS: Tool[] = [
   { name: "bus route", drag: "line", action: (from, to) => ({ do: "bus", from, to }) },
   { name: "bus stop", drag: "tile", action: (at) => ({ do: "busStop", at }) },
   { name: "ferry", drag: "ends", action: (from, to) => ({ do: "ferry", from, to }) },
-  ...(["surface", "track", "bus", "ferry"] as const).map((what): Tool => ({
+  ...(["surface", "track", "powerLine", "bus", "ferry"] as const).map((what): Tool => ({
     name: `clear: ${what}`,
     drag: "area",
     action: (from, to) => ({ do: "clear", what, from, to }),

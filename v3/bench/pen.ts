@@ -58,6 +58,7 @@ export class Pen {
   readonly wet = new Uint8Array(SIZE);
   /** Land that rail takes. */
   private readonly rails = new Set<number>();
+  private readonly line = new Uint8Array(SIZE);
   private readonly bridges: Action[] = [];
   private readonly built: Action[] = [];
   private readonly transit: Action[] = [];
@@ -147,8 +148,13 @@ export class Pen {
     for (let y = top; y < top + size; y++)
       for (let x = left; x < left + size; x++) {
         const i = tileAt(x, y);
-        if (this.rails.has(i)) return false;
-        if (this.use[i] === Use.Road || this.use[i] === Use.Building || !!this.wet[i] !== isDam)
+        if (
+          this.rails.has(i) ||
+          this.line[i] ||
+          this.use[i] === Use.Road ||
+          this.use[i] === Use.Building ||
+          !!this.wet[i] !== isDam
+        )
           return false;
       }
     if (type !== "pump" && type !== "pier") return true;
@@ -175,6 +181,11 @@ export class Pen {
       this.use[i] = this.kind[i] = 0;
     }
     for (const n of stations) this.stations.add(x0 === x1 ? tileAt(x0, n) : tileAt(n, y0));
+  }
+  /** For plants more than 3 tiles from a paved road. Draw it before them, and they stand beside it. */
+  powerLine(x0: number, y0: number, x1: number, y1: number) {
+    for (const i of along(x0, y0, x1, y1)) this.line[i] = 1;
+    this.transit.push({ do: "powerLine", from: [x0, y0], to: [x1, y1] });
   }
   bus(x0: number, y0: number, x1: number, y1: number) {
     this.transit.push({ do: "bus", from: [x0, y0], to: [x1, y1] });
