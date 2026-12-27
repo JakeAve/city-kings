@@ -35,7 +35,12 @@ export function sceneryOf(city: City, rules: Rules): Scenery {
 }
 
 /** How quiet a place is, from 0 to 1. Crowds, pollution and highways end it. */
-export function quietOf(rules: Rules, layout: Layout, life: Life, i: number): number {
+export function quietOf(
+  rules: Rules,
+  layout: Layout,
+  life: Pick<Life, "surroundings">,
+  i: number,
+): number {
   const { quiet } = rules.value;
   const { crowd, pollution } = life.surroundings;
   if (layout.scenery.highways[i]) return 0;
@@ -55,7 +60,7 @@ export function valueParts(
   city: City,
   rules: Rules,
   layout: Layout,
-  life: Life,
+  life: Omit<Life, "harvests">,
   i: number,
 ): ValueParts {
   const { value } = rules;
