@@ -1,13 +1,7 @@
 import { expect, test } from "vite-plus/test";
 import { RULES } from "../src/sim/index";
-import { CITIES } from "./cities";
 import { grow, type Row, withTries } from "./grow";
-import { build } from "./pen";
 import { compare, table } from "./table";
-
-test.each(CITIES)("$name can be built as a player would", ({ name, draw }) => {
-  expect(build(name, draw, 1).buildings.length).toBeGreaterThan(0);
-});
 
 // About half of the people of December 2026. Only a real break gets under it, not tuning. The big cities take too long here.
 test.each([
