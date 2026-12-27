@@ -24,7 +24,7 @@ import {
 export type Lot = "homes" | "shops" | "works" | "farm" | "park" | "airport" | "seaport";
 /** What `put` finds a place for: a building, or square land for one runway or one pier. */
 export type Thing = BuildingType | "runway" | "pier";
-const PLOTS = {
+export const PLOTS = {
   runway: { do: "airport", size: 6 },
   pier: { do: "seaport", size: 4 },
 } as const;
