@@ -2,6 +2,8 @@
 export const trips = {
   workMinutes: 40,
   shopMinutes: 20,
+  /** An empty Shops lot says where people without a Shop live: the place with most of them within so many tiles. */
+  shoplessNear: 10,
   /** The part of the people who go shopping each day. */
   shoppers: 0.5,
   /** Shops can serve this many shoppers a job at least, or this much more than there are shoppers. */

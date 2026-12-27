@@ -1,6 +1,6 @@
 import { expect, test } from "vite-plus/test";
 import { QUICK } from "../../bench/quick";
-import { act, type City, newCity, pack, report, step, unpack, Use } from "./index";
+import { act, type City, newCity, pack, report, step, unpack, Use, xOf, yOf } from "./index";
 
 /** More land for Shops than the homes can fill, and too few Works for their people. */
 function town(): City {
@@ -62,4 +62,44 @@ test("a file from before there were offices opens with only Shops", () => {
   const opened = unpack(JSON.stringify(file));
   expect(report(opened).filled.offices).toBe(0);
   step(opened);
+});
+
+test("undo brings offices back or takes them away with their building", () => {
+  const city = town();
+  const grow = (weeks: number) => {
+    for (let week = 0; week < weeks; week++) step(city);
+  };
+  const officesIn = (from: number, to: number) =>
+    [...city.office.keys()].filter((i) => city.office[i] && xOf(i) >= from && xOf(i) <= to);
+  const undo = () => expect(act(city, { do: "undo" })).toMatchObject({ ok: true });
+  grow(40);
+  const before = officesIn(40, 69);
+  expect(before.length).toBeGreaterThan(0);
+
+  // What was cleared comes back as it was.
+  act(city, { do: "clear", what: "surface", from: [40, 38], to: [69, 39] });
+  expect(officesIn(40, 69).length).toBeLessThan(before.length);
+  const levels = city.level.slice();
+  undo();
+  expect(officesIn(40, 69)).toEqual(before);
+  expect(city.level).not.toEqual(levels);
+
+  // Another density keeps what stands there, also when it is taken back weeks later.
+  act(city, { do: "zone", use: "shops", density: "heavy", from: [40, 38], to: [69, 42] });
+  expect(officesIn(40, 69)).toEqual(before);
+  grow(10);
+  const later = officesIn(40, 69);
+  undo();
+  expect(officesIn(40, 69)).toEqual(later);
+  expect(later.every((i) => city.level[i])).toBe(true);
+
+  // Offices on land that turns back into what it was go with it.
+  act(city, { do: "clear", what: "surface", from: [40, 38], to: [69, 39] });
+  act(city, { do: "zone", use: "shops", density: "medium", from: [40, 38], to: [69, 39] });
+  grow(40);
+  const inRows = () => officesIn(40, 69).filter((i) => yOf(i) <= 39);
+  expect(inRows().length).toBeGreaterThan(0);
+  undo();
+  expect(inRows()).toEqual([]);
+  expect([...city.office.keys()].every((i) => !city.office[i] || city.level[i])).toBe(true);
 });

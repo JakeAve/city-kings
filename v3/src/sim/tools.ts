@@ -62,3 +62,16 @@ export const TOOLS: Tool[] = [
     action: (from, to) => ({ do: name, from, to }),
   })),
 ];
+
+/** The tool that does this, if one does. */
+export function toolOf(action: Action): Tool | undefined {
+  const [from, to] = endsOf(action) ?? [];
+  if (!from || !to) return undefined;
+  const text = JSON.stringify(action);
+  return TOOLS.find((tool) => JSON.stringify(tool.action(from, to)) === text);
+}
+/** Where an action is on the map. */
+export function endsOf(action: Action): [At, At] | null {
+  if ("at" in action) return [action.at, action.at];
+  return "from" in action ? [action.from, action.to] : null;
+}

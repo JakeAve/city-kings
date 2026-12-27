@@ -1,4 +1,15 @@
-import { type Explain, heldBack, MINUTE, type Riders, SIZE, xOf, yOf } from "../sim";
+import {
+  endsOf,
+  type Explain,
+  heldBack,
+  MINUTE,
+  type Riders,
+  SIZE,
+  toolOf,
+  type Undoes,
+  xOf,
+  yOf,
+} from "../sim";
 
 // Turns the engine's own names and numbers into text, so that new ones show up by themselves.
 
@@ -27,6 +38,9 @@ const PLAIN: Record<string, string> = {
   "clear: surface": "Clear: Roads, lots and buildings",
   "clear: bus": "Clear: Bus routes and stops",
   "heritage: end": "Heritage: Make ordinary again",
+
+  homesWithoutShop: "Homes without a Shop in reach",
+  homesWithoutWork: "Homes without work in reach",
 
   low: "Low income",
   middle: "Middle income",
@@ -98,6 +112,8 @@ export const reasonWords = (reason: Reason) => REASONS[reason] ?? words(reason);
 /** What the numbers of a map layer mean, where "pale is 0" isn't enough. */
 export const LEGENDS: Record<string, string> = {
   traffic: "1 is a full road.",
+  homesWithoutShop: "It is the percent of people who reach no Shop. Gray has no people.",
+  homesWithoutWork: "It is the percent of people who find no work. Gray has no people.",
   income: "1 is low, 2 is middle and 3 is high.",
   power: "Dark has power, and half dark goes without.",
   water: "Dark has water, and half dark goes without.",
@@ -132,6 +148,23 @@ export function fareWords({ now, later, fares, net }: Riders): string {
           : `About ${number(change)} more people ride, besides the ${number(now)} now`;
   return `${people}. Fares then bring ${dollars(fares)} a month, and the city has ${signed(net)}`;
 }
+/** What undo takes back, and what goes with it. */
+export function undoWords({ action, weeks, lots, people, owed }: Undoes): string {
+  const [from, to] = endsOf(action) ?? [];
+  const isOne = from?.[0] === to?.[0] && from?.[1] === to?.[1];
+  const where = !from || !to ? "" : isOne ? ` at ${at(from)}` : ` from ${at(from)} to ${at(to)}`;
+  const when = weeks ? `${weeks} week${weeks === 1 ? "" : "s"} after` : "in the week";
+  const said = [
+    `${words(toolOf(action)?.name ?? action.do)}${where} is taken back, ${when} it was done`,
+  ];
+  if (lots) {
+    const gone = lots === 1 ? "The building on it goes" : `The ${number(lots)} buildings on it go`;
+    said.push(`${gone} too${people ? `, and ${number(people)} people move out` : ""}`);
+  }
+  if (owed) said.push(`The upkeep for that time, ${dollars(owed)}, is still owed`);
+  return said.join(". ");
+}
+const at = ([x, y]: readonly [number, number]) => `${x}, ${y}`;
 export const signed = (n: number) => (n < 0 ? "" : "+") + dollars(n);
 
 /** The money a month, and when it runs out or a debt is paid back. */

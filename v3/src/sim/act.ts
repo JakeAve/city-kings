@@ -20,7 +20,7 @@ import { planPowerLine } from "./power";
 import { type Riders, ridersWith } from "./riders";
 import { planRoad } from "./roads";
 import { planBus, planBusStop, planFerry, planStation, planTrack } from "./transit";
-import { planUndo, watch } from "./undo";
+import { planUndo, type Undoes, watch } from "./undo";
 import { changed, forget, layoutOf, lifeOf, rulesOf } from "./world";
 
 /** Everything a player can do. Plain data: it can be written to a file and played again. */
@@ -71,6 +71,8 @@ export interface Quote {
   serves?: Serves;
   /** What the whole piece of land will hold: "1 runway", or what it is too small for. For airports, seaports, farms and parks. What a pump would give. */
   fits?: string;
+  /** For undo: what it takes back. */
+  undoes?: Undoes;
 }
 
 const isIn = (n: number, from: number, to: number) => Number.isFinite(n) && n >= from && n <= to;
@@ -168,13 +170,14 @@ function netWith(city: City, action: Action): number | undefined {
 }
 
 function read(city: City, action: Action, plan: Plan): Quote {
-  const { price, upkeep, fits } = plan;
+  const { price, upkeep, fits, undoes } = plan;
   let why = plan.why ?? lackOfMoney(city, plan, action.do === "undo");
   const asks = why === null && plan.isStop && city.fare === null;
   if (asks) why = "First choose if rides are free or have a fare";
   const answer: Quote = { ok: why === null, price, upkeep: upkeep / 12, why };
   if (asks) answer.asks = "fare";
   if (fits) answer.fits = fits;
+  if (undoes) answer.undoes = undoes;
   const net = why === null ? netWith(city, action) : undefined;
   if (net !== undefined) answer.net = net;
   return answer;
@@ -205,7 +208,7 @@ export function act(city: City, action: Action): Quote {
   const plan = planFor(city, rules, action);
   const answer = read(city, action, plan);
   if (!answer.ok) return answer;
-  const remember = action.do === "undo" ? null : watch(city, plan, rules);
+  const remember = action.do === "undo" ? null : watch(city, action, plan, rules);
   city.funds -= plan.price;
   plan.apply();
   changed(city, action.do === "taxes" || action.do === "price" ? "people" : "map");

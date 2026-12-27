@@ -6,6 +6,7 @@
     heldBack,
     layers,
     type Quote,
+    quote,
     report,
     type Taxes,
     type Tool,
@@ -31,6 +32,7 @@
     reasonWords,
     signed,
     tileWords,
+    undoWords,
     words,
   } from "./words";
 
@@ -77,7 +79,7 @@
     return `Year ${year}, month ${month}, week ${(city.week % WEEKS_A_MONTH) + 1}`;
   });
   const reach = $derived((void game.turn, withChanges(game.city.rules).roads.reach));
-  const costs = ({ ok, price, upkeep, why, fits, net, serves, riders, asks }: Quote) => {
+  const costs = ({ ok, price, upkeep, why, fits, net, serves, riders, asks, undoes }: Quote) => {
     if (ok && riders) return fareWords(riders);
     if (ok && net !== undefined)
       return `The city then has ${signed(net)} a month, before anybody moves`;
@@ -85,7 +87,7 @@
     const main = ok || asks ? `${now}, ${signed(upkeep)} upkeep a month` : why;
     const near =
       serves && `In reach of ${number(serves.people)} people and ${number(serves.jobs)} jobs`;
-    return [main, fits, near].filter(Boolean).join(". ");
+    return [undoes && undoWords(undoes), main, fits, near].filter(Boolean).join(". ");
   };
   /** What waits until the player has chosen the fare. */
   let waiting: Action | null = $state.raw(null);
@@ -102,7 +104,7 @@
   const doing = $derived.by(() => (tool ? words(tool.name) : ""));
   function done(answer: Quote, what: string) {
     const { ok, price, upkeep, net } = answer;
-    const isFree = !price && !upkeep && net === undefined;
+    const isFree = !price && !upkeep && net === undefined && !answer.undoes;
     said = `${ok ? "Done" : "Not done"}: ${what}. ${ok && isFree ? "" : `${costs(answer)}.`}`;
   }
   function choose(next: Tool | null) {
@@ -110,6 +112,9 @@
     said = "";
   }
 
+  /** The pointer or the keyboard is at the button, so say what it would do. */
+  let isAtUndo = $state(false);
+  const undoOffer = $derived((void game.turn, costs(quote(game.city, { do: "undo" }))));
   const undo = () => done(game.act({ do: "undo" }), "Undo");
   function key(event: KeyboardEvent) {
     const isUndo = (event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey;
@@ -193,7 +198,16 @@
 
   <nav aria-label="Tools">
     <button aria-pressed={!tool} onclick={() => choose(null)}>Look</button>
-    <button title="Cmd+Z or Ctrl+Z" onclick={undo}>Undo</button>
+    <button
+      title="{undoOffer}. Cmd+Z or Ctrl+Z"
+      onclick={undo}
+      onpointerenter={() => (isAtUndo = true)}
+      onpointerleave={() => (isAtUndo = false)}
+      onfocus={() => (isAtUndo = true)}
+      onblur={() => (isAtUndo = false)}
+    >
+      Undo
+    </button>
     {#each TOOLS as each (each.name)}
       <button aria-pressed={tool === each} onclick={() => choose(each)}>{words(each.name)}</button>
     {/each}
@@ -215,7 +229,9 @@
       </label>
       {#if heat}Pale is 0, dark is {number(topOf(heat))}. {LEGENDS[layer]}{/if}
       <output>
-        {#if tool}
+        {#if isAtUndo}
+          Undo: {undoOffer}.
+        {:else if tool}
           {doing}:
           {offer
             ? costs(offer)

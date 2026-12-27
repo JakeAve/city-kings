@@ -6,7 +6,7 @@ import { supplyLayer } from "./supply";
 import { streetsNear } from "./transit";
 import { layoutOf, lifeOf, rulesOf } from "./world";
 
-/** What a map can be colored by, one value a tile. */
+/** What a map can be colored by, one value a tile. It is NaN where the layer has nothing to say. */
 export function layers(city: City): Record<string, Float32Array> {
   const [rules, layout, life] = [rulesOf(city), layoutOf(city), lifeOf(city)];
   const { net, streets } = layout;
@@ -16,6 +16,12 @@ export function layers(city: City): Record<string, Float32Array> {
   for (let i = 0; i < SIZE; i++)
     if (city.stops[i]! & Stop.Station)
       for (const { tile } of streetsNear(city, i, rules.transit.station.reach)) stations[tile]!++;
+  /** The part of the people of each home, in percent. */
+  const ofHomes = (part: Float32Array) =>
+    each((i) => {
+      if (city.use[i] !== Use.Homes || !city.level[i]) return NaN;
+      return streets.door[i]! < 0 ? 100 : part[i]! * 100;
+    });
   const each = (value: (i: number) => number) =>
     Float32Array.from({ length: SIZE }, (_, i) => value(i));
   return {
@@ -23,6 +29,8 @@ export function layers(city: City): Record<string, Float32Array> {
     crime: crime.slice(),
     pollution: pollution.slice(),
     traffic: each((i) => (city.use[i] === Use.Road ? net.load[i]! / net.room[i]! : 0)),
+    homesWithoutShop: ofHomes(life.traffic.shopless),
+    homesWithoutWork: ofHomes(life.traffic.jobless),
     // 1, 2 and 3 for low, middle and high.
     income: each((i) => (city.use[i] === Use.Homes && city.level[i] ? city.income[i]! : 0)),
     power: each((i) => supplyLayer(layout.power, power, i)),

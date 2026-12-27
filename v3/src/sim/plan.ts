@@ -1,5 +1,6 @@
 import type { Rules } from "../balance";
 import { type At, type City, inside, tileAt, Use, xOf, yOf } from "./city";
+import type { Undoes } from "./undo";
 
 /** What an action would do. `quote` reads it and `act` applies it, so they never disagree. */
 export interface Plan {
@@ -11,6 +12,7 @@ export interface Plan {
   fits?: string;
   /** It has a stop, and the first one in a city needs the player's choice of a fare. */
   isStop?: boolean;
+  undoes?: Undoes;
   apply: () => void;
 }
 export const refuse = (why: string): Plan => ({ price: 0, upkeep: 0, why, apply: () => {} });
