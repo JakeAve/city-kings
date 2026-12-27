@@ -1,8 +1,8 @@
 import type { Rules } from "../balance";
 import { type City, tripKey, Use } from "./city";
-import { Layer, type Network, node, rideAt, seek, travel } from "./network";
+import { Layer, MINUTE, type Network, node, rideAt, seek, travel } from "./network";
 import { fareTime } from "./transit";
-import { MINUTE, roomOf } from "./trips";
+import { roomOf } from "./trips";
 import type { Layout, Life } from "./world";
 
 export interface Riders {

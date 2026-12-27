@@ -33,6 +33,13 @@ export const tileOf = (at: number) => at % SIZE;
 /** What people ride at this node, or null on foot and by car. */
 export const rideAt = (at: number): Ride | null => RIDE_OF.get(layerOf(at)) ?? null;
 
+/** The network counts twelfths of a minute, so that every kind of road has a whole number. */
+export const MINUTE = 12;
+/** Seconds as the network counts them. */
+export const timeOf = (seconds: number) => Math.round((seconds * MINUTE) / 60);
+/** The same for seconds that grow with distance. */
+export const travelTime = (rules: Rules, seconds: number) => timeOf(seconds * rules.trips.slower);
+
 /** Two nodes people can go between, and the time that takes on top of the nodes themselves. */
 export interface Link {
   a: number;
@@ -107,13 +114,13 @@ export function buildNetwork({ links, time, room }: Links, jam: Network["jam"]):
   return { first, to, extra, needsCar, time, now: Uint16Array.from(time), room, load, jam };
 }
 
-const [BUS_ACROSS, BUS_DOWN] = [node(Layer.BusAcross, 0), node(Layer.BusDown, 0)];
 /** The time to cross a node with the people who are on it. It follows from the loads alone, never from their order. */
 function slow({ now, time, load, room, jam }: Network, at: number) {
   const over = Math.max(0, load[at]! / room[at]! - jam.from);
   now[at] = Math.round(time[at]! * Math.min(jam.most, 1 + jam.slope * over));
   // A bus waits as long as the cars around it.
-  if (at >= BUS_ACROSS && at < BUS_DOWN + SIZE) now[at]! += now[tileOf(at)]! - time[tileOf(at)]!;
+  if (at >= Layer.BusAcross * SIZE && at < (Layer.BusDown + 1) * SIZE)
+    now[at]! += now[tileOf(at)]! - time[tileOf(at)]!;
 }
 
 /** Puts the people of some routes on their way, or takes them off with -1. */
@@ -123,8 +130,9 @@ export function travel(net: Network, routes: Route[], sign: 1 | -1) {
       net.load[at]! += sign * count;
       slow(net, at);
       if (at >= SIZE) continue;
-      if (net.time[BUS_ACROSS + at]) slow(net, BUS_ACROSS + at);
-      if (net.time[BUS_DOWN + at]) slow(net, BUS_DOWN + at);
+      const [across, down] = [node(Layer.BusAcross, at), node(Layer.BusDown, at)];
+      if (net.time[across]) slow(net, across);
+      if (net.time[down]) slow(net, down);
     }
 }
 
@@ -162,17 +170,21 @@ export class Places {
 /** No time is this long. */
 export const FAR = 65_535;
 const NONE = -1;
-const best = new Uint16Array(SIZE * LAYERS).fill(FAR);
-const back = new Int32Array(SIZE * LAYERS);
+let best = new Uint16Array(0);
+let back = new Int32Array(0);
 // Nodes to visit, as one chain for each time of arrival, first come first served. Kept between searches, because there are thousands each week.
-let queued = new Int32Array(SIZE);
-let following = new Int32Array(SIZE);
+let queued = new Int32Array(1 << 14);
+let following = new Int32Array(1 << 14);
 let size = 0;
 let head = new Int32Array(0);
 let tail = new Int32Array(0);
 
 function begin(limit: number) {
   size = 0;
+  if (best.length !== SIZE * LAYERS) {
+    best = new Uint16Array(SIZE * LAYERS).fill(FAR);
+    back = new Int32Array(SIZE * LAYERS);
+  }
   if (head.length <= limit) {
     head = new Int32Array(limit + 1);
     tail = new Int32Array(limit + 1);
@@ -255,7 +267,7 @@ export function withinReach(
   least = Number.MIN_VALUE,
 ): Uint8Array {
   const { first, to, extra, needsCar, now } = net;
-  const reach = new Uint8Array(best.length);
+  const reach = new Uint8Array(SIZE * LAYERS);
   begin(limit);
   for (let at = 0; at < reach.length; at++) if (places.room[at]! >= least) arrive(at, 0, NONE);
   for (let time = 0; time <= limit; time++)

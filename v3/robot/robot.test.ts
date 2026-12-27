@@ -1,4 +1,5 @@
 import { expect, test } from "vite-plus/test";
+import { SLOW } from "../bench/quick";
 import { pack } from "../src/sim";
 import { type Game, replay } from "./game";
 import { play } from "./play";
@@ -14,7 +15,7 @@ test("the careful robot starts poor and grows a city, and its game can be played
 
 test("a start is quick but not instant, and care pays while carelessness only slows a city down", () => {
   const [careful, careless] = (["careful", "careless"] as const).map(
-    (robot) => play({ robot, seed: 2, years: 3 }).years,
+    (robot) => play({ robot, seed: 2, years: 3, rules: SLOW }).years,
   );
   expect(careful![1]!.people).toBeLessThan(8_000);
   expect(careful![3]!.people).toBeGreaterThan(2 * careful![1]!.people);

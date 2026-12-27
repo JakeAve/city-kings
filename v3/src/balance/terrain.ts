@@ -1,4 +1,13 @@
 /** The land of a new city. Lengths are in tiles, shares are parts of the whole map, turns are in radians. */
+/** The map of a new city in tiles, if nobody says another size. Both sides are between `least` and `most`. */
+export const MAP = { width: 120, height: 100, least: 40, most: 512 };
+/** Sizes to choose from on the page. */
+export const MAPS = [
+  { name: "Small", width: MAP.width, height: MAP.height },
+  { name: "Medium", width: 256, height: 256 },
+  { name: "Large", width: 384, height: 384 },
+];
+
 export const LAND = {
   /** Distance between the big rises and dips that lakes and bays come from. */
   hills: 28,

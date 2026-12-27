@@ -1,4 +1,4 @@
-import { act, type Action, type City, type Quote, step, WEEKS_A_MONTH } from "../sim";
+import { act, type Action, type City, type Quote, step, useMap, WEEKS_A_MONTH } from "../sim";
 import { addCity, download, type Folder, mayWrite, type OpenCity, reason } from "../save/store";
 
 export const WEEKS_A_YEAR = WEEKS_A_MONTH * 12;
@@ -40,6 +40,7 @@ export class Game {
   /** Without a folder the player saves by hand, and `isNew` says that they haven't yet. */
   constructor(city: City, folder: Folder | null, open: OpenCity | null, isNew = false) {
     this.city = city;
+    useMap(city);
     this.#folder = folder;
     this.#open = open;
     this.file = open?.file ?? null;

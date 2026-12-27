@@ -1,6 +1,6 @@
 import { type Rules, withChanges } from "../balance";
 import { type Businesses, type Firm, findFirms, runBusinesses } from "./business";
-import type { City } from "./city";
+import { type City, useMap } from "./city";
 import { type Surroundings, surroundingsOf } from "./surroundings";
 import { buildNetwork, Links, type Network } from "./network";
 import type { Grid } from "./grid";
@@ -43,6 +43,7 @@ interface World {
 const worlds = new WeakMap<City, World>();
 
 function worldOf(city: City): World {
+  useMap(city);
   let world = worlds.get(city);
   if (!world) worlds.set(city, (world = { rules: withChanges(city.rules) }));
   return world;

@@ -1,5 +1,5 @@
 import { beforeAll, expect, test } from "vite-plus/test";
-import { QUICK } from "../../bench/quick";
+import { QUICK, SLOW } from "../../bench/quick";
 import {
   act,
   type Action,
@@ -252,7 +252,13 @@ test("running out of money is seen coming, and a city in debt can pay it back an
 
 test("lots that say they are growing do grow, and the others say what is missing with its number", () => {
   // Far more homes than jobs, so that most of them wait for work.
-  const city = newCity({ name: "Test", seed: 2, map: "empty", funds: 1e6, rules: QUICK });
+  const city = newCity({
+    name: "Test",
+    seed: 2,
+    map: "empty",
+    funds: 1e6,
+    rules: { ...QUICK, ...SLOW },
+  });
   build(city, [
     { do: "road", kind: "road", from: [20, 40], to: [90, 40] },
     { do: "road", kind: "dirt", from: [40, 30], to: [40, 50] },

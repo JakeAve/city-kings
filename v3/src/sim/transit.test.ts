@@ -14,6 +14,7 @@ import {
   unpack,
   WIDTH,
 } from "./index";
+import { SLOW } from "../../bench/quick";
 import { isOpen, Layer, node, travel } from "./network";
 import { layoutOf } from "./world";
 
@@ -147,8 +148,11 @@ test("a bus waits as long as the cars around it, whichever came first", () => {
 });
 
 test("a bus brings people without a car to work, and a home says why some have none", () => {
-  const without = weeks(build("empty", TOWN), 40);
-  const [now, before] = [onFoot(weeks(build("empty", [...TOWN, FREE, BUS]), 40)), onFoot(without)];
+  const without = weeks(build("empty", TOWN, SLOW), 40);
+  const [now, before] = [
+    onFoot(weeks(build("empty", [...TOWN, FREE, BUS], SLOW), 40)),
+    onFoot(without),
+  ];
   expect(before.people).toBeGreaterThan(100);
   expect(before.bus).toBe(0);
   expect(before.noWork).toBe(before.people);
@@ -244,5 +248,5 @@ test("a full ferry gets slower, and says how many it carries and has room for", 
   expect(net.now[dock]).toBeGreaterThan(net.time[dock]!);
   const [ferry] = report(city).lines;
   expect(ferry!.most).toBeGreaterThan(30);
-  expect(ferry!.crowd).toMatch(/^It carries \d+ people a day and has room for 60/);
+  expect(ferry!.crowd).toMatch(/^It carries [\d,]+ people a day and has room for 60/);
 });

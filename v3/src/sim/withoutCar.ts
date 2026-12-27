@@ -1,7 +1,6 @@
 import type { Rules } from "../balance";
 import { type City, tripKey, Use } from "./city";
-import { FAR, Layer, node, rideAt, type Ride, withinReach } from "./network";
-import { MINUTE } from "./trips";
+import { FAR, Layer, MINUTE, node, rideAt, type Ride, withinReach } from "./network";
 import type { Layout, Life } from "./world";
 
 /** Why people without a car can't get to an open job, or to a Shop with room. `workProblemOf` says it for drivers. */

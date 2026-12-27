@@ -1,9 +1,9 @@
-import { type City, type Route, SIZE, type Trip } from "./city";
+import { type City, type Route, SIZE, type Trip, type MapSize, sizeProblem } from "./city";
 import { newCity } from "./new";
 import { forget, rulesOf } from "./world";
 
 /** Goes up whenever older files can't be read any more. There are no migrations. */
-export const FORMAT = "city-kings-3/7";
+export const FORMAT = "city-kings-3/8";
 
 const BYTES = [
   "ground",
@@ -13,6 +13,7 @@ const BYTES = [
   "heritage",
   "income",
   "natural",
+  "office",
   "track",
   "powerLine",
   "bus",
@@ -20,6 +21,8 @@ const BYTES = [
 ] as const;
 const PLAIN = [
   "name",
+  "width",
+  "height",
   "seed",
   "dice",
   "week",
@@ -141,7 +144,6 @@ export function pack(city: City): string {
   // The other arrays hold bytes, which are always whole numbers.
   if (!city.value.every(Number.isFinite)) throw broken("value");
   for (const key of BYTES) body[key] = toText(city[key]);
-  body.office = toText(city.office);
   body.value = toText(new Uint8Array(city.value.buffer));
   body.work = packTrips("work", city.work);
   body.shop = packTrips("shop", city.shop);
@@ -163,15 +165,16 @@ export function unpack(text: string): City {
   const body = file.city;
   if (!body || checksum(JSON.stringify(body)) !== file.checksum)
     throw new Error("This file is damaged");
-  const city = newCity({ name: "", seed: 0, map: "empty" });
+  const size = { width: body.width, height: body.height } as MapSize;
+  const problem = sizeProblem(size);
+  if (problem) throw new Error(problem);
+  const city = newCity({ name: "", seed: 0, map: "empty", size });
   for (const key of PLAIN) Object.assign(city, { [key]: body[key] });
   for (const key of BYTES) city[key] = toBytes(body[key] as string);
-  // Files from before there were offices have only Shops.
-  if (body.office) city.office = toBytes(body.office as string);
   city.value = new Float32Array(toBytes(body.value as string).buffer);
   city.work = unpackTrips(body.work as string);
   city.shop = unpackTrips(body.shop as string);
-  if ([...BYTES, "office" as const, "value" as const].some((key) => city[key].length !== SIZE))
+  if ([...BYTES, "value" as const].some((key) => city[key].length !== SIZE))
     throw new Error("This file is damaged");
   // The empty city it began as had the usual rules.
   forget(city);

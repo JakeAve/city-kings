@@ -18,11 +18,10 @@ import {
   xOf,
   yOf,
 } from "./city";
-import { Layer, type Links, node, rideAt } from "./network";
+import { Layer, type Links, MINUTE, node, rideAt, timeOf, travelTime } from "./network";
 import { fieldUpkeep, inTheWay, line, type Plan, refuse, wipe } from "./plan";
 import { crossingProblem, isRoad, isStreet } from "./roads";
 import { count } from "./sites";
-import { MINUTE } from "./trips";
 
 const TRACKS = { rail: Track.Rail, subway: Track.Subway } as const;
 export const trackKind = (city: City, i: number): TrackKind =>
@@ -61,9 +60,9 @@ export function docksOf({ from, to }: Ferry): [number, number] {
   return from < to ? [node(there, from), node(back, to)] : [node(back, from), node(there, to)];
 }
 
-/** What a fare feels like in thirds of a minute, each time people get on or off: half and half. */
+/** What a fare feels like, each time people get on or off: half and half. */
 export const fareTime = (rules: Rules, fare: number | null) =>
-  Math.round(((fare ?? 0) / rules.transit.fareMinute) * 6);
+  timeOf(((fare ?? 0) / rules.transit.fareMinute) * 30);
 /** How far people walk to get on. */
 export const reachTo = (rules: Rules, at: number) =>
   rideAt(at) === "metro" ? rules.transit.station.reach : rules.transit.reach;
@@ -73,8 +72,10 @@ export function linkTransit(city: City, rules: Rules, links: Links) {
   const fare = fareTime(rules, city.fare);
   /** By tile: the nodes where people get on. */
   const stops = new Map<number, number[]>();
-  const board = (stop: number, at: number, wait: number) => {
-    const walk = rideAt(at) === "metro" ? transit.station.walk : transit.walkToStop;
+  const board = (stop: number, at: number, seconds: number) => {
+    const isMetro = rideAt(at) === "metro";
+    const walk = travelTime(rules, isMetro ? transit.station.walk : transit.walkToStop);
+    const wait = timeOf(seconds);
     for (const { tile, steps } of streetsNear(city, stop, reachTo(rules, at)))
       links.join(node(Layer.Foot, tile), at, wait + steps * walk + fare);
     stops.set(stop, [...(stops.get(stop) ?? []), at]);
@@ -87,24 +88,24 @@ export function linkTransit(city: City, rules: Rules, links: Links) {
   for (const ferry of city.ferries) {
     const docks = docksOf(ferry);
     // Half at each dock, so that a full ferry takes longer.
-    const time = Math.round((lengthOf(ferry) * transit.ferry.time) / 2);
+    const time = travelTime(rules, (lengthOf(ferry) * transit.ferry.time) / 2);
     for (const dock of docks) links.cross(dock, time, transit.ferry.room);
     links.ride(...docks);
     board(ferry.from, docks[0], transit.ferry.wait);
     board(ferry.to, docks[1], transit.ferry.wait);
   }
 
+  const [change, step] = [timeOf(transit.changeTime), travelTime(rules, transit.walkToStop)];
   // One trip has one fare, so people who change don't feel it again.
   for (const [stop, nodes] of stops)
     around(stop, transit.reach, (tile, steps) => {
       if (steps > transit.reach) return;
       for (const other of stops.get(tile) ?? [])
-        for (const at of nodes)
-          if (at < other) links.change(at, other, transit.changeTime + steps * transit.walkToStop);
+        for (const at of nodes) if (at < other) links.change(at, other, change + steps * step);
     });
 }
 
-type Board = (stop: number, at: number, wait: number) => void;
+type Board = (stop: number, at: number, seconds: number) => void;
 
 function linkBus(city: City, rules: Rules, links: Links, i: number, board: Board) {
   const { bus, boardTime } = rules.transit;
@@ -114,7 +115,7 @@ function linkBus(city: City, rules: Rules, links: Links, i: number, board: Board
     inside(a, b) && isRoad(city, tileAt(a, b)) && (city.bus[tileAt(a, b)]! & way) !== 0;
   const [across, down] = [node(Layer.BusAcross, i), node(Layer.BusDown, i)];
   const begin = (at: number, goesOn: boolean, by: number) => {
-    links.cross(at, time + bus.slower, bus.room);
+    links.cross(at, travelTime(rules, time + bus.slower), bus.room);
     // A tile alone is a line too, so that its costs have an owner.
     if (goesOn) links.ride(at, at + by);
     else links.rides.push([at, at]);
@@ -134,7 +135,7 @@ function linkTrack(city: City, rules: Rules, links: Links, i: number, board: Boa
   const [x, y] = [xOf(i), yOf(i)];
   const isStation = hasStop(city, i, Stop.Station);
   const [across, down] = [node(Layer.TrainAcross, i), node(Layer.TrainDown, i)];
-  const time = transit.trainTime + (isStation ? transit.stopTime : 0);
+  const time = travelTime(rules, transit.trainTime) + (isStation ? timeOf(transit.stopTime) : 0);
   links.cross(across, time);
   links.cross(down, time);
   const [left, right] = [joins(city, x - 1, y, 1, 0), joins(city, x, y, 1, 0)];
@@ -277,7 +278,9 @@ export function planFerry(city: City, rules: Rules, from: At, to: At): Plan {
     return refuse("There is already a ferry here");
   const { dock, time, wait, room } = rules.transit.ferry;
   // The time on board and at both docks.
-  const minutes = Math.round((lengthOf(ferry) * time + 2 * wait) / MINUTE);
+  const minutes = Math.round(
+    (travelTime(rules, lengthOf(ferry) * time) + timeOf(2 * wait)) / MINUTE,
+  );
   const { reach } = rules.transit;
   const isFar = [ferry.from, ferry.to].some((i) => !streetsNear(city, i, reach).length);
   return {

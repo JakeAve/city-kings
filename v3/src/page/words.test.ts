@@ -42,7 +42,7 @@ test("no code words: names, tiles and minutes read as plain English", () => {
   expect(line("noJobs")).toBe("No job is open");
   expect(line("It needs a street")).toBe("It needs a street");
   expect([line(tileAt(60, 24), "street"), line(-1, "street")]).toEqual(["60, 24", "none"]);
-  expect([line(29, "time"), number(-0.001)]).toEqual(["9.67 minutes", "0"]);
+  expect([line(116, "time"), number(-0.001)]).toEqual(["9.67 minutes", "0"]);
 });
 
 test("a tile first says why it doesn't grow", () => {

@@ -19,20 +19,20 @@ import {
   Layer,
   layerOf,
   type Links,
+  MINUTE,
   node,
   Places,
   type Ride,
   rideAt,
   seek,
   tileOf,
+  timeOf,
   travel,
+  travelTime,
   withinReach,
 } from "./network";
 import { isRoad, isStreet, pairs, waysOut } from "./roads";
 import type { Layout } from "./world";
-
-/** The network counts thirds of a minute. */
-export const MINUTE = 12;
 
 /** People who live on a lot, or jobs on it. Whole numbers, also under changed rules. */
 export const sizeOf = (city: City, rules: Rules, i: number) => Math.round(holdsAt(city, rules, i));
@@ -55,7 +55,8 @@ function holdsAt(city: City, rules: Rules, i: number): number {
 
 /** People walk along streets, and park where their drive ends. Homes and jobs are on the foot layer. */
 export function linkFeet(city: City, rules: Rules, links: Links) {
-  const { walk, parking } = rules.trips;
+  const { parking } = rules.trips;
+  const walk = travelTime(rules, rules.trips.walk);
   const busy = new Float32Array(SIZE);
   for (let i = 0; i < SIZE; i++)
     if (city.use[i] === Use.Shops || city.use[i] === Use.Works)
@@ -64,7 +65,7 @@ export function linkFeet(city: City, rules: Rules, links: Links) {
   for (let i = 0; i < SIZE; i++) {
     if (!isStreet(city, i)) continue;
     const search = Math.min(parking.most, near[i]! / parking.crowd);
-    links.join(node(Layer.Car, i), node(Layer.Foot, i), Math.round(parking.base + search), true);
+    links.join(node(Layer.Car, i), node(Layer.Foot, i), timeOf(parking.base + search), true);
     for (const { j, after } of pairs(i)) {
       if (isStreet(city, j)) links.join(node(Layer.Foot, i), node(Layer.Foot, j), walk);
       // Under a highway.
@@ -75,7 +76,7 @@ export function linkFeet(city: City, rules: Rules, links: Links) {
   // Nobody walks on a highway, but drivers leave the map on one, to jobs that are on foot like all others.
   for (const { tile } of waysOut(city, rules))
     if (!isStreet(city, tile))
-      links.join(node(Layer.Car, tile), node(Layer.Foot, tile), parking.base, true);
+      links.join(node(Layer.Car, tile), node(Layer.Foot, tile), timeOf(parking.base), true);
 }
 
 /** People of a home without a car. Whole people, so that sums don't depend on their order. */

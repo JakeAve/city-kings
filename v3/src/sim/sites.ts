@@ -242,9 +242,8 @@ export function sitesOf(city: City, rules: Rules): Site[] {
 /** Farm tiles that touch are one farm, with one farmhouse. */
 export const farmsOf = (city: City, rules: Rules): Site<"farm">[] =>
   groupsOf((i) => city.use[i] === Use.Farm).map((tiles) =>
-    siteOn(rules, "farm", tiles, NO_SEA, isStreetOn(city)),
+    siteOn(rules, "farm", tiles, new Uint8Array(SIZE), isStreetOn(city)),
   );
-const NO_SEA = new Uint8Array(SIZE);
 
 /** What stands on each airport, seaport and farm, for whoever draws them. */
 export const sites = (city: City): readonly Site<Zone | "farm">[] => {
@@ -284,7 +283,7 @@ export function whatFits(
     const size = Math.max(...groups.map((group) => group.length));
     return `A park of ${count(size, "tile")}, felt ${parkReach(rules, size)} tiles away`;
   }
-  const sea = what === "farm" ? NO_SEA : seaOf(city, rules);
+  const sea = what === "farm" ? new Uint8Array(SIZE) : seaOf(city, rules);
   const isStreet = isStreetOn(city);
   const sites = groups.map((group) =>
     siteOn(rules, what, group, sea, (i) => !added.has(i) && isStreet(i)),

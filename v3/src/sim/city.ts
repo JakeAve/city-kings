@@ -1,8 +1,27 @@
-import type { RuleChanges } from "../balance";
+import { MAP, type RuleChanges } from "../balance";
 
-export const WIDTH = 120;
-export const HEIGHT = 100;
-export const SIZE = WIDTH * HEIGHT;
+export interface MapSize {
+  width: number;
+  height: number;
+}
+/**
+ * The size of the map that is worked on now. Each city has its own, and `worldOf` switches to it, so nothing has to pass
+ * it along. `useMap` is only needed before working with tiles without a city, or on the page.
+ * ponytail: one size at a time in each thread. Fine while a page has one city open and a worker grows one after the other.
+ */
+export let { width: WIDTH, height: HEIGHT } = MAP;
+export let SIZE = WIDTH * HEIGHT;
+export function useMap({ width, height }: MapSize) {
+  if (width === WIDTH && height === HEIGHT) return;
+  [WIDTH, HEIGHT, SIZE] = [width, height, width * height];
+}
+/** Why a map can't have this size, or null. */
+export function sizeProblem({ width, height }: MapSize): string | null {
+  const isFine = (n: number) => Number.isInteger(n) && n >= MAP.least && n <= MAP.most;
+  // `undo.ts` compares four tiles at a time.
+  if (isFine(width) && isFine(height) && width % 4 === 0) return null;
+  return `A map is ${MAP.least} to ${MAP.most} tiles on each side, and its width is a multiple of 4`;
+}
 
 // Kinds are saved as their place in these lists. In `City.kind` 0 means none, so there they are one higher.
 export const ROAD_KINDS = ["dirt", "unpainted", "road", "avenue", "highway"] as const;
@@ -72,7 +91,7 @@ export interface Ferry {
 /** People who go the same way to the same place. */
 export interface Route {
   count: number;
-  /** Thirds of a minute, when they chose it. */
+  /** As the network counts it (`MINUTE`), when they chose it. */
   time: number;
   /** Nodes of the network from the street at home to the street at the other end. See `network.ts`. */
   path: number[];
@@ -87,6 +106,9 @@ export interface Trip {
 /** Plain data: everything that is saved. Change it only through `act` and `step`. The arrays have one value a tile. */
 export interface City {
   name: string;
+  /** Of the map, in tiles. It never changes. */
+  width: number;
+  height: number;
   seed: number;
   /** State of the city's own dice. Only `roll` touches it. */
   dice: number;

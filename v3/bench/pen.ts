@@ -7,6 +7,7 @@ import {
   DENSITIES,
   type Density,
   HEIGHT,
+  MAP,
   newCity,
   ROAD_KINDS,
   type RoadKind,
@@ -16,6 +17,7 @@ import {
   tileAt,
   type TrackKind,
   Use,
+  useMap,
   WIDTH,
   withChanges,
   xOf,
@@ -240,6 +242,8 @@ export function build(
   rules?: RuleChanges,
   density?: Density,
 ): City {
+  // The plans are drawn for this size.
+  useMap(MAP);
   const pen = new Pen();
   draw(pen);
   const water = [...pen.nature.keys()].filter((i) => pen.nature[i]);

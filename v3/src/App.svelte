@@ -16,7 +16,7 @@
     rememberedFolder,
     rememberFolder,
   } from "./save/store";
-  import { newCity, unpack } from "./sim";
+  import { MAPS, newCity, unpack } from "./sim";
 
   /** The folder from last time, or the one just picked. */
   let folder: Folder | null = $state.raw(null);
@@ -34,6 +34,7 @@
   let name = $state("New city");
   let seed = $state(Math.floor(Math.random() * 1e6));
   let map: "river" | "empty" = $state("river");
+  let size = $state(MAPS[0]!);
   let funds: number | null = $state(null);
 
   /** Does one thing at a time and says what went wrong. */
@@ -81,7 +82,13 @@
     });
   const start = () =>
     attempt(async () => {
-      const city = newCity({ name: name.trim() || "City", seed, map, funds: funds ?? undefined });
+      const city = newCity({
+        name: name.trim() || "City",
+        seed,
+        map,
+        size,
+        funds: funds ?? undefined,
+      });
       if (hasPicker) {
         const opened = await addCity(folder!, city);
         game = new Game(opened.city, folder, opened);
@@ -167,6 +174,14 @@
           <select bind:value={map}>
             <option value="river">River</option>
             <option value="empty">Empty</option>
+          </select>
+        </label>
+        <label>
+          Map
+          <select bind:value={size}>
+            {#each MAPS as each (each.name)}
+              <option value={each}>{each.name}, {each.width} by {each.height} tiles</option>
+            {/each}
           </select>
         </label>
         <label>

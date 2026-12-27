@@ -16,7 +16,7 @@ const DRIFTS = ["level", "income", "natural", "office"];
 /** Tiles of one of the city's arrays. */
 interface Patch {
   name: string;
-  tiles: Uint16Array;
+  tiles: Uint32Array;
   before: Uint8Array;
   after: Uint8Array;
 }
@@ -105,11 +105,11 @@ export function watch(
       return tiles;
     };
     const now = new Map(arraysOf(city));
-    const surface = Uint16Array.from(
+    const surface = Uint32Array.from(
       new Set(SURFACE.flatMap((name) => differs(name, now.get(name)!))),
     );
     for (const [name, bytes] of now) {
-      const tiles = SURFACE.includes(name) ? surface : Uint16Array.from(differs(name, bytes));
+      const tiles = SURFACE.includes(name) ? surface : Uint32Array.from(differs(name, bytes));
       if (!tiles.length) continue;
       const pick = (from: Uint8Array) => Uint8Array.from(tiles, (i) => from[i]!);
       entry.patches.push({ name, tiles, before: pick(arrays.get(name)!), after: pick(bytes) });

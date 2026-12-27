@@ -3,9 +3,9 @@ import { type City, density, roll, Use } from "./city";
 import { farm } from "./farms";
 import { putUpOf, rateOf } from "./income";
 import { type Shares, type Supply, supplyOf } from "./grid";
-import { Layer, node, withinReach } from "./network";
+import { Layer, MINUTE, node, withinReach } from "./network";
 import { powerOf } from "./power";
-import { hire, jobsFor, MINUTE, sizeOf, forgetComers, shoppersNear, wouldCome } from "./trips";
+import { hire, jobsFor, sizeOf, forgetComers, shoppersNear, wouldCome } from "./trips";
 import { waterOf } from "./water";
 import type { Layout, Life } from "./world";
 

@@ -17,8 +17,7 @@ import type { Habits, LotUse } from "./habits";
 /** Streets are this far apart, and the grid starts this far from the edge, so no street runs along it. */
 const [BLOCK, EDGE] = [7, 4];
 const INNER = BLOCK - 1;
-const ACROSS = Math.floor((WIDTH - 1 - 2 * EDGE) / BLOCK);
-const DOWN = Math.floor((HEIGHT - 1 - 2 * EDGE) / BLOCK);
+const blocksIn = (length: number) => Math.floor((length - 1 - 2 * EDGE) / BLOCK);
 
 /** It marks more land when people fill this part of what the homes can hold, or after so many months without growth. */
 const [FULL, PATIENCE, GROWTH] = [0.45, 6, 1.03] as const;
@@ -78,8 +77,8 @@ export function robot(seat: Seat, habits: Habits): (now: Report) => Outcome {
   const paved = new Set<number>();
   const lines: Line[] = [];
   const blocks: Block[] = [];
-  for (let y = 0; y < DOWN; y++)
-    for (let x = 0; x < ACROSS; x++) {
+  for (let y = 0; y < blocksIn(HEIGHT); y++)
+    for (let x = 0; x < blocksIn(WIDTH); x++) {
       const block = { x, y, land: 0 };
       const [left, top] = corner(block);
       for (let n = 0; n < INNER ** 2; n++)
@@ -93,7 +92,8 @@ export function robot(seat: Seat, habits: Habits): (now: Report) => Outcome {
   const middle = good.toSorted(
     (a, b) =>
       room(b) - room(a) ||
-      apart(a, { x: ACROSS / 2, y: DOWN / 2 }) - apart(b, { x: ACROSS / 2, y: DOWN / 2 }),
+      apart(a, { x: blocksIn(WIDTH) / 2, y: blocksIn(HEIGHT) / 2 }) -
+        apart(b, { x: blocksIn(WIDTH) / 2, y: blocksIn(HEIGHT) / 2 }),
   )[0]!;
   const sides = [
     [1, 0],
@@ -469,8 +469,8 @@ export function robot(seat: Seat, habits: Habits): (now: Report) => Outcome {
   /** One bus route along a street that crosses the city, the busiest part first. */
   function addBus(now: Report) {
     if (month % LOOK_AT_BUSES || now.withoutCar.jobless < STUCK) return;
-    const lanes = [...Array(ACROSS + DOWN + 2).keys()].map((n) =>
-      n <= DOWN ? { down: false, at: n } : { down: true, at: n - DOWN - 1 },
+    const lanes = [...Array(blocksIn(WIDTH) + blocksIn(HEIGHT) + 2).keys()].map((n) =>
+      n <= blocksIn(HEIGHT) ? { down: false, at: n } : { down: true, at: n - blocksIn(HEIGHT) - 1 },
     );
     const lane = lanes
       .filter(({ down, at }) => !busLanes.has(`${down}${at}`))

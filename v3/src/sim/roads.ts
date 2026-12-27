@@ -16,7 +16,7 @@ import {
   xOf,
   yOf,
 } from "./city";
-import { Layer, type Links, node } from "./network";
+import { Layer, type Links, node, travelTime } from "./network";
 import { beside, type Site, tilesOf } from "./sites";
 import { fieldUpkeep, inTheWay, line, type Plan, refuse, wipe } from "./plan";
 
@@ -126,7 +126,8 @@ export function streetsBy(kindAt: (i: number) => number): (i: number) => number 
 export function linkRoads(city: City, rules: Rules, links: Links) {
   for (let i = 0; i < SIZE; i++) {
     if (!isRoad(city, i)) continue;
-    const { time, room } = rules.roads[roadKind(city, i)];
+    const { time: seconds, room } = rules.roads[roadKind(city, i)];
+    const time = travelTime(rules, seconds);
     links.cross(node(Layer.Car, i), time, room);
     for (const { j, before, after } of pairs(i)) {
       if (!isRoad(city, j)) continue;

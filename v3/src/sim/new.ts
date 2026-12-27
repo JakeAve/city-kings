@@ -1,5 +1,5 @@
-import type { RuleChanges } from "../balance";
-import { type City, Ground, SIZE } from "./city";
+import { MAP, type RuleChanges } from "../balance";
+import { type City, Ground, type MapSize, SIZE, sizeProblem, useMap } from "./city";
 import { makeLand } from "./terrain";
 import { rulesOf } from "./world";
 
@@ -8,13 +8,19 @@ export interface NewCity {
   seed: number;
   /** All land, lakes and a river made from the seed, or land with water on these tiles. */
   map: "empty" | "river" | number[];
+  size?: MapSize;
   funds?: number;
   rules?: RuleChanges;
 }
 
-export function newCity({ name, seed, map, funds, rules = {} }: NewCity): City {
+export function newCity({ name, seed, map, size = MAP, funds, rules = {} }: NewCity): City {
+  const problem = sizeProblem(size);
+  if (problem) throw new Error(problem);
+  useMap(size);
   const city: City = {
     name,
+    width: size.width,
+    height: size.height,
     seed: seed >>> 0,
     dice: seed >>> 0,
     week: 0,

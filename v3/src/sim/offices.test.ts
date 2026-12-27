@@ -66,20 +66,6 @@ test("a lot without shoppers opens as an office, keeps its kind, and a file keep
   expect(pack(opened)).toBe(pack(city));
 });
 
-test("a file from before there were offices opens with only Shops", () => {
-  const city = town();
-  for (let week = 0; week < 60; week++) step(city);
-  const file = JSON.parse(pack(city));
-  delete file.city.office;
-  let sum = 0x811c9dc5;
-  for (const each of JSON.stringify(file.city))
-    sum = Math.imul(sum ^ each.charCodeAt(0), 0x01000193);
-  file.checksum = sum >>> 0;
-  const opened = unpack(JSON.stringify(file));
-  expect(report(opened).filled.offices).toBe(0);
-  step(opened);
-});
-
 test("undo brings offices back or takes them away with their building", () => {
   const city = town();
   const grow = (weeks: number) => {
