@@ -17,6 +17,7 @@ import { lineUpkeep } from "./power";
 import { area, type Field, fieldUpkeep, type Plan, refuse, wipe } from "./plan";
 import { isRoad, roadUpkeep } from "./roads";
 import { whatFits } from "./sites";
+import { giveAt } from "./water";
 import { busUpkeep, ferryTiles, ferryUpkeep, trackUpkeep } from "./transit";
 
 export type LotUse = "homes" | "shops" | "works";
@@ -110,6 +111,7 @@ export function planBuilding(city: City, rules: Rules, type: BuildingType, at: A
     price,
     upkeep: tiles.reduce((sum, i) => sum - fieldUpkeep(city, rules, i), upkeep),
     why: null,
+    fits: type === "pump" ? giveAt(city, rules, building) : undefined,
     apply: () => {
       for (const i of tiles) {
         wipe(city, i);

@@ -18,7 +18,7 @@ export interface Totals {
   otherJobs: number;
   /** By network. */
   power: Shares;
-  water: Supply;
+  water: Shares;
 }
 
 /** What can hold a lot back. */
@@ -59,7 +59,7 @@ export function totalsOf(city: City, rules: Rules, layout: Layout, life: Life): 
     farm: 0,
     otherJobs: layout.firms.reduce((sum, firm) => sum + firm.jobs, 0),
     power: powerOf(city, rules, layout, life),
-    water: waterOf(city, rules, layout),
+    water: waterOf(city, rules, layout, life),
   };
   for (const i of layout.streets.lots) {
     const use = city.use[i];
@@ -124,11 +124,11 @@ export function checksFor(
   }
   for (const [need, { makes, uses }] of [
     ["power", supplyOf(layout.power, totals.power, i)],
-    ["water", totals.water],
+    ["water", supplyOf(layout.water, totals.water, i)],
   ] as const) {
     const more = rules[need].uses[next]! - rules[need].uses[level]!;
-    // Power is needed too when the next level uses no more: a dark lot never grows.
-    if (more > 0 || (need === "power" && rules.power.uses[next])) atLeast(need, makes - uses, more);
+    // Also when the next level uses no more: a lot without power or water never grows.
+    if (rules[need].uses[next]) atLeast(need, makes - uses, more);
   }
   return checks;
 }
@@ -138,11 +138,11 @@ function isInTrouble(
   rules: Rules,
   layout: Layout,
   life: Life,
-  dark: Uint8Array,
+  { power, water }: Totals,
   i: number,
   putsUp: number,
 ): boolean {
-  if (dark[i]) return true;
+  if (power.dark[i] || water.dark[i]) return true;
   const { growth } = rules;
   const { traffic, businesses } = life;
   const use = city.use[i]! as Lot;
@@ -179,12 +179,12 @@ export function grow(
       if (use === Use.Homes && !hire(i, more)) continue;
       city.level[i] = level + 1;
       totals[LOT[use]] += more;
-      const supplies = { power: supplyOf(layout.power, totals.power, i), water: totals.water };
       for (const need of ["power", "water"] as const)
-        supplies[need].uses += rules[need].uses[level + 1]! - rules[need].uses[level]!;
+        supplyOf(layout[need], totals[need], i).uses +=
+          rules[need].uses[level + 1]! - rules[need].uses[level]!;
     } else if (
       level &&
-      isInTrouble(city, rules, layout, life, totals.power.dark, i, putsUp[i]!) &&
+      isInTrouble(city, rules, layout, life, totals, i, putsUp[i]!) &&
       roll(city) < rules.growth.shrink
     )
       city.level[i] = level - 1;
