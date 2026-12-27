@@ -74,8 +74,17 @@ export function totalsOf(city: City, rules: Rules, layout: Layout, life: Life): 
 }
 
 /** Land value with the boost of businesses. Works don't care about land value. */
-function scoreOf(city: City, rules: Rules, { businesses }: Life, i: number, use: Lot): number {
+function scoreOf(
+  city: City,
+  rules: Rules,
+  { businesses }: Life,
+  i: number,
+  use: Lot,
+  isOffice: boolean,
+): number {
   const base = use === Use.Works ? rules.growth.worksScore : city.value[i]!;
+  if (isOffice)
+    return (base + rules.growth.officeLand[density(city, i)]) * (1 + businesses.boost.shops);
   return base * (1 + businesses.boost[LOT[use]]);
 }
 
@@ -134,7 +143,7 @@ function checksAs(
   below("tax", rateOf(city, i), putsUp - growth.taxMargin);
   atLeast(
     use === Use.Works ? "boost" : "landValue",
-    scoreOf(city, rules, life, i, use),
+    scoreOf(city, rules, life, i, use, isOffice),
     growth.needs[isOffice ? "offices" : LOT[use]][next]!,
   );
   if (next >= growth.fireFrom) atLeast("fire", surroundings.cover.fire[i]!, growth.fireCover);
@@ -253,7 +262,7 @@ function isInTrouble(
   const door = layout.streets.door[i]!;
   if (rateOf(city, i) > putsUp + growth.taxMargin) return true;
   const needs = growth.needs[city.office[i] ? "offices" : LOT[use]][city.level[i]!]!;
-  if (scoreOf(city, rules, life, i, use) < needs - growth.slack) return true;
+  if (scoreOf(city, rules, life, i, use, city.office[i] === 1) < needs - growth.slack) return true;
   if (use === Use.Homes) return traffic.jobless[i]! > growth.joblessLeave;
   if (traffic.staffed[door]! < growth.workersLeave) return true;
   const shoppers = traffic.shoppers[door]! + businesses.visitors[i]!;

@@ -4,10 +4,12 @@ export const growth = {
     homes: [0, 20, 50, 75, 95, 110],
     shops: [0, 10, 30, 60, 80, 95],
     /** A lot on Shops land that opens where shoppers are missing. */
-    offices: [0, 80, 90, 100, 110, 120],
+    offices: [0, 100, 110, 125, 140, 155],
     works: [0, 15, 45, 65, 75, 85],
   },
   worksScore: 80,
+  /** Points of land value that dense land adds for an office, or a crowded center would have none. */
+  officeLand: { light: 0, medium: 0, heavy: 35 },
   /** The chance each week that a lot with everything it needs grows, and that one in trouble shrinks. */
   grow: 0.13,
   shrink: 0.04,
