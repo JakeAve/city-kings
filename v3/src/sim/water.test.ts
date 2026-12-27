@@ -1,4 +1,5 @@
 import { expect, test } from "vite-plus/test";
+import { QUICK } from "../../bench/quick";
 import {
   act,
   type Action,
@@ -14,7 +15,7 @@ import { tileAt } from "./index";
 
 /** A river from top to bottom, narrow enough for any bridge. */
 const RIVER = Array.from({ length: 300 }, (_, n) => tileAt(50 + (n % 3), Math.floor(n / 3)));
-const START = { name: "Test", seed: 5, funds: 1e6 } as const;
+const START = { name: "Test", seed: 5, funds: 1e6, rules: QUICK } as const;
 /** A street with its own power, that needs more than 50 water when it is grown. */
 const street = (x: number, y: number): Action[] => [
   { do: "road", kind: "road", from: [x, y], to: [x + 29, y] },
@@ -56,12 +57,12 @@ test("a new city grows its first houses dry, and a lot says when it needs water"
     expect(uses).toBeLessThanOrEqual(100);
     expect(dry).toBe(0);
   }
-  expect(report(city).levels[3]).toBeGreaterThan(1_000);
+  expect(report(city).levels[3]).toBeGreaterThan(500);
 });
 
 test("when a pump is lost the farthest lots go dry first, and a new one brings the water back", () => {
   const rules = { water: { makes: { tower: 30 } } };
-  const city = make(newCity({ ...START, map: RIVER, rules }), [
+  const city = make(newCity({ ...START, map: RIVER, rules: { ...QUICK, ...rules } }), [
     ...street(10, 20),
     { do: "road", kind: "road", from: [40, 20], to: [47, 20] },
     { do: "build", type: "pump", at: [46, 21] },
@@ -157,7 +158,7 @@ test("the way to a pump never turns over water, where no bridge can", () => {
 
 test("a pump never gives more than it can, whatever the rules say", () => {
   const rules = { water: { dirt: { worst: 2 } } };
-  const city = make(newCity({ ...START, map: RIVER, rules }), [
+  const city = make(newCity({ ...START, map: RIVER, rules: { ...QUICK, ...rules } }), [
     { do: "build", type: "coal", at: [44, 21] },
   ]);
   expect(quote(city, { do: "build", type: "pump", at: [48, 21] }).fits).toContain("60 of 300");

@@ -1,7 +1,15 @@
 // A simple player. It lays a grid of streets with blocks of 6 by 6 tiles between them, and fills it outward from the middle.
 // It only has a `Seat`: the map, prices, and what the city says about itself.
 
-import { type Action, type At, HEIGHT, type Report, ROAD_KINDS, WIDTH } from "../src/sim";
+import {
+  type Action,
+  type At,
+  type BuildingType,
+  HEIGHT,
+  type Report,
+  ROAD_KINDS,
+  WIDTH,
+} from "../src/sim";
 import { PLOTS, type Thing } from "../bench/pen";
 import type { Seat } from "./game";
 import type { Habits, LotUse } from "./habits";
@@ -22,6 +30,8 @@ const [SPARE, SPARE_SHARE, KEEPS, KEEPS_MONTHS] = [15, 0.15, 1_000, 24] as const
 const LOUD = 20;
 /** A plant may cost this part of the money, and make this much power beyond what the city uses twice over. */
 const [PLANT_SHARE, PLANT_AHEAD] = [0.6, 700] as const;
+/** It saves up for a plant whose power is this many times cheaper than what it can pay now. */
+const WORTH_SAVING = 2;
 /** Taxes go up a point while they hold back fewer lots than the first, and down while they hold back more than the second. */
 const [TAX_UP, TAX_DOWN] = [0.12, 0.25] as const;
 /** Stations: from this many people, one more for so many blocks of homes that none reaches, or where one serves too many. */
@@ -95,6 +105,7 @@ export function robot(seat: Seat, habits: Habits): (now: Report) => Outcome {
 
   let funds = 0;
   let isShort = false;
+  let isSaving = false;
   /** The last search for a place by the water found none. */
   let noShore = false;
   const holds = { homes: 0, shops: 0, works: 0 };
@@ -359,13 +370,24 @@ export function robot(seat: Seat, habits: Habits): (now: Report) => Outcome {
         if (!place("pump", middle) && noShore) place("tower", middle);
       } else {
         const most = uses * 2 + PLANT_AHEAD;
+        const made = (type: BuildingType) =>
+          rules.power.makes[type as keyof typeof rules.power.makes];
+        const fitting = habits.plants.filter((type) => made(type) <= most);
         const plant =
-          habits.plants.findLast(
-            (type) =>
-              rules.buildings[type].price < funds * PLANT_SHARE &&
-              rules.power.makes[type as keyof typeof rules.power.makes] <= most,
-          ) ?? habits.plants[0]!;
-        place(plant, worksMiddle);
+          fitting.findLast((type) => rules.buildings[type].price < funds * PLANT_SHARE) ??
+          habits.plants[0]!;
+        const each = (type: BuildingType) => rules.buildings[type].price / made(type);
+        const next = fitting.find(
+          (type) => rules.buildings[type].price > rules.buildings[plant].price,
+        );
+        // A much better plant is worth waiting for, unless lots are waiting already. Until then it marks no land.
+        isSaving =
+          habits.plansAhead &&
+          now.people > SETTLED &&
+          waiting < LOUD &&
+          !!next &&
+          each(next) * WORTH_SAVING < each(plant);
+        if (!isSaving) place(plant, worksMiddle);
       }
     }
   }
@@ -514,7 +536,7 @@ export function robot(seat: Seat, habits: Habits): (now: Report) => Outcome {
 
   return (now) => {
     funds = now.funds;
-    isShort = false;
+    isShort = isSaving = false;
     keeps = habits.plansAhead ? Math.max(KEEPS, -now.budget.net * KEEPS_MONTHS) : 0;
     if (!month) begin();
     if (now.people > bestPeople * GROWTH) [bestPeople, bestMonth] = [now.people, month];
@@ -530,7 +552,8 @@ export function robot(seat: Seat, habits: Habits): (now: Report) => Outcome {
     isShort = false;
     const isStuck = month - bestMonth >= PATIENCE;
     if (month && isStuck) bestMonth = month;
-    for (let n = 0; month && n < MOST_PROJECTS; n++) {
+    if (isSaving) outcome = "no money";
+    for (let n = 0; month && !isSaving && n < MOST_PROJECTS; n++) {
       if (now.people < holds.homes * FULL && !(isStuck && n < WHEN_STUCK)) break;
       const use = nextUse(now);
       if (!take(use, goalFor(use))) {

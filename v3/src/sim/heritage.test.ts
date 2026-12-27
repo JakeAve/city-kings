@@ -1,4 +1,5 @@
 import { expect, test } from "vite-plus/test";
+import { QUICK } from "../../bench/quick";
 import {
   act,
   type Action,
@@ -21,7 +22,7 @@ const [FROM, TO]: At[] = [
 ];
 /** A small town whose lots are all between `FROM` and `TO`. */
 function town(): City {
-  const city = newCity({ name: "Test", seed: 3, map: "empty", funds: 1e6 });
+  const city = newCity({ name: "Test", seed: 3, map: "empty", funds: 1e6, rules: QUICK });
   for (const action of [
     { do: "road", kind: "road", from: [40, 40], to: [66, 40] },
     { do: "zone", use: "homes", density: "medium", from: FROM, to: [51, 43] },

@@ -7,8 +7,8 @@ export const growth = {
   },
   worksScore: 80,
   /** The chance each week that a lot with everything it needs grows, and that one in trouble shrinks. */
-  grow: 0.3,
-  shrink: 0.12,
+  grow: 0.1,
+  shrink: 0.04,
   /** A building stays until it is this far under what its level needs. */
   slack: 8,
   /** It grows when the tax is this far below what people put up with, and shrinks when this far above. */

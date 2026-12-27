@@ -1,4 +1,5 @@
 import { expect, test } from "vite-plus/test";
+import { QUICK } from "../../bench/quick";
 import {
   act,
   type Action,
@@ -19,7 +20,7 @@ function river(wide: number): City {
   const water = Array.from({ length: wide * 100 }, (_, n) =>
     tileAt(50 + (n % wide), Math.floor(n / wide)),
   );
-  return newCity({ name: "Test", seed: 5, map: water, funds: 1e7 });
+  return newCity({ name: "Test", seed: 5, map: water, funds: 1e7, rules: QUICK });
 }
 const road = (kind: RoadKind, from: At, to: At): Action => ({ do: "road", kind, from, to });
 const rail = (from: At, to: At): Action => ({ do: "track", kind: "rail", from, to });

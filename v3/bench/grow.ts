@@ -7,9 +7,11 @@ import {
   type RuleChanges,
   step,
   unpack,
+  withChanges,
 } from "../src/sim/index";
 import { CITIES } from "./cities";
 import { build } from "./pen";
+import { QUICK } from "./quick";
 
 /** Numbers of `RULES` to try, by their path: `{ "crime.base": 30 }`. */
 export type Tries = Record<string, number | number[]>;
@@ -33,19 +35,20 @@ export interface Row {
   numbers: Record<string, number>;
 }
 
-/** The tax of every test city, unless `money.tax` is tried: the table in the plans was made with it. */
-const TAX = 9;
+/** The rules of every test city, unless others are tried. The table in the plans was made with this tax. */
+const TEST_RULES: RuleChanges = { ...QUICK, money: { tax: 9 } };
 /**
- * A city is measured in blocks of weeks. It has settled when its people change by less than `SHARE` or `FEW`, `CALM`
- * blocks in a row. Small cities look calm early and still creep on, so all grow for `LEAST` weeks.
+ * A city is measured in blocks of weeks: so many that a lot with everything it needs grows `GROWS` times, because a
+ * slow city would look calm in a short one. It has settled when its people change by less than `SHARE` or `FEW`, `CALM`
+ * blocks in a row. Small cities look calm early and still creep on, so all grow for `LEAST` blocks.
  */
-const BLOCK = 10;
+const GROWS = 3;
 const LOOKS = 5;
 const CALM = 2;
 const SHARE = 0.005;
 const FEW = 20;
-const LEAST = 100;
-const MOST = 200;
+const LEAST = 10;
+const MOST = 20;
 
 export function withTries(rules: RuleChanges, tries: Tries): RuleChanges {
   const all = structuredClone(rules) as Record<string, unknown>;
@@ -95,24 +98,26 @@ export function grow(job: Job): Row {
   if (!plan && !job.text) throw new Error(`There is no kind of city called ${job.id}`);
   const city = job.text
     ? open(job)
-    : build(plan!.name, plan!.draw, job.seed, withTries({ money: { tax: TAX } }, job.tries));
+    : build(plan!.name, plan!.draw, job.seed, withTries(TEST_RULES, job.tries));
   let numbers: Record<string, number> = {};
-  let [before, calm, weeks] = [0, 0, 0];
-  while (weeks < LEAST || (calm < CALM && weeks < MOST)) {
+  // A whole number of weeks between two looks.
+  const each = Math.ceil(GROWS / withChanges(city.rules).growth.grow / LOOKS);
+  let [before, calm, blocks] = [0, 0, 0];
+  while (blocks < LEAST || (calm < CALM && blocks < MOST)) {
     numbers = {};
-    for (let week = 1; week <= BLOCK; week++) {
+    for (let week = 1; week <= each * LOOKS; week++) {
       step(city);
-      if (week % (BLOCK / LOOKS)) continue;
+      if (week % each) continue;
       for (const [path, n] of Object.entries(flatten(report(city))))
         numbers[path] = (numbers[path] ?? 0) + n / LOOKS;
     }
-    weeks += BLOCK;
-    if (plan?.later?.week === weeks) {
+    blocks++;
+    if (plan?.later?.block === blocks) {
       const { ok, why } = act(city, plan.later.action);
       if (!ok) throw new Error(why ?? "The game doesn't allow this");
     }
     const change = Math.abs(numbers.people! - before);
-    calm = weeks > BLOCK && change <= Math.max(FEW, before * SHARE) ? calm + 1 : 0;
+    calm = blocks > 1 && change <= Math.max(FEW, before * SHARE) ? calm + 1 : 0;
     before = numbers.people!;
   }
   return {
@@ -120,7 +125,7 @@ export function grow(job: Job): Row {
     name: plan?.name ?? city.name,
     seed: job.seed,
     settled: calm >= CALM,
-    weeks,
+    weeks: blocks * each * LOOKS,
     numbers,
   };
 }
