@@ -10,6 +10,7 @@ import { power } from "./power";
 import { roads } from "./roads";
 import { transit } from "./transit";
 import { trips } from "./trips";
+import { undo } from "./undo";
 import { value } from "./value";
 import { water } from "./water";
 
@@ -32,6 +33,7 @@ export const RULES = {
   growth,
   money,
   business,
+  undo,
 };
 export type Rules = typeof RULES;
 
