@@ -15,7 +15,7 @@ export type TrackKind = "rail" | "subway";
 export type BuildingType =
   | ("coal" | "gas" | "nuclear" | "solar" | "wind" | "hydro" | "waste" | "biogas" | "pump")
   | ("police1" | "police2" | "police3" | "fire1" | "fire2" | "fire3")
-  | ("stadium1" | "stadium2" | "stadium3" | "runway" | "pier");
+  | ("stadium1" | "stadium2" | "stadium3");
 export type Business = "stadium" | "runway" | "pier";
 export type Taxes = Record<Income | "shops" | "works", number>;
 
@@ -33,6 +33,9 @@ export const Use = {
   Farm: 5,
   Park: 6,
   Building: 7,
+  /** Marked land. What stands on it follows from its shape: see `sites.ts`. */
+  Airport: 8,
+  Seaport: 9,
 } as const;
 export type Use = (typeof Use)[keyof typeof Use];
 export const Track = {

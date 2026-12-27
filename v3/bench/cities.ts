@@ -1,5 +1,5 @@
-import type { BuildingType, Density } from "../src/sim/index";
-import { type LotKind, type Pen, spread } from "./pen";
+import type { Density } from "../src/sim/index";
+import { type LotKind, type Pen, spread, type Thing } from "./pen";
 
 /** A kind of city. To add one, write a function that draws it and put it in the list at the end. */
 export interface Plan {
@@ -15,12 +15,9 @@ const homes = (density: Density): LotKind => ["homes", density];
 const shops = (density: Density): LotKind => ["shops", density];
 const works = (density: Density): LotKind => ["works", density];
 /** Puts many buildings: a type, then its places. */
-function put(
-  p: Pen,
-  places: Partial<Record<BuildingType, readonly (readonly [number, number])[]>>,
-) {
+function put(p: Pen, places: Partial<Record<Thing, readonly (readonly [number, number])[]>>) {
   for (const [type, all] of Object.entries(places))
-    for (const [x, y] of all) p.put(type as BuildingType, x, y);
+    for (const [x, y] of all) p.put(type as Thing, x, y);
 }
 const inRow = (xs: readonly number[], y: number) => xs.map((x) => [x, y] as const);
 const inColumn = (x: number, ys: readonly number[]) => ys.map((y) => [x, y] as const);

@@ -6,6 +6,7 @@ import { buildNetwork, Links, type Network } from "./network";
 import type { Grid } from "./grid";
 import { powerGridOf } from "./power";
 import { linkRoads, type Streets, streetsOf } from "./roads";
+import { type Site, sitesOf } from "./sites";
 import { linkTransit } from "./transit";
 import { countTrips, keepOpenRoutes, linkFeet, type Traffic } from "./trips";
 import { type Scenery, sceneryOf } from "./value";
@@ -14,6 +15,7 @@ import { type Scenery, sceneryOf } from "./value";
 export interface Layout {
   streets: Streets;
   scenery: Scenery;
+  sites: Site[];
   firms: Firm[];
   net: Network;
   power: Grid;
@@ -50,12 +52,14 @@ export function layoutOf(city: City): Layout {
   linkFeet(city, rules, links);
   linkTransit(city, rules, links);
   const net = buildNetwork(links, rules.trips.jam);
+  const sites = sitesOf(city, rules);
   world.layout = {
     streets,
     net,
     power: powerGridOf(city, rules, streets),
     scenery: sceneryOf(city, rules),
-    firms: findFirms(city, rules),
+    sites,
+    firms: findFirms(city, rules, sites),
   };
   keepOpenRoutes(city, world.layout);
   return world.layout;

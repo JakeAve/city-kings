@@ -118,7 +118,7 @@ export function checksFor(
     if (level) {
       atLeast("workers", traffic.staffed[door]!, growth.workersGrow);
       if (use === Use.Shops)
-        atLeast("shoppers", traffic.shoppers[door]! + businesses.flownIn, growth.shoppersGrow);
+        atLeast("shoppers", traffic.shoppers[door]! + businesses.visitors[i]!, growth.shoppersGrow);
     }
     below("demand", jobs, totals.homes * growth.jobsPerPerson + growth.jobsAhead);
   }
@@ -152,7 +152,7 @@ function isInTrouble(
   if (scoreOf(city, rules, life, i, use) < needs - growth.slack) return true;
   if (use === Use.Homes) return traffic.jobless[i]! > growth.joblessLeave;
   if (traffic.staffed[door]! < growth.workersLeave) return true;
-  const shoppers = traffic.shoppers[door]! + businesses.flownIn;
+  const shoppers = traffic.shoppers[door]! + businesses.visitors[i]!;
   return use === Use.Shops && shoppers < growth.shoppersLeave;
 }
 

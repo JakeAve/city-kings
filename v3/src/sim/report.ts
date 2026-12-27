@@ -1,5 +1,6 @@
 import type { Business, City, Income } from "./city";
-import { incomeOf, Use } from "./city";
+import { incomeOf, Use, xOf, yOf } from "./city";
+import type { Zone } from "./sites";
 import type { Trade } from "./business";
 import type { Station } from "./cover";
 import { checksFor, isLot, type Need, type Supply, totalsOf } from "./growth";
@@ -48,6 +49,8 @@ export interface Report {
   stations: Station[];
   businesses: Record<Business, Trade>;
   boost: { homes: number; shops: number; works: number };
+  /** Airports and seaports. `x`, `y` is one of their tiles, `works` the runways or piers that are of use. */
+  sites: { zone: Zone; x: number; y: number; units: number; works: number; blocked: number }[];
 
   /** Lots by what holds them back first. `growing` has all it needs, `noStreet` is out of reach of one. */
   heldBack: Partial<Record<Need | "growing" | "noStreet", number>>;
@@ -160,6 +163,14 @@ export function report(city: City): Report {
     stations: surroundings.cover.stations,
     businesses: businesses.trade,
     boost: businesses.boost,
+    sites: layout.sites.map(({ zone, tiles, units, works, blocked }) => ({
+      zone,
+      x: xOf(tiles[0]!),
+      y: yOf(tiles[0]!),
+      units,
+      works,
+      blocked,
+    })),
     heldBack,
     levels,
   };

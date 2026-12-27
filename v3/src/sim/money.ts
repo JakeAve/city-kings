@@ -1,6 +1,7 @@
 import type { Rules } from "../balance";
 import { type Business, type City, incomeOf, type Income, SIZE, Use } from "./city";
 import { lineUpkeep } from "./power";
+import { fieldOn, fieldUpkeep } from "./plan";
 import { roadUpkeep } from "./roads";
 import { busUpkeep, ferryUpkeep, trackUpkeep } from "./transit";
 import { sizeOf } from "./trips";
@@ -59,15 +60,19 @@ export const ticket = (city: City, rules: Rules, business: Business) =>
 export function tileUpkeep(city: City, rules: Rules, i: number): number {
   let cost = trackUpkeep(city, rules, i) + busUpkeep(city, rules, i) + lineUpkeep(city, rules, i);
   if (isRoad(city, i)) cost += roadUpkeep(city, rules, i);
-  if (city.use[i] === Use.Park) cost += rules.land.park.upkeep;
-  if (city.use[i] === Use.Farm) cost += rules.land.farm.upkeep;
-  return cost;
+  return cost + fieldUpkeep(city, rules, i);
 }
 
+const LINES = {
+  farm: "farms",
+  park: "parks",
+  airport: "businesses",
+  seaport: "businesses",
+} as const;
 function costOf(type: string): keyof Budget["costs"] {
   if (type === "pump") return "water";
   if (type.startsWith("police") || type.startsWith("fire")) return "policeAndFire";
-  if (type.startsWith("stadium") || type === "runway" || type === "pier") return "businesses";
+  if (type.startsWith("stadium")) return "businesses";
   return "power";
 }
 
@@ -112,8 +117,8 @@ export function budgetOf(city: City, rules: Rules, layout: Layout, life: Life): 
 
   for (let i = 0; i < SIZE; i++) {
     if (isRoad(city, i)) costs.roads += roadUpkeep(city, rules, i);
-    if (city.use[i] === Use.Park) costs.parks += rules.land.park.upkeep;
-    if (city.use[i] === Use.Farm) costs.farms += rules.land.farm.upkeep;
+    const field = fieldOn(city, i);
+    if (field) costs[LINES[field]] += fieldUpkeep(city, rules, i);
     costs.metro += trackUpkeep(city, rules, i);
     costs.buses += busUpkeep(city, rules, i);
     costs.power += lineUpkeep(city, rules, i);

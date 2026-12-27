@@ -6,6 +6,7 @@ import {
   Ground,
   HEIGHT,
   SIZE,
+  sites,
   Stop,
   Track,
   Use,
@@ -25,6 +26,8 @@ const COLORS: Record<number, Color> = {
   [Use.Farm]: [165, 125, 70],
   [Use.Park]: [130, 215, 130],
   [Use.Building]: [165, 90, 175],
+  [Use.Airport]: [200, 190, 215],
+  [Use.Seaport]: [175, 200, 215],
 };
 /** From dirt to highway. */
 const ROADS: Color[] = [
@@ -61,6 +64,12 @@ export interface Mark {
   from: At;
   to: At;
   ok: boolean;
+}
+/** How far a station reaches. In tiles, and the middle can be between two. */
+export interface Circle {
+  x: number;
+  y: number;
+  reach: number;
 }
 
 const mix = (a: Color, b: Color, share: number) =>
@@ -105,6 +114,7 @@ export function draw(
   view: View,
   mark: Mark | null,
   chosen: number | null,
+  circles: Circle[],
 ) {
   const density = devicePixelRatio;
   const { zoom } = view;
@@ -147,7 +157,7 @@ export function draw(
         on.strokeRect(a + zoom * 0.15, b + zoom * 0.15, zoom * 0.7, zoom * 0.7);
       }
       const use = city.use[i]!;
-      if (zoom < LETTERS_FROM || use === Use.Empty || use === Use.Building) continue;
+      if (zoom < LETTERS_FROM || use === Use.Empty || use >= Use.Building) continue;
       const isRoad = use === Use.Road;
       const isLot = use >= Use.Homes && use <= Use.Works;
       const letter = isRoad ? ROAD_LETTERS[city.kind[i]! - 1]! : LETTERS[use]!;
@@ -162,6 +172,18 @@ export function draw(
     const side = buildings[type].size * zoom;
     on.strokeRect(x * zoom, y * zoom, side, side);
     if (side > 30) on.fillText(type, x * zoom + side / 2, y * zoom + side / 2, side);
+  }
+  // What stands on an airport or seaport.
+  for (const { parts } of sites(city))
+    for (const { name, x, y, across, down } of parts) {
+      on.strokeRect(x * zoom, y * zoom, across * zoom, down * zoom);
+      if (across * zoom > 30)
+        on.fillText(name, (x + across / 2) * zoom, (y + down / 2) * zoom, across * zoom);
+    }
+  for (const { x, y, reach } of circles) {
+    on.beginPath();
+    on.arc(x * zoom, y * zoom, reach * zoom, 0, 2 * Math.PI);
+    on.stroke();
   }
   on.setLineDash([4, 4]);
   for (const { from, to } of city.ferries) {
