@@ -30,7 +30,7 @@ export interface Streets {
   lots: number[];
   /** The nearest street to each lot, or -1. On a farm it can be far away. */
   door: Int32Array;
-  /** 1 where a paved road brings power and water. */
+  /** 1 where a paved road is in reach. */
   paved: Uint8Array;
 }
 
