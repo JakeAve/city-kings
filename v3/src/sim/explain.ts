@@ -11,12 +11,10 @@ import {
   isWater,
   type RoadKind,
   roadKind,
-  type Route,
   Stop,
   tileAt,
   Track,
   type TrackKind,
-  tripKey,
   Use,
   WIDTH,
   xOf,
@@ -30,7 +28,7 @@ import { type RideInfo, rideOn } from "./lines";
 import { jobsIn, RUNS } from "./business";
 import { type Books, booksOf, dollarsAt, taxFrom } from "./money";
 import { nextSize, shoplessWords } from "./needs";
-import { layerOf, Layer, RIDES, tileOf } from "./network";
+import { loadAt, roomAt } from "./network";
 import { POWER, powerFrom } from "./power";
 import { count, floodFrom, parkReach, tilesOf } from "./sites";
 import { isRoad, roadUpkeep, streetsBy } from "./roads";
@@ -78,8 +76,6 @@ export interface Explain {
     /** People a day, by car. */
     traffic: number;
     room: number;
-    /** The homes whose people use it, on foot or by bus too. */
-    homes: number[];
     /** The whole street in a straight line. A crossing belongs to the longer one. Costs are dollars a month. */
     street: { from: At; to: At; tiles: number; costs: number };
   };
@@ -166,7 +162,6 @@ export interface Explain {
     jobless: number;
     /** What keeps its drivers from the jobs that are open, or null if they can get to one. */
     problem: WorkProblem | null;
-    routes: Route[];
   };
   /** Its people who have no car, how they go to work, and why some can't. */
   withoutCar?: WithoutCar | null;
@@ -195,16 +190,10 @@ export function explain(city: City, tile: number): Explain {
     ...dollarsAt(city, tile, building ?? site),
   };
   if (use === Use.Road) {
-    const homes = new Set<number>();
-    for (const trips of [city.work, city.shop])
-      for (const [key, { routes }] of trips)
-        if (routes.some(({ path }) => path.some((at) => isOnStreet(at) && tileOf(at) === tile)))
-          homes.add(key >> 1);
     answer.road = {
       kind: roadKind(city, tile),
-      traffic: layout.net.load[tile]!,
-      room: layout.net.room[tile]!,
-      homes: [...homes],
+      traffic: Math.round(loadAt(layout.net, tile)),
+      room: roomAt(layout.net, tile),
       street: wholeStreet(city, rules, tile),
     };
   }
@@ -323,12 +312,9 @@ export function explain(city: City, tile: number): Explain {
       minutes: traffic.minutes[tile]!,
       jobless: traffic.jobless[tile]!,
       problem,
-      routes: [true, false].flatMap((car) => city.work.get(tripKey(tile, car))?.routes ?? []),
     };
   return answer;
 }
-const STREET: Layer[] = [Layer.Car, Layer.Foot, ...RIDES.bus];
-const isOnStreet = (at: number) => STREET.includes(layerOf(at));
 
 function farmNeeds({ isWorked, fields, short, harvest, starts }: NonNullable<Explain["farm"]>) {
   if (isWorked) return "A field doesn't grow bigger";

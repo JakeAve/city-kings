@@ -15,7 +15,7 @@ import {
   WIDTH,
 } from "./index";
 import { SLOW } from "../../bench/quick";
-import { isOpen, Layer, node, travel } from "./network";
+import { Layer, node, slowDown } from "./network";
 import { layoutOf } from "./world";
 
 const FREE: Action = { do: "fare", dollars: 0 };
@@ -125,26 +125,24 @@ test("ferries from one dock are lines of their own, and none sails the water of 
   expect(quote(city, ferry(45, 55, 45, 65)).ok).toBe(true);
 });
 
-test("a bus waits as long as the cars around it, whichever came first", () => {
+test("a bus waits as long as the cars around it", () => {
   const city = build("empty", [...TOWN, FREE, BUS]);
   const { net } = layoutOf(city);
-  const [car, bus] = [node(Layer.Car, tileAt(60, 40)), node(Layer.BusAcross, tileAt(60, 40))];
+  const [car, bus] = [Layer.Car, Layer.BusAcross].map(
+    (layer) => net.placeOf[node(layer, tileAt(60, 40))]!,
+  ) as [number, number];
   const empty = net.now[bus]!;
-  const cars = [{ count: 6_000, time: 0, path: [car] }];
-  const riders = [{ count: 3_000, time: 0, path: [bus] }];
-  travel(net, cars, 1);
+  net.load[car] = 6_000;
+  slowDown(net);
   const delay = net.now[car]! - net.time[car]!;
   expect(delay).toBeGreaterThan(0);
   expect(net.now[bus]).toBe(empty + delay);
-  travel(net, riders, 1);
-  const both = net.now[bus]!;
-  expect(both).toBeGreaterThan(empty + delay);
-  travel(net, cars, -1);
-  travel(net, riders, -1);
+  net.load[bus] = 3_000;
+  slowDown(net);
+  expect(net.now[bus]).toBeGreaterThan(empty + delay);
+  net.load.fill(0);
+  slowDown(net);
   expect(net.now[bus]).toBe(empty);
-  travel(net, riders, 1);
-  travel(net, cars, 1);
-  expect(net.now[bus]).toBe(both);
 });
 
 test("a bus brings people without a car to work, and a home says why some have none", () => {
@@ -164,7 +162,9 @@ test("a bus brings people without a car to work, and a home says why some have n
 });
 
 test("another fare says about how many ride then, and changes nothing until it is agreed", () => {
-  const city = weeks(build("empty", [...TOWN, { do: "fare", dollars: 50 }, BUS]), 40);
+  // Some work is near enough to walk to.
+  const near: Action = { do: "zone", use: "works", density: "light", from: [54, 37], to: [57, 43] };
+  const city = weeks(build("empty", [...TOWN, near, { do: "fare", dollars: 50 }, BUS]), 40);
   const before = pack(city);
   const dear = quote(city, { do: "fare", dollars: 400 }).riders!;
   const free = quote(city, FREE).riders!;
@@ -190,9 +190,6 @@ test("a bus that no longer turns at a corner lets its riders look again at once"
   act(city, { do: "bus", from: [58, 40], to: [76, 40], every: 0 });
   // Opening the file works the network out again, so both must know the same open routes.
   expect(pack(unpack(pack(city)))).toBe(pack(city));
-  const { net } = layoutOf(city);
-  for (const { routes } of city.work.values())
-    for (const { path } of routes) expect(isOpen(net, path, true)).toBe(true);
 });
 
 const RIVER = Array.from({ length: WIDTH * 10 }, (_, n) => 45 * WIDTH + n);
@@ -244,7 +241,7 @@ test("a full ferry gets slower, and says how many it carries and has room for", 
   const narrow = { transit: { ferry: { room: 60 } } };
   const city = weeks(build(RIVER, [...BANKS, FERRY], narrow), 40);
   const { net } = layoutOf(city);
-  const dock = node(Layer.FerryDown, tileAt(50, 45));
+  const dock = net.placeOf[node(Layer.FerryDown, tileAt(50, 45))]!;
   expect(net.now[dock]).toBeGreaterThan(net.time[dock]!);
   const [ferry] = report(city).lines;
   expect(ferry!.most).toBeGreaterThan(30);

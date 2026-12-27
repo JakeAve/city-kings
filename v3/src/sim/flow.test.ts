@@ -1,0 +1,64 @@
+import { expect, test } from "vite-plus/test";
+import { act, type Action, type City, explain, newCity, report, step, tileAt } from "./index";
+import { layoutOf, lifeOf } from "./world";
+
+/** Homes in the west and Works in the east. Two roads lead there, and the one in the south is a long way around. */
+const TOWN: Action[] = [
+  { do: "road", kind: "road", from: [20, 40], to: [70, 40] },
+  { do: "road", kind: "road", from: [30, 40], to: [30, 52] },
+  { do: "road", kind: "road", from: [30, 52], to: [60, 52] },
+  { do: "road", kind: "road", from: [60, 40], to: [60, 52] },
+  { do: "zone", use: "homes", density: "medium", from: [20, 37], to: [29, 43] },
+  { do: "zone", use: "works", density: "medium", from: [61, 37], to: [70, 43] },
+  { do: "build", type: "gas", at: [72, 38] },
+];
+function town(weeks: number): City {
+  const city = newCity({ name: "Test", seed: 7, map: "empty", funds: 1e6 });
+  for (const action of TOWN) expect(act(city, action)).toMatchObject({ ok: true });
+  for (let week = 0; week < weeks; week++) step(city);
+  return city;
+}
+const sum = (all: Float32Array) => all.reduce((a, b) => a + b, 0);
+const driving = (city: City, x: number, y: number) => explain(city, tileAt(x, y)).road!.traffic;
+
+/** Everybody with a job has one place, and no street has more people than jobs. */
+function isWhole(city: City) {
+  const { net, trips } = layoutOf(city);
+  const { crowd } = lifeOf(city).traffic;
+  for (const kind of ["work", "shop"] as const) {
+    const { onFoot, byCar, taken } = trips[kind];
+    expect(Math.abs(sum(onFoot) + sum(byCar) - sum(taken))).toBeLessThan(0.5);
+    for (const at of net.feet) expect(taken[at]!).toBeLessThan(crowd.size[kind][at]! + 0.02);
+  }
+}
+
+test("people take the quicker way, and the other when it is cut", () => {
+  const city = town(40);
+  isWhole(city);
+  const [{ jobless }, before] = [report(city), driving(city, 45, 40)];
+  expect(before).toBeGreaterThan(300);
+  expect(driving(city, 45, 52)).toBe(0);
+  act(city, { do: "clear", what: "surface", from: [45, 40], to: [45, 40] });
+  isWhole(city);
+  // Whoever drove over it has no job until the next week.
+  expect(report(city).jobless).toBeGreaterThan(jobless + 0.3);
+  for (let week = 0; week < 4; week++) step(city);
+  isWhole(city);
+  expect(driving(city, 45, 52)).toBeGreaterThan(0.7 * before);
+  expect(report(city).jobless).toBeLessThan(jobless + 0.1);
+});
+
+test("when workplaces close, their people look for others, and new homes find jobs", () => {
+  const city = town(40);
+  const { people, jobless } = report(city);
+  const before = lifeOf(city).traffic.joblessPeople;
+  act(city, { do: "clear", what: "surface", from: [61, 37], to: [65, 43] });
+  act(city, { do: "road", kind: "road", from: [61, 40], to: [65, 40] });
+  isWhole(city);
+  expect(report(city).jobs).toBeLessThan(people);
+  expect(lifeOf(city).traffic.joblessPeople).toBeGreaterThan(before + 100);
+  act(city, { do: "zone", use: "works", density: "medium", from: [61, 37], to: [65, 43] });
+  for (let week = 0; week < 60; week++) step(city);
+  isWhole(city);
+  expect(report(city).jobless).toBeLessThan(jobless + 0.05);
+});

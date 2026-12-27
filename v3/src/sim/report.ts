@@ -11,7 +11,7 @@ import { type BusyStop, busiestOf, type Line, linesOf } from "./lines";
 import { type Budget, budgetOf } from "./money";
 import { reportPower } from "./power";
 import type { SupplyReport } from "./supply";
-import { MINUTE } from "./network";
+import { loadAt, MINUTE, roomAt } from "./network";
 import { sizeOf, WORK_PROBLEMS, type WorkProblem, workProblemOf } from "./trips";
 import { reportWater, type WaterReport } from "./water";
 import type { Visitors } from "./visitors";
@@ -161,14 +161,17 @@ export function report(city: City): Report {
   const worksAt = Object.fromEntries(
     Object.entries(filled).map(([name, n]) => [name, n / Math.max(1, working)]),
   ) as Report["worksAt"];
-  const trips = [...city.work.values()].flatMap((trip) =>
-    trip.routes.map(({ time, count }): [number, number] => [time / MINUTE, count]),
-  );
+  // Only the mean of each street is known.
+  const { onFoot, byCar, time } = layout.trips.work;
+  const trips = [...layout.net.feet].flatMap((at): [number, number][] => {
+    const count = onFoot[at]! + byCar[at]!;
+    return count ? [[time[at]! / count / MINUTE, count]] : [];
+  });
   const [half, long] = timesBelow(trips, [0.5, 0.9]);
   const roads = { full: 0, fullest: 0 };
   city.use.forEach((use, i) => {
     if (use !== Use.Road) return;
-    const full = layout.net.load[i]! / layout.net.room[i]!;
+    const full = loadAt(layout.net, i) / roomAt(layout.net, i);
     if (full > 1) roads.full++;
     roads.fullest = Math.max(roads.fullest, full);
   });
@@ -197,14 +200,14 @@ export function report(city: City): Report {
       people: withoutCar.people,
       jobless: withoutCar.jobless / Math.max(1, withoutCar.people),
       shopless: withoutCar.shopless / Math.max(1, withoutCar.shoppers),
-      noWork: footProblems(city, rules, layout, life),
+      noWork: footProblems(rules, layout, life),
     },
     commute: { half: half!, long: long! },
     riders: { train: train / people, bus: bus / people, ferry: ferry / people },
-    fares: traffic.fares,
+    fares: Math.round(traffic.fares),
     roads,
     lines: transit.lines,
-    busiest: busiestOf(city, transit),
+    busiest: busiestOf(city, layout, transit),
     power: reportPower(city, rules, layout, totals.power, waiting.power),
     water: reportWater(city, rules, layout, life, totals.water, waiting.water),
     landValue: landValue / people,

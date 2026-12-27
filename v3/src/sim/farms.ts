@@ -2,6 +2,7 @@ import type { Rules } from "../balance";
 import { around, type City, SIZE, Use } from "./city";
 import { tilesOf } from "./sites";
 import { valueOf, valueParts } from "./value";
+import { loadAt } from "./network";
 import type { Layout, Life } from "./world";
 
 /** What a farm harvests in percent of its best, as a sum. */
@@ -32,7 +33,7 @@ export function harvestsOf(
       for (const i of tiles) {
         let busiest = 0;
         around(i, traffic.reach, (tile) => {
-          if (city.use[tile] === Use.Road) busiest = Math.max(busiest, net.load[tile]!);
+          if (city.use[tile] === Use.Road) busiest = Math.max(busiest, loadAt(net, tile));
         });
         harvest.pollution -= (pollution[i]! * dirt) / tiles.length;
         harvest.traffic -= ((busiest / 1000) * traffic.each) / tiles.length;

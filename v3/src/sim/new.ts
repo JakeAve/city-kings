@@ -1,6 +1,7 @@
 import { MAP, type RuleChanges } from "../balance";
 import { type City, Ground, type MapSize, SIZE, sizeProblem, useMap } from "./city";
 import { makeLand } from "./terrain";
+import { noTrips } from "./trips";
 import { rulesOf } from "./world";
 
 export interface NewCity {
@@ -46,8 +47,7 @@ export function newCity({ name, seed, map, size = MAP, funds, rules = {} }: NewC
     stops: new Uint8Array(SIZE),
     buildings: [],
     ferries: [],
-    work: new Map(),
-    shop: new Map(),
+    trips: noTrips(),
   };
   const { money, value, business } = rulesOf(city);
   city.funds = funds ?? money.start;

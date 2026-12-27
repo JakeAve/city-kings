@@ -17,8 +17,7 @@ import {
   unpack,
   Use,
 } from "./index";
-import { isOpen } from "./network";
-import { roomOf } from "./trips";
+import { GOERS } from "./flow";
 import { layoutOf, lifeOf } from "./world";
 
 const UNDO: Action = { do: "undo" };
@@ -118,9 +117,9 @@ test("undoing many random actions of every tool gives back exactly the same city
 });
 
 /** Everything that people did fits what stands on the map. */
-function isSound(city: City, weeks = 1) {
+function isSound(city: City) {
   const { land } = RULES;
-  const { net, farms, streets } = layoutOf(city);
+  const { net, farms, trips } = layoutOf(city);
   const wrong: string[] = [];
   const check = (isRight: boolean, what: string, i: number) => {
     if (!isRight) wrong.push(`${what} at ${i}`);
@@ -130,29 +129,28 @@ function isSound(city: City, weeks = 1) {
     if (use >= Use.Homes && use <= Use.Works)
       check(level <= (city.heritage[i] || land[density(city, i)].top), "too big", i);
     else if (use !== Use.Farm) check(!level, "a level", i);
-    // Nobody waits a week to look for work or Shops.
-    if (use === Use.Homes && level && streets.door[i]! >= 0)
-      check(city.work.has(2 * i) && city.shop.has(2 * i), "no trips", i);
   });
   for (const { tiles } of farms)
     check(new Set(tiles.map((i) => city.level[i])).size === 1, "half a farm", tiles[0]!);
-  for (const trips of [city.work, city.shop])
-    for (const [key, { count, left, routes }] of trips) {
-      const [home, hasCar] = [key >> 1, key % 2 === 0];
-      check(city.use[home] === Use.Homes && city.level[home]! > 0, "trips of nobody", home);
-      check(count <= land.holds.homes[city.level[home]!]!, "trips of too many", home);
-      const going = routes.reduce((sum, route) => sum + route.count, 0);
-      check(left + going === count, "a wrong sum", home);
-      check(
-        routes.every(({ path }) => isOpen(net, path, hasCar)),
-        "a closed route",
-        home,
-      );
+  // Nobody lives, works or shops where nothing stands any more, and nobody gets lost on the way.
+  const { crowd } = lifeOf(city).traffic;
+  for (const kind of ["work", "shop"] as const) {
+    const { onFoot, byCar, taken } = trips[kind];
+    const part = crowd.goes[kind];
+    for (const at of net.feet) {
+      check(taken[at]! <= crowd.size[kind][at]! + 0.02, `too few places for ${kind}`, at);
+      check(onFoot[at]! <= crowd.onFoot[at]! * part + 0.02, "trips of nobody on foot", at);
+      check(byCar[at]! <= crowd.byCar[at]! * part + 0.02, "trips of nobody by car", at);
     }
-  // Nobody goes to a job or a Shop that is gone. In the same week all is as it was, also people who just lost theirs.
-  const { work, shop } = roomOf(city, RULES, layoutOf(city));
-  if (weeks)
-    for (const { room } of [work, shop]) room.forEach((n, i) => check(n >= 0, "too few places", i));
+    const all = (each: Float32Array) => each.reduce((sum, n) => sum + n, 0);
+    check(Math.abs(all(onFoot) + all(byCar) - all(taken)) < 1, `lost on the way to ${kind}`, 0);
+    for (const name of GOERS)
+      check(
+        trips[kind][name].every((n) => n >= 0),
+        `below 0: ${name}`,
+        0,
+      );
+  }
   const { shopless, jobless } = lifeOf(city).traffic;
   for (const part of [shopless, jobless])
     part.forEach((n, i) => check(n > -1e-4 && n < 1 + 1e-4, "a wrong part", i));
@@ -167,7 +165,7 @@ test("weeks between random actions and their undos leave a sound city", () => {
     // All of it within a year.
     if (roll(3) === 0 && city.week < week + RULES.undo.weeks) step(city);
   };
-  play(city, 2, made, pause, (weeks) => isSound(city, weeks));
+  play(city, 3, made, pause, () => isSound(city));
   expect(city.week).toBeGreaterThan(week + 20);
   expect(report(city).people).toBeGreaterThan(0);
   isSound(pass(city, 6));
@@ -216,7 +214,7 @@ test("undoing marked land takes the buildings and their people away with it", ()
   const { people } = report(city);
   act(city, UNDO);
   expect(people - report(city).people).toBe(undoes!.people);
-  expect([city.use[homes], city.level[homes], city.work.has(2 * homes)]).toEqual([0, 0, false]);
+  expect([city.use[homes], city.level[homes]]).toEqual([0, 0]);
 });
 
 test("undoing what the city runs weeks later takes its jobs away, and its workers look again", () => {

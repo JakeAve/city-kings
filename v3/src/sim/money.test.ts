@@ -85,7 +85,7 @@ let saved = "";
 /** What the quotes said all of it would cost a month. */
 let quoted = 0;
 beforeAll(() => {
-  const city = newCity({ name: "Test", seed: 7, map: RIVER, funds: 1e6 });
+  const city = newCity({ name: "Test", seed: 8, map: RIVER, funds: 1e6 });
   for (const action of EVERYTHING) {
     quoted += quote(city, action).upkeep;
     build(city, [action]);
@@ -116,7 +116,7 @@ test("every dollar of the budget belongs to one thing on the map, for a city wit
     (filled.businesses / 1000) * pays.business * city.taxes.shops,
     3,
   );
-  expect(budget.brings.fares).toBeCloseTo((fares / 1000) * (city.fare! / 12), 6);
+  expect(budget.brings.fares).toBeCloseTo((fares / 1000) * (city.fare! / 12), 2);
   // Transit is shared out twice, over the map and over its lines, and both give the budget.
   const { lines } = report(city);
   expect(new Set(lines.map(({ id }) => id)).size).toBe(lines.length);

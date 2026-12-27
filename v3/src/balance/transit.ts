@@ -17,6 +17,4 @@ export const transit = {
   reach: 3,
   /** Dollars of fare, a year for 1,000 riders a day, that feel like one minute more. */
   fareMinute: 25,
-  /** To say what another fare would do, this many homes are asked at most. */
-  asked: 300,
 };

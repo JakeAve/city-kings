@@ -1,36 +1,30 @@
 import type { Rules } from "../balance";
-import {
-  type City,
-  DENSITIES,
-  incomeOf,
-  isWater,
-  roll,
-  type Route,
-  SIZE,
-  type Trip,
-  tripKey,
-  Use,
-} from "./city";
+import { around, type City, DENSITIES, incomeOf, isWater, SIZE, Use, WIDTH } from "./city";
 import { spread } from "./fields";
 import {
-  comersTo,
+  GOERS,
+  type Goers,
+  type Look,
+  noGoers,
+  OF_HOMES,
+  ON_THE_WAY,
+  stream,
+  timesTo,
+} from "./flow";
+import {
   FAR,
-  type Found,
-  isOpen,
+  footOf,
   Layer,
   layerOf,
   type Links,
   MINUTE,
+  type Network,
   node,
-  Places,
   rideAt,
-  seek,
+  slowDown,
   tileOf,
   timeOf,
-  travel,
   travelTime,
-  withinReach,
-  withTimes,
 } from "./network";
 import { isRoad, isStreet, pairs, waysOut } from "./roads";
 import type { Layout } from "./world";
@@ -83,354 +77,324 @@ export function linkFeet(city: City, rules: Rules, links: Links) {
 /** People of a home without a car. Whole people, so that sums don't depend on their order. */
 export const withoutCar = (city: City, rules: Rules, i: number, people: number) =>
   Math.round(people * rules.trips.noCar[incomeOf(city, i)]);
-const shoppersOf = (rules: Rules, people: number) => Math.round(people * rules.trips.shoppers);
 
-/** After the map changed: people whose way is gone have to look again, the others keep their jobs. */
-export function keepOpenRoutes(city: City, { net, streets }: Layout) {
-  for (const trips of [city.work, city.shop])
-    for (const [key, trip] of trips) {
-      const [home, hasCar] = [key >> 1, key % 2 === 0];
-      const door = streets.door[home]!;
-      if (door < 0 || city.use[home] !== Use.Homes || !city.level[home]) {
-        trips.delete(key);
-        continue;
-      }
-      const start = node(Layer.Foot, door);
-      const open = trip.routes.filter(({ path }) => path[0] === start && isOpen(net, path, hasCar));
-      if (open.length < trip.routes.length) {
-        trip.routes = open;
-        trip.left = trip.count - open.reduce((sum, route) => sum + route.count, 0);
-      }
-      travel(net, trip.routes, 1);
-    }
+export const KINDS = ["work", "shop"] as const;
+export type Kind = (typeof KINDS)[number];
+/** Who goes to work and to Shops. The places in it are those of a network with these nodes. */
+export interface Trips extends Record<Kind, Goers> {
+  nodes: Int32Array;
+  /** What the network was like: see `Network.mark`. */
+  mark: number;
+  /** From 1 after the network changed down to 0, while more people than usual try other ways. */
+  news: number;
 }
+export const noTrips = (nodes = new Int32Array(0), mark = 0, news = 0): Trips => ({
+  nodes,
+  mark,
+  news,
+  work: noGoers(nodes.length),
+  shop: noGoers(nodes.length),
+});
+export const limitOf = ({ trips }: Rules, kind: Kind) =>
+  Math.round((kind === "work" ? trips.workMinutes : trips.shopMinutes) * MINUTE);
+/** People pass by a place with less than this part of its room left, or all who give theirs up would go to the nearest. */
+export const fullOf = ({ trips }: Rules, lookAgain: number) => Math.min(1, trips.full * lookAgain);
+/** Fewer people than this are only what rounding leaves. */
+const NOBODY = 0.01;
+const sum = (all: Float32Array) => {
+  let total = 0;
+  for (let i = 0; i < all.length; i++) total += all[i]!;
+  return total;
+};
+const lessThan0 = (n: number) => (n > 0 ? n : 0);
 
-/** Homes that just became empty give up their jobs at once. */
-export function leaveEmptyHomes(city: City, { net }: Layout) {
-  for (const trips of [city.work, city.shop])
-    for (const [key, { routes }] of trips) {
-      if (city.level[key >> 1]) continue;
-      travel(net, routes, -1);
-      trips.delete(key);
-    }
+/** Who lives and works where, by the place of their street on foot. It follows from the buildings alone. */
+export interface Crowd {
+  people: number;
+  /** Jobs on the map and beyond it, and those in Shops. */
+  jobs: number;
+  shopJobs: number;
+  /** Everybody who lives there. This part of them goes shopping. */
+  onFoot: Float32Array;
+  byCar: Float32Array;
+  goes: Record<Kind, number>;
+  /** People each street has work for, and how many can shop there. */
+  size: Record<Kind, Float32Array>;
+  /** Jobs in Shops, Works and farms, and those in Shops. */
+  lotJobs: Float32Array;
+  counters: Float32Array;
 }
-
-/** What workplaces and Shops can still take. */
-interface Room {
-  work: Places;
-  shop: Places;
-}
-
-function jobsByDoor(city: City, rules: Rules, { streets, firms }: Layout) {
-  const jobs = new Float64Array(SIZE);
-  const counters = new Float64Array(SIZE);
-  const homes = new Float64Array(SIZE);
-  let [people, shopJobs] = [0, 0];
+export function crowdOf(city: City, rules: Rules, { net, streets, firms }: Layout): Crowd {
+  const places = () => new Float32Array(net.nodeAt.length);
+  const [onFoot, byCar, lotJobs, counters] = [places(), places(), places(), places()];
+  let [people, jobs, shopJobs] = [0, 0, 0];
   for (const i of streets.lots) {
     const size = sizeOf(city, rules, i);
-    const door = streets.door[i]!;
+    if (!size) continue;
+    const at = footOf(net, streets.door[i]!);
     if (city.use[i] === Use.Homes) {
+      const walking = withoutCar(city, rules, i, size);
       people += size;
-      homes[door]! += size;
-    } else jobs[door]! += size;
-    if (city.use[i] === Use.Shops && !city.office[i]) {
-      counters[door]! += size;
-      shopJobs += size;
+      onFoot[at]! += walking;
+      byCar[at]! += size - walking;
+      continue;
     }
+    jobs += size;
+    lotJobs[at]! += size;
+    if (city.use[i] !== Use.Shops || city.office[i]) continue;
+    counters[at]! += size;
+    shopJobs += size;
   }
-  const lotJobs = jobs.slice();
-  for (const firm of firms) jobs[firm.door]! += firm.jobs;
-  return { jobs, lotJobs, counters, homes, people, shopJobs };
-}
-
-export function roomOf(city: City, rules: Rules, layout: Layout): Room {
-  const { jobs, counters, people, shopJobs } = jobsByDoor(city, rules, layout);
+  const work = lotJobs.slice();
+  for (const firm of firms) {
+    work[footOf(net, firm.door)]! += firm.jobs;
+    jobs += firm.jobs;
+  }
   const { shoppers, shoppersPerJob, spareCounters } = rules.trips;
   const each = shopJobs
     ? Math.max(shoppersPerJob, ((people * shoppers) / shopJobs) * spareCounters)
     : 0;
-  const room: Room = { work: new Places(layout.net), shop: new Places(layout.net) };
-  for (let i = 0; i < SIZE; i++) {
-    if (jobs[i]) room.work.add(node(Layer.Foot, i), jobs[i]!);
-    if (counters[i]) room.shop.add(node(Layer.Foot, i), Math.floor(counters[i]! * each));
-  }
-  for (const { routes } of city.work.values()) room.work.take(routes);
-  for (const { routes } of city.shop.values()) room.shop.take(routes);
-  return room;
+  const shop = counters.map((n) => Math.floor(n * each));
+  const goes = { work: 1, shop: shoppers };
+  return { people, jobs, shopJobs, onFoot, byCar, goes, size: { work, shop }, lotJobs, counters };
 }
 
-/** Gives the homes of one door what they found together. Each home has its part of the routes in order, the nearest first. */
-function dealOut({ routes }: Found, counts: number[]): Trip[] {
-  let [next, taken] = [0, 0];
-  return counts.map((count) => {
-    const trip: Trip = { count, left: count, routes: [] };
-    while (trip.left && next < routes.length) {
-      const route = routes[next]!;
-      const going = Math.min(trip.left, route.count - taken);
-      // The way itself is never changed, so all of them may share it.
-      trip.routes.push({ ...route, count: going });
-      trip.left -= going;
-      taken += going;
-      if (taken === route.count) [next, taken] = [next + 1, 0];
+/** The traffic of everybody together, and how much it slows each road, bus and ferry. */
+export function setLoads(net: Network, { work, shop }: Trips) {
+  for (let n = 0; n < net.load.length; n++) net.load[n] = work.load[n]! + shop.load[n]!;
+  slowDown(net);
+}
+
+/** Everything about these people gets smaller by the same part, so all sums stay right. */
+function shrink(goers: Goers, by: number, names: readonly (keyof Goers)[] = GOERS) {
+  for (const name of names) {
+    const all = goers[name];
+    for (let n = 0; n < all.length; n++) all[n]! *= by;
+  }
+}
+
+/** Nobody knows where one person goes. So who gives up a place that is gone lives in the streets nearest to it, and the other way round. */
+function release(
+  net: Network,
+  rules: Rules,
+  kind: Kind,
+  goers: Goers,
+  whose: "homes" | "places",
+  from: Float32Array,
+  /** Of the whole city. */
+  people: number,
+) {
+  const { onFoot, byCar, taken } = goers;
+  const has = whose === "homes" ? onFoot.map((n, at) => n + byCar[at]!) : taken.slice();
+  const midway = from.slice();
+  const none = new Float32Array(from.length);
+  const full = fullOf(rules, rules.trips.lookAgain);
+  // First a part of each street, or the nearest one would lose everything.
+  for (const share of [rules.trips.losesFirst, 1]) {
+    const left = { ...noGoers(from.length), load: goers.load, boards: goers.boards };
+    Object.assign(left, { shifts: goers.shifts, changes: goers.changes, leaves: goers.leaves });
+    const room = has.map((n) => n * share);
+    const size = room.slice();
+    const limit = limitOf(rules, kind);
+    // Those at a street may drive or walk. Others are on a road or a train already.
+    const byCar = from.map((_, at) => (layerOf(net.nodeAt[at]!) === Layer.Foot ? midway[at]! : 0));
+    const others = midway.map((n, at) => n - byCar[at]!);
+    const look = { onFoot: none, byCar, midway: others, room, size, limit, full };
+    sendAll(net, rules, look, left, people, -1);
+    for (let at = 0; at < midway.length; at++) {
+      midway[at] = byCar[at]! + others[at]!;
+      const gone = -left.taken[at]!;
+      if (!(gone > 0)) continue;
+      const stays = lessThan0(1 - gone / has[at]!);
+      has[at]! -= gone;
+      if (whose === "places") taken[at]! *= stays;
+      else for (const name of OF_HOMES) goers[name][at]! *= stays;
     }
-    return trip;
-  });
+  }
 }
 
 /**
- * A turn for homes to find work and Shops: those who must, and some of the others. `onlyChanged` is for between two weeks,
- * and only for homes with other people than those who looked, or whose jobs or Shops are gone. The homes at one door start
- * at the same place, so one search finds what all of them need, and work and Shops with it.
+ * After the map or the buildings changed: people whose job, Shop or way is gone have none any more, and who moved away
+ * leaves theirs to others. It gives the same object if nothing is wrong, and never changes `saved` unless it `isOwn`.
+ * `isQuick` spreads small losses over everybody, for the weeks in which only a few buildings shrink.
  */
-export function lookForWork(city: City, rules: Rules, layout: Layout, onlyChanged = false) {
-  const { net, streets } = layout;
-  const { workMinutes, shopMinutes, lookAgain } = rules.trips;
-  const room = roomOf(city, rules, layout);
-  const limits = {
-    work: Math.round(workMinutes * MINUTE),
-    shop: Math.round(shopMinutes * MINUTE),
-  };
-  const KINDS = ["work", "shop"] as const;
-
-  /** By node: 1 where drivers reach a place that is open. One look for all of them, because searches for nothing take longest. */
-  const isAnyOpen = {
-    work: withinReach(net, room.work, limits.work),
-    shop: withinReach(net, room.shop, limits.shop),
-  };
-
-  /** Some of these people go where there is no room for all any more. */
-  const isTooMany = (home: number) =>
-    KINDS.some((kind) =>
-      [true, false].some((hasCar) =>
-        city[kind]
-          .get(tripKey(home, hasCar))
-          ?.routes.some(({ path }) => room[kind].at(path.at(-1)!) < 0),
-      ),
-    );
-  /** How many people of a home make each trip. */
-  const goersOf = (home: number, people: number) => {
-    const onFoot = withoutCar(city, rules, home, people);
-    const [buyers, walkers] = [shoppersOf(rules, people), shoppersOf(rules, onFoot)];
-    return {
-      home,
-      work: { car: people - onFoot, foot: onFoot },
-      shop: { car: buyers - walkers, foot: walkers },
-    };
-  };
-
-  for (const { door, lots } of streets.homes) {
-    const isTheirTurn = !onlyChanged && roll(city) < lookAgain;
-    const looking: ReturnType<typeof goersOf>[] = [];
-    for (const home of lots) {
-      const people = sizeOf(city, rules, home);
-      if (!people) continue;
-      const goers = goersOf(home, people);
-      const was = city.work.get(tripKey(home, true));
-      const mustLook =
-        was?.count !== goers.work.car ||
-        // A home that grew has jobs for its new drivers, but no Shops yet.
-        city.shop.get(tripKey(home, true))?.count !== goers.shop.car ||
-        (!onlyChanged && was.left > 0 && isAnyOpen.work[node(Layer.Foot, door)]) ||
-        isTooMany(home);
-      if (mustLook || isTheirTurn) looking.push(goers);
-    }
-    if (!looking.length) continue;
-    /** Places that the drivers give up now, so they can find that many again. */
-    const had = { work: 0, shop: 0 };
-    for (const { home } of looking)
-      for (const kind of KINDS)
-        for (const hasCar of [false, true]) {
-          const key = tripKey(home, hasCar);
-          const before = city[kind].get(key)?.routes ?? [];
-          if (hasCar) for (const { count } of before) had[kind] += count;
-          travel(net, before, -1);
-          room[kind].giveBack(before);
-          city[kind].delete(key);
-        }
-    for (const hasCar of [false, true]) {
-      const counts = KINDS.map((kind) =>
-        looking.map((each) => each[kind][hasCar ? "car" : "foot"]),
-      );
-      const at = node(Layer.Foot, door);
-      const wants = KINDS.map((kind, n) => {
-        const all = counts[n]!.reduce((sum, count) => sum + count, 0);
-        // People on foot look first, and can always take what the drivers of their own street gave up.
-        const count = !hasCar || isAnyOpen[kind][at] ? all : Math.min(all, had[kind]);
-        return { places: room[kind], count, limit: limits[kind] };
-      });
-      const found = seek(net, at, hasCar, wants);
-      KINDS.forEach((kind, n) => {
-        travel(net, found[n]!.routes, 1);
-        room[kind].take(found[n]!.routes);
-        dealOut(found[n]!, counts[n]!).forEach((trip, of) => {
-          if (trip.count) city[kind].set(tripKey(looking[of]!.home, hasCar), trip);
+export function settleTrips(
+  saved: Trips,
+  net: Network,
+  rules: Rules,
+  crowd: Crowd,
+  { isOwn = false, isQuick = false } = {},
+): Trips {
+  const { nodes } = saved;
+  const size = net.nodeAt.length;
+  const isSame = nodes.length === size && nodes.every((at, n) => at === net.nodeAt[n]);
+  let trips = saved;
+  if (!isSame) {
+    trips = noTrips(net.nodeAt.slice(), saved.mark, saved.news);
+    for (const kind of KINDS)
+      for (const name of GOERS)
+        nodes.forEach((at, n) => {
+          const place = net.placeOf[at] ?? -1;
+          if (place >= 0) trips[kind][name][place] = saved[kind][name][n]!;
         });
-      });
+  }
+  for (const kind of KINDS) {
+    const cut = isSame ? null : cutsOf(net, rules, nodes, saved[kind]);
+    const [places, homes] = [crowd.size[kind], crowd.goes[kind]];
+    let [tooMany, tooFew] = [0, 0];
+    {
+      const { taken, onFoot, byCar } = trips[kind];
+      for (const at of net.feet) {
+        const over = taken[at]! - places[at]!;
+        if (over > NOBODY) tooMany += over;
+        const gone =
+          lessThan0(onFoot[at]! - crowd.onFoot[at]! * homes) +
+          lessThan0(byCar[at]! - crowd.byCar[at]! * homes);
+        if (gone > NOBODY) tooFew += gone;
+      }
     }
+    if (!cut && !tooMany && !tooFew) continue;
+    if (trips === saved && !isOwn) {
+      trips = { ...saved, work: { ...saved.work }, shop: { ...saved.shop } };
+      for (const each of KINDS)
+        for (const name of GOERS) trips[each][name] = saved[each][name].slice();
+    }
+    const goers = trips[kind];
+    const [noPlace, noHome] = [
+      cut?.slice() ?? new Float32Array(size),
+      cut ?? new Float32Array(size),
+    ];
+    for (const at of net.feet) {
+      const over = lessThan0(goers.taken[at]! - places[at]!);
+      goers.taken[at]! -= over;
+      noPlace[at]! += over;
+      const before = goers.onFoot[at]! + goers.byCar[at]!;
+      goers.onFoot[at] = Math.min(goers.onFoot[at]!, crowd.onFoot[at]! * homes);
+      goers.byCar[at] = Math.min(goers.byCar[at]!, crowd.byCar[at]! * homes);
+      const after = goers.onFoot[at]! + goers.byCar[at]!;
+      noHome[at]! += before - after;
+      if (after < before)
+        for (const name of ["time", "metro", "bus", "ferry"] as const)
+          goers[name][at]! *= after / before;
+    }
+    const isSmall = tooMany + tooFew < rules.trips.unnoticed * crowd.people;
+    if (cut || !isQuick || !isSmall) {
+      release(net, rules, kind, goers, "homes", noPlace, crowd.people);
+      release(net, rules, kind, goers, "places", noHome, crowd.people);
+    }
+    if (cut) loseApart(net, limitOf(rules, kind), goers);
+    // What is left is a matter of rounding, of small losses, or of people nobody could find.
+    const [have, given] = [sum(goers.onFoot) + sum(goers.byCar), sum(goers.taken)];
+    const least = Math.min(have, given);
+    if (have > least) shrink(goers, least / have, OF_HOMES);
+    if (given > least) shrink(goers, least / given, ["taken"]);
+    if (Math.max(have, given) > least) shrink(goers, least / Math.max(have, given), ON_THE_WAY);
+  }
+  return trips;
+}
+
+/** Streets from which nothing they had can be reached any more, and jobs and Shops that nobody can come to. */
+function loseApart(net: Network, limit: number, goers: Goers) {
+  const { onFoot, byCar, taken } = goers;
+  const everyone = onFoot.map((n, at) => n + byCar[at]!);
+  const toPlace = timesTo(net, taken, NOBODY, limit, true);
+  const toPlaceOnFoot = timesTo(net, taken, NOBODY, limit, false);
+  const toHome = timesTo(net, everyone, NOBODY, limit, true);
+  for (const at of net.feet) {
+    if (toPlaceOnFoot[at] === FAR) onFoot[at] = 0;
+    if (toPlace[at] === FAR) byCar[at] = 0;
+    if (everyone[at]) goers.time[at]! *= (onFoot[at]! + byCar[at]!) / everyone[at]!;
+    if (!onFoot[at]) for (const kind of ["metro", "bus", "ferry"] as const) goers[kind][at] = 0;
+    if (toHome[at] === FAR) taken[at] = 0;
   }
 }
 
-/** Drivers among the people who would move in. The others look for work once they live there. */
-function newDrivers(city: City, rules: Rules, home: number, newPeople: number): number {
-  const people = sizeOf(city, rules, home);
-  const driving = (all: number) => all - withoutCar(city, rules, home, all);
-  return driving(people + newPeople) - driving(people);
-}
-
-/** Open jobs that the new people of a home can drive to in time, and how many of them it takes for the home to grow. */
-export function jobsFor(
-  city: City,
-  rules: Rules,
-  layout: Layout,
-  traffic: Traffic,
-  home: number,
-  newPeople: number,
-): { has: number; needs: number; routes: Route[] } {
-  const { net, streets } = layout;
-  const count = newDrivers(city, rules, home, newPeople);
-  const needs = Math.ceil(count * (1 - rules.growth.joblessGrow));
-  const street = streets.door[home]!;
-  if (!traffic.openJobs[street]) return { has: 0, needs, routes: [] };
-  const known = traffic.tooFew.get(street) ?? Infinity;
-  if (known < needs) return { has: known, needs, routes: [] };
-  const limit = Math.round(rules.trips.workMinutes * MINUTE);
-  const door = node(Layer.Foot, street);
-  const { routes, left } = seek(net, door, true, [
-    { places: traffic.openPlaces, count, limit },
-  ])[0]!;
-  if (left) traffic.tooFew.set(street, count - left);
-  return { has: count - left, needs, routes };
-}
-
-/** The new people of a home take their jobs at once. False, and nothing happens, if there are too few in reach. */
-export function hire(
-  city: City,
-  rules: Rules,
-  layout: Layout,
-  traffic: Traffic,
-  home: number,
-  newPeople: number,
-): boolean {
-  const { has, needs, routes } = jobsFor(city, rules, layout, traffic, home, newPeople);
-  if (has < needs) {
-    // Streets this near reach about the same jobs, so for this week one has asked for all of them.
-    const street = layout.streets.door[home]!;
-    const near = Math.round(rules.trips.sameJobs * MINUTE);
-    comersTo(layout.net, node(Layer.Car, street), true, near, Infinity, (at) => {
-      const { tooFew } = traffic;
-      if (layerOf(at) === Layer.Car) tooFew.set(at, Math.min(has, tooFew.get(at) ?? Infinity));
-      return 0;
+/** Where people stand whose way ends now, by place, or null if no way they use is gone. */
+function cutsOf(net: Network, rules: Rules, nodes: Int32Array, goers: Goers): Float32Array | null {
+  const cut = new Float32Array(net.nodeAt.length);
+  let isCut = false;
+  const { placeOf } = net;
+  nodes.forEach((at, n) => {
+    const place = placeOf[at] ?? -1;
+    const users = goers.boards[n]! + goers.shifts[n]! + goers.leaves[n]!;
+    if (place >= 0 && !(users > NOBODY && !hasStreet(net, place))) return;
+    const isRide = rideAt(at) !== null;
+    const people = place >= 0 ? users : goers.load[n]!;
+    if (people <= NOBODY) return;
+    isCut = true;
+    const tile = tileOf(at);
+    const near = [tile - 1, tile + 1, tile - WIDTH, tile + WIDTH].flatMap((next) => {
+      const found = next < 0 || next >= SIZE ? -1 : placeOf[node(layerOf(at), next)]!;
+      return found >= 0 ? [found] : [];
     });
-    return false;
-  }
-  const count = newDrivers(city, rules, home, newPeople);
-  travel(layout.net, routes, 1);
-  traffic.openPlaces.take(routes);
-  const key = tripKey(home, true);
-  const trip = city.work.get(key) ?? { count: 0, left: 0, routes: [] };
-  trip.count += count;
-  trip.left += count - has;
-  trip.routes.push(...routes);
-  city.work.set(key, trip);
-  return true;
-}
-
-/**
- * People who would come to work at the first Shop or workplace on a street, as far as `enough`: those without a job, those
- * who now take longer, and those who would move in for a job. Without this, such a lot opens, stays empty and closes, again and again.
- */
-export function wouldCome(
-  city: City,
-  rules: Rules,
-  { net, streets }: Layout,
-  traffic: Traffic,
-  street: number,
-  enough: number,
-  /** By node: people who would move in if there were a job for them. */
-  waiting: () => Map<number, number>,
-): number {
-  const known = traffic.comers.get(street);
-  if (known !== undefined) return known;
-  const trips = (traffic.wanting ??= tripsByStreet(city, streets));
-  const door = node(Layer.Foot, street);
-  // Before the search, because it searches too.
-  const movers = waiting();
-  let count = 0;
-  for (const hasCar of [true, false])
-    count += comersTo(
-      net,
-      door,
-      hasCar,
-      rules.trips.workMinutes * MINUTE,
-      enough - count,
-      (at, time) => {
-        let sum = hasCar ? (movers.get(at) ?? 0) : 0;
-        for (const { left, routes } of trips.get(tripKey(at, hasCar)) ?? []) {
-          sum += left;
-          for (const route of routes) if (route.time > time + MINUTE) sum += route.count;
-        }
-        return sum;
-      },
-    );
-  traffic.comers.set(street, count);
-  return count;
-}
-
-/**
- * Shoppers who live in reach of a street by car, for each Shops job in reach, with `more` jobs added. It also counts those
- * who shop elsewhere now. The first Shops of a city count on people who would move in for a job too, or both would wait for
- * each other.
- */
-export function shoppersNear(
-  rules: Rules,
-  { net }: Layout,
-  traffic: Traffic,
-  street: number,
-  more: number,
-  /** By node: people who would move in if there were a job for them. */
-  waiting?: () => Map<number, number>,
-): number {
-  let near = traffic.near.get(street);
-  if (!near) {
-    let [people, jobs] = [0, 0];
-    const later = traffic.shopJobs ? undefined : waiting?.();
-    const [door, limit] = [node(Layer.Foot, street), Math.round(rules.trips.shopMinutes * MINUTE)];
-    comersTo(net, door, true, limit, Infinity, (at) => {
-      if (layerOf(at) !== Layer.Foot) return 0;
-      people += traffic.livesAt[tileOf(at)]! + (later?.get(at) ?? 0);
-      jobs += traffic.countersAt[tileOf(at)]!;
-      return 0;
+    // They came from one side and went on to another, so homes and places are looked for from both.
+    if (place < 0)
+      for (const each of near) cut[each]! += (people * Math.min(2, near.length)) / near.length;
+    if (!isRide || users <= NOBODY) return;
+    // People of a stop that is gone are on the streets around it.
+    const streets: number[] = [];
+    around(tile, rules.transit.station.reach, (each) => {
+      const street = footOf(net, each);
+      if (street >= 0) streets.push(street);
     });
-    near = { shoppers: people * rules.trips.shoppers, jobs };
-    traffic.near.set(street, near);
-  }
-  const jobs = near.jobs + more;
-  return jobs ? near.shoppers / jobs : 0;
+    for (const each of streets) cut[each]! += users / streets.length;
+  });
+  return isCut ? cut : null;
+}
+function hasStreet({ first, links, nodeAt }: Network, place: number): boolean {
+  for (let e = first[place]!; e < first[place + 1]!; e += 2)
+    if (layerOf(nodeAt[links[e]!]!) === Layer.Foot) return true;
+  return false;
 }
 
-/** By the `tripKey` of the node where they start. */
-function tripsByStreet(city: City, streets: Layout["streets"]) {
-  const all = new Map<number, Trip[]>();
-  for (const [key, trip] of city.work) {
-    const hasCar = key % 2 === 0;
-    const at = tripKey(node(Layer.Foot, streets.door[key >> 1]!), hasCar);
-    const trips = all.get(at);
-    if (trips) trips.push(trip);
-    else all.set(at, [trip]);
-  }
-  return all;
+/** People who have no place yet. */
+const lookers = (living: Float32Array, goes: number, has: Float32Array) =>
+  living.map((n, at) => lessThan0(n * goes - has[at]!));
+
+/** Sends people out until hardly anybody of so many finds a place any more. */
+export function sendAll(
+  net: Network,
+  rules: Rules,
+  look: Look,
+  goers: Goers,
+  people: number,
+  sign: 1 | -1 = 1,
+) {
+  const { rounds, enough } = rules.trips;
+  const few = people * enough.part * Math.min(1, people / enough.people);
+  for (let round = 0; round < rounds; round++)
+    if (stream(net, rules, look, goers, sign) <= few) return;
 }
 
-/** What `wouldCome` and `shoppersNear` found so far. A week starts without it, so that what happens never depends on who asked before. */
-export function forgetComers(traffic: Traffic) {
-  traffic.wanting = undefined;
-  traffic.waiting = undefined;
-  traffic.comers = new Map();
-  traffic.near = new Map();
-  traffic.tooFew = new Map();
+/** A week of looking for work and Shops: everybody without, and a small part of all others, who give theirs up. */
+export function lookForWork(city: City, rules: Rules, layout: Layout) {
+  const { net } = layout;
+  const { lookAgain, news } = rules.trips;
+  const crowd = crowdOf(city, rules, layout);
+  const trips = settleTrips(layout.trips, net, rules, crowd, { isOwn: true, isQuick: true });
+  // In a new city everybody looks anyway.
+  trips.news = net.mark === trips.mark || !trips.mark ? trips.news * news.fades : 1;
+  trips.mark = net.mark;
+  const again = Math.min(1, lookAgain + trips.news * news.lookAgain);
+  for (const kind of KINDS) {
+    const goers = trips[kind];
+    shrink(goers, 1 - again);
+    const look = {
+      onFoot: lookers(crowd.onFoot, crowd.goes[kind], goers.onFoot),
+      byCar: lookers(crowd.byCar, crowd.goes[kind], goers.byCar),
+      room: lookers(crowd.size[kind], 1, goers.taken),
+      size: crowd.size[kind],
+      limit: limitOf(rules, kind),
+      full: fullOf(rules, again),
+    };
+    sendAll(net, rules, look, goers, crowd.people);
+  }
+  setLoads(net, trips);
+  layout.trips = city.trips = trips;
 }
 
 export interface Traffic {
+  crowd: Crowd;
   people: number;
   /** Jobs on the map and beyond it. */
   jobs: number;
@@ -440,26 +404,19 @@ export interface Traffic {
   jobless: Float32Array;
   shopless: Float32Array;
   /** By street: the part of the jobs at it that is taken, and shoppers for each Shops job. */
-  staffed: Float64Array;
-  /** By street: 1 where a driver can reach a job that is still open. */
-  openJobs: Uint8Array;
-  openPlaces: Places;
-  openShops: Places;
-  /** By street, where a search found fewer jobs than it wanted: how many. Jobs only get fewer while homes grow, so nobody looks again, and in `hire` the streets near it don't either. */
-  tooFew: Map<number, number>;
-  /** For `wouldCome`: the trips from each street, who waits for a job, and what it found. All are filled when somebody asks. */
-  wanting?: Map<number, Trip[]>;
-  waiting?: Map<number, number>;
-  comers: Map<number, number>;
-  /** For `shoppersNear`: the shoppers and Shops jobs in reach of a street. */
-  near: Map<number, { shoppers: number; jobs: number }>;
+  staffed: Float32Array;
+  shoppers: Float32Array;
   /** By street: all jobs, those in Shops, Works and farms, and those in Shops. */
-  jobsAt: Float64Array;
-  lotJobsAt: Float64Array;
-  countersAt: Float64Array;
-  /** By street: people who live at it. */
-  livesAt: Float64Array;
-  shoppers: Float64Array;
+  jobsAt: Float32Array;
+  lotJobsAt: Float32Array;
+  countersAt: Float32Array;
+  /** By place: what is still open, and people without. */
+  open: Record<Kind, Float32Array>;
+  looking: Record<Kind, { onFoot: Float32Array; byCar: Float32Array }>;
+  /** How many jobs and places in Shops are open. */
+  left: Record<Kind, number>;
+  /** By place: the time to the nearest open job by car, or `FAR`. */
+  toJob: Uint16Array;
   /** People a day by the way they go to work. Someone can use more than one. */
   riders: { train: number; bus: number; ferry: number };
   /** Everyone who pays a fare, to work and to Shops, and by the node of the stop where they get on first. */
@@ -471,120 +428,179 @@ export interface Traffic {
   shoplessPeople: number;
 }
 
-export function countTrips(city: City, rules: Rules, layout: Layout): Traffic {
-  const { streets } = layout;
-  const { jobs, lotJobs, counters, homes, people, shopJobs } = jobsByDoor(city, rules, layout);
-  const { work: openPlaces, shop: openShops } = roomOf(city, rules, layout);
+export function countTrips(
+  city: City,
+  rules: Rules,
+  layout: Layout,
+  crowd = crowdOf(city, rules, layout),
+): Traffic {
+  const { streets, net, trips } = layout;
+  const looking = (kind: Kind) => ({
+    onFoot: lookers(crowd.onFoot, crowd.goes[kind], trips[kind].onFoot),
+    byCar: lookers(crowd.byCar, crowd.goes[kind], trips[kind].byCar),
+  });
+  const open = {
+    work: lookers(crowd.size.work, 1, trips.work.taken),
+    shop: lookers(crowd.size.shop, 1, trips.shop.taken),
+  };
+  const all = { work: looking("work"), shop: looking("shop") };
+  const byTile = () => new Float32Array(SIZE);
+  const [walkers, shoppers] = [sum(crowd.onFoot), crowd.goes.shop];
+  const [walkersOut, shopWalkersOut] = [sum(all.work.onFoot), sum(all.shop.onFoot)];
   const traffic: Traffic = {
-    people,
-    jobs: jobs.reduce((sum, n) => sum + n, 0),
-    shopJobs,
-    minutes: new Float32Array(SIZE),
-    jobless: new Float32Array(SIZE),
-    shopless: new Float32Array(SIZE),
-    staffed: new Float64Array(SIZE),
-    openJobs: withinReach(
-      layout.net,
-      openPlaces,
-      Math.round(rules.trips.workMinutes * MINUTE),
-    ).slice(node(Layer.Foot, 0), node(Layer.Foot, SIZE)),
-    openPlaces,
-    openShops,
-    tooFew: new Map(),
-    comers: new Map(),
-    near: new Map(),
-    jobsAt: jobs,
-    lotJobsAt: lotJobs,
-    countersAt: counters,
-    livesAt: homes,
-    shoppers: new Float64Array(SIZE),
+    crowd,
+    people: crowd.people,
+    jobs: crowd.jobs,
+    shopJobs: crowd.shopJobs,
+    minutes: byTile(),
+    jobless: byTile(),
+    shopless: byTile(),
+    staffed: byTile(),
+    shoppers: byTile(),
+    jobsAt: byTile(),
+    lotJobsAt: byTile(),
+    countersAt: byTile(),
+    open,
+    looking: all,
+    left: { work: sum(open.work), shop: sum(open.shop) },
+    toJob: timesTo(net, open.work, 1, limitOf(rules, "work"), true),
     riders: { train: 0, bus: 0, ferry: 0 },
     fares: 0,
     boarded: new Map(),
-    withoutCar: { people: 0, jobless: 0, shoppers: 0, shopless: 0 },
-    joblessPeople: 0,
-    shoplessPeople: 0,
+    withoutCar: {
+      people: walkers,
+      jobless: walkersOut,
+      shoppers: walkers * shoppers,
+      shopless: shopWalkersOut,
+    },
+    joblessPeople: walkersOut + sum(all.work.byCar),
+    shoplessPeople: shopWalkersOut + sum(all.shop.byCar),
   };
   const { riders, boarded } = traffic;
-  const [firstRide, firstFoot] = [node(Layer.TrainAcross, 0), node(Layer.Foot, 0)];
-  /** One fare for the whole trip, also for those who change. Gives what they ride. */
-  const ride = (count: number, path: number[]) => {
-    const used = { metro: false, bus: false, ferry: false };
-    let stop = -1;
-    for (const at of path) {
-      // Most of a way is by car or on foot, and there are millions of these.
-      if (at < firstRide || (at >= firstFoot && at < firstFoot + SIZE)) continue;
-      if (stop < 0) stop = at;
-      used[rideAt(at)!] = true;
-    }
-    if (stop < 0) return used;
-    traffic.fares += count;
-    boarded.set(stop, (boarded.get(stop) ?? 0) + count);
-    return used;
+  const names = { metro: "train", bus: "bus", ferry: "ferry" } as const;
+  for (const at of net.rides) {
+    const { work, shop } = trips;
+    const stop = net.nodeAt[at]!;
+    riders[names[rideAt(stop)!]] += work.boards[at]! + work.shifts[at]!;
+    const paying = work.boards[at]! + shop.boards[at]!;
+    if (!paying) continue;
+    boarded.set(stop, paying);
+    traffic.fares += paying;
+  }
+  const without = (kind: Kind, at: number, walking: number, driving: number) => {
+    const part = (who: "onFoot" | "byCar") => {
+      const living = crowd[who][at]! * crowd.goes[kind];
+      return living ? Math.min(1, all[kind][who][at]! / living) : 0;
+    };
+    return (walking * part("onFoot") + driving * part("byCar")) / (walking + driving);
   };
   for (const i of streets.lots) {
-    if (city.use[i] !== Use.Homes || !city.level[i]) continue;
-    const living = sizeOf(city, rules, i);
-    let [working, time, buying, jobless] = [0, 0, 0, 0];
-    for (const hasCar of [true, false]) {
-      const key = tripKey(i, hasCar);
-      const work = city.work.get(key);
-      const shop = city.shop.get(key);
-      if (!hasCar && work) {
-        traffic.withoutCar.people += work.count;
-        traffic.withoutCar.jobless += work.left;
-      }
-      if (!hasCar && shop) {
-        traffic.withoutCar.shoppers += shop.count;
-        traffic.withoutCar.shopless += shop.left;
-      }
-      jobless += work?.left ?? 0;
-      for (const { count, path, time: long } of work?.routes ?? []) {
-        working += count;
-        time += count * long;
-        traffic.staffed[tileOf(path.at(-1)!)]! += count;
-        const { metro, bus, ferry } = ride(count, path);
-        if (metro) riders.train += count;
-        if (bus) riders.bus += count;
-        if (ferry) riders.ferry += count;
-      }
-      for (const { count, path } of shop?.routes ?? []) {
-        buying += count;
-        traffic.shoppers[tileOf(path.at(-1)!)]! += count;
-        ride(count, path);
-      }
-    }
-    const wantToBuy = shoppersOf(rules, living);
-    traffic.joblessPeople += jobless;
-    traffic.shoplessPeople += wantToBuy - buying;
-    traffic.minutes[i] = working ? time / working / MINUTE : rules.trips.workMinutes;
-    traffic.jobless[i] = jobless / living;
-    traffic.shopless[i] = wantToBuy ? 1 - buying / wantToBuy : 0;
+    const living = city.use[i] === Use.Homes ? sizeOf(city, rules, i) : 0;
+    if (!living) continue;
+    const at = footOf(net, streets.door[i]!);
+    const walking = withoutCar(city, rules, i, living);
+    const { onFoot, byCar, time } = trips.work;
+    const working = onFoot[at]! + byCar[at]!;
+    traffic.minutes[i] = working > NOBODY ? time[at]! / working / MINUTE : rules.trips.workMinutes;
+    traffic.jobless[i] = without("work", at, walking, living - walking);
+    traffic.shopless[i] = without("shop", at, walking, living - walking);
   }
-  for (let i = 0; i < SIZE; i++) {
-    if (jobs[i]) traffic.staffed[i]! /= jobs[i]!;
-    if (counters[i]) traffic.shoppers[i]! /= counters[i]!;
+  for (const at of net.feet) {
+    const street = tileOf(net.nodeAt[at]!);
+    const jobs = (traffic.jobsAt[street] = crowd.size.work[at]!);
+    const counters = (traffic.countersAt[street] = crowd.counters[at]!);
+    traffic.lotJobsAt[street] = crowd.lotJobs[at]!;
+    if (jobs) traffic.staffed[street] = Math.min(1, trips.work.taken[at]! / jobs);
+    if (counters) traffic.shoppers[street] = trips.shop.taken[at]! / counters;
   }
   return traffic;
+}
+
+/** True if drivers of a street can reach an open job. */
+export const isJobNear = ({ net }: Layout, { toJob }: Traffic, street: number) =>
+  toJob[footOf(net, street)]! < FAR;
+
+/** By place: the time by car to the nearest place with many open jobs, or `FAR`. */
+export const farFromJobs = (rules: Rules, { net }: Layout, { open }: Traffic) =>
+  timesTo(net, open.work, rules.growth.manyJobs, limitOf(rules, "work"), true);
+
+/**
+ * Which part of so many new drivers at each street would find a job that is open now, together with those who look
+ * already. It moves nobody.
+ */
+export function hire(
+  rules: Rules,
+  { net }: Layout,
+  { open, looking, crowd }: Traffic,
+  drivers: Float32Array,
+) {
+  const all = drivers.map((n, at) => n + looking.work.byCar[at]!);
+  const byCar = all.slice();
+  const goers = noGoers(drivers.length);
+  const look = {
+    onFoot: looking.work.onFoot.slice(),
+    byCar,
+    room: open.work.slice(),
+    size: crowd.size.work,
+    limit: limitOf(rules, "work"),
+    full: fullOf(rules, rules.trips.lookAgain),
+  };
+  sendAll(net, rules, look, goers, crowd.people);
+  return drivers.map((n, at) => (n ? 1 - byCar[at]! / all[at]! : 0));
+}
+
+/**
+ * Which part of the new jobs at each street would be taken, if these people came too and more of the others than usual
+ * looked for another job. It moves nobody.
+ */
+export function comersFor(
+  rules: Rules,
+  { net, trips }: Layout,
+  { open, looking, crowd }: Traffic,
+  jobs: Float32Array,
+  movers: Float32Array,
+) {
+  const { onFoot, byCar, taken } = trips.work;
+  const { wouldLook } = rules.trips;
+  const room = open.work.map((n, at) => n + jobs[at]! + taken[at]! * wouldLook);
+  const goers = noGoers(room.length);
+  const look = {
+    onFoot: looking.work.onFoot.map((n, at) => n + onFoot[at]! * wouldLook),
+    byCar: looking.work.byCar.map((n, at) => n + byCar[at]! * wouldLook + movers[at]!),
+    room,
+    size: crowd.size.work.map((n, at) => n + jobs[at]!),
+    limit: limitOf(rules, "work"),
+    full: fullOf(rules, wouldLook),
+  };
+  sendAll(net, rules, look, goers, crowd.people);
+  // All jobs of a street are alike, so its new ones get their part of all who come.
+  return jobs.map((n, at) => {
+    if (!n) return 0;
+    const others = open.work[at]! + taken[at]! * wouldLook;
+    return goers.taken[at]! / (n + others);
+  });
 }
 
 /** Why drivers find no work: no job is open, no way leads to one, or what makes the way too long. */
 export const WORK_PROBLEMS = ["noJobs", "noWay", "tooFar", "bridgeFull", "streetsFull"] as const;
 export type WorkProblem = (typeof WORK_PROBLEMS)[number];
 interface Reach {
-  byBridge: Uint8Array;
-  empty: Uint8Array;
-  ever: Uint8Array;
+  byBridge: Uint16Array;
+  empty: Uint16Array;
+  ever: Uint16Array;
 }
 // Three searches of the whole map, so they are made only when somebody asks, and kept as long as the traffic.
 const reaches = new WeakMap<Traffic, Reach>();
 function reachOf(city: City, rules: Rules, { net }: Layout, traffic: Traffic): Reach {
   let reach = reaches.get(traffic);
   if (reach) return reach;
-  const limit = Math.round(rules.trips.workMinutes * MINUTE);
+  const limit = limitOf(rules, "work");
   const look = (now: Uint16Array, most: number) =>
-    withinReach(withTimes(net, now), traffic.openPlaces, most);
-  const onBridge = (at: number) => isWater(city, tileOf(at)) && isRoad(city, tileOf(at));
+    timesTo(net, traffic.open.work, 1, most, true, now);
+  const onBridge = (at: number) => {
+    const tile = tileOf(net.nodeAt[at]!);
+    return isWater(city, tile) && isRoad(city, tile);
+  };
   reach = {
     // As if nobody else were on the bridges, or on any road.
     byBridge: look(
@@ -606,11 +622,11 @@ export function workProblemOf(
   traffic: Traffic,
   street: number,
 ): WorkProblem | null {
-  if (traffic.openPlaces.open <= 0) return "noJobs";
-  if (traffic.openJobs[street]) return null;
+  if (traffic.left.work < 1) return "noJobs";
+  if (isJobNear(layout, traffic, street)) return null;
   const { byBridge, empty, ever } = reachOf(city, rules, layout, traffic);
-  const door = node(Layer.Foot, street);
-  if (byBridge[door]) return "bridgeFull";
-  if (empty[door]) return "streetsFull";
-  return ever[door] ? "tooFar" : "noWay";
+  const door = footOf(layout.net, street);
+  if (byBridge[door]! < FAR) return "bridgeFull";
+  if (empty[door]! < FAR) return "streetsFull";
+  return ever[door]! < FAR ? "tooFar" : "noWay";
 }

@@ -1,12 +1,11 @@
 import type { Rules } from "../balance";
 import type { Action } from "./act";
-import { type City, density, SIZE, type Trip, Use, xOf, yOf } from "./city";
+import { type City, density, SIZE, Use, xOf, yOf } from "./city";
 import { isLot } from "./growth";
 import { type Plan, refuse } from "./plan";
 import { groupsOf } from "./sites";
 import { WEEKS_A_MONTH } from "./step";
-import { lookForWork, sizeOf } from "./trips";
-import { changed, layoutOf } from "./world";
+import { sizeOf } from "./trips";
 
 /** Bytes that describe one thing together, so they come back together. */
 const SURFACE = ["use", "kind", "level", "income", "natural", "office"];
@@ -26,7 +25,6 @@ interface List {
   before: unknown[];
   after: unknown[];
 }
-type Trips = Record<"work" | "shop", Map<number, Trip>>;
 /** What one action changed. */
 interface Entry {
   action: Action;
@@ -38,8 +36,6 @@ interface Entry {
   upkeep: number;
   patches: Patch[];
   lists: List[];
-  /** Trips that ended because of it. */
-  trips: Trips;
 }
 /** What undo takes back. */
 export interface Undoes {
@@ -79,9 +75,6 @@ export function watch(
   const { funds } = city;
   const arrays = new Map([...arraysOf(city)].map(([name, bytes]) => [name, bytes.slice()]));
   const lists = new Map([...listsOf(city)].map(([name, list]) => [name, [...list]]));
-  // The routes in a trip are replaced when one closes, never changed.
-  const copy = (trips: Map<number, Trip>) => new Map([...trips].map(([key, t]) => [key, { ...t }]));
-  const trips: Trips = { work: copy(city.work), shop: copy(city.shop) };
 
   return () => {
     const entry: Entry = {
@@ -92,7 +85,6 @@ export function watch(
       upkeep,
       patches: [],
       lists: [],
-      trips,
     };
     const differs = (name: string, now: Uint8Array) => {
       const was = arrays.get(name)!;
@@ -119,15 +111,9 @@ export function watch(
       if (!isSame(before, list)) entry.lists.push({ name, before, after: [...list] });
     }
     if (!entry.patches.length && !entry.lists.length) return;
-    for (const kind of ["work", "shop"] as const)
-      for (const [key, { routes }] of trips[kind])
-        if (city[kind].get(key)?.routes === routes) trips[kind].delete(key);
 
     const history = histories.get(city) ?? [];
     histories.set(city, history);
-    // People have found other ways since, so older trips only take up memory.
-    if (history.length && history.at(-1)!.week !== city.week)
-      for (const { trips } of history) for (const old of Object.values(trips)) old.clear();
     history.push(entry);
     while (history.length > rules.undo.most || history[0]!.week < city.week - rules.undo.weeks)
       history.shift();
@@ -184,8 +170,6 @@ export function planUndo(city: City, rules: Rules): Plan {
         now.splice(0, now.length, ...before);
       }
       if (weeks) return settleIn(city, rules, last);
-      for (const kind of ["work", "shop"] as const)
-        for (const [key, trip] of last.trips[kind]) city[kind].set(key, trip);
       // Adding and taking off a price can leave a tiny part of a cent.
       if (city.funds === last.funds[1] - (owed - last.price)) city.funds = last.funds[0];
     },
@@ -204,7 +188,4 @@ function settleIn(city: City, rules: Rules, { patches }: Entry) {
   // A farm is worked as a whole, and this may have put two parts together.
   for (const farm of groupsOf((i) => city.use[i] === Use.Farm))
     if (farm.some((i) => city.level[i])) for (const i of farm) city.level[i] = 1;
-  // People who are back, have less room or lost their job with this don't wait a week to look for work and Shops.
-  changed(city, "map");
-  lookForWork(city, rules, layoutOf(city), true);
 }

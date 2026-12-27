@@ -2,6 +2,7 @@ import { type City, SIZE, Stop, Use } from "./city";
 import { isLot, type Need, missingFor, totalsOf } from "./growth";
 import { putUpOf } from "./income";
 import { moneyByTile } from "./money";
+import { loadAt, roomAt } from "./network";
 import { supplyLayer } from "./supply";
 import { streetsNear } from "./transit";
 import { layoutOf, lifeOf, rulesOf } from "./world";
@@ -28,7 +29,7 @@ export function layers(city: City): Record<string, Float32Array> {
     landValue: city.value.slice(),
     crime: crime.slice(),
     pollution: pollution.slice(),
-    traffic: each((i) => (city.use[i] === Use.Road ? net.load[i]! / net.room[i]! : 0)),
+    traffic: each((i) => (city.use[i] === Use.Road ? loadAt(net, i) / roomAt(net, i) : 0)),
     homesWithoutShop: ofHomes(life.traffic.shopless),
     homesWithoutWork: ofHomes(life.traffic.jobless),
     // 1, 2 and 3 for low, middle and high.

@@ -1,4 +1,5 @@
 import { MAP, type RuleChanges } from "../balance";
+import type { Trips } from "./trips";
 
 export interface MapSize {
   width: number;
@@ -88,21 +89,6 @@ export interface Ferry {
   from: number;
   to: number;
 }
-/** People who go the same way to the same place. */
-export interface Route {
-  count: number;
-  /** As the network counts it (`MINUTE`), when they chose it. */
-  time: number;
-  /** Nodes of the network from the street at home to the street at the other end. See `network.ts`. */
-  path: number[];
-}
-export interface Trip {
-  count: number;
-  /** How many of them found nothing in reach. */
-  left: number;
-  routes: Route[];
-}
-
 /** Plain data: everything that is saved. Change it only through `act` and `step`. The arrays have one value a tile. */
 export interface City {
   name: string;
@@ -148,9 +134,8 @@ export interface City {
   stops: Uint8Array;
   buildings: Building[];
   ferries: Ferry[];
-  /** By home: see `tripKey`. */
-  work: Map<number, Trip>;
-  shop: Map<number, Trip>;
+  /** Who has work and Shops, and how they go there, as the last week left it. `Layout.trips` is what still holds on the map of now. */
+  trips: Trips;
 }
 
 export const xOf = (i: number) => i % WIDTH;
@@ -161,9 +146,6 @@ export const isWater = (city: City, i: number) => city.ground[i] === Ground.Wate
 export const roadKind = (city: City, i: number) => ROAD_KINDS[city.kind[i]! - 1]!;
 export const density = (city: City, i: number) => DENSITIES[city.kind[i]! - 1]!;
 export const incomeOf = (city: City, i: number): Income => INCOMES[(city.income[i] || 2) - 1]!;
-/** A home has two trips: of people with a car and of people without. */
-export const tripKey = (home: number, hasCar: boolean) => home * 2 + (hasCar ? 0 : 1);
-
 /** Calls `visit` for every tile within `reach` tiles across and down, with its distance on foot. */
 export function around(i: number, reach: number, visit: (tile: number, steps: number) => void) {
   const [x, y] = [xOf(i), yOf(i)];

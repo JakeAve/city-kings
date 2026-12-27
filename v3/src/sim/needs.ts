@@ -52,7 +52,7 @@ export function nextSize(
     jobless: (has, needs) =>
       `fewer than ${share(needs)} of its people without a job, and it is ${share(has, up)}`,
     jobs: (has, needs) =>
-      `${needs} open jobs within ${trips.workMinutes} minutes by car, and there are ${has}${problem ? `: ${FAR_JOBS[problem]}` : ""}`,
+      `${needs} open jobs within ${trips.workMinutes} minutes by car, and ${has} are left for new people${problem ? `: ${FAR_JOBS[problem]}` : ""}`,
     workers: (has, needs) =>
       isFirst && needs === growth.workersGrow
         ? `people who would come to work here for ${share(needs)} of its jobs, and there are enough for ${share(has)}`

@@ -153,7 +153,7 @@ test.each([
   ["noWay", 30, null, "avenue"],
   ["tooFar", 2, "road", "road"],
   ["bridgeFull", 34, "dirt", "avenue"],
-  ["streetsFull", 36, "highway", "unpainted"],
+  ["streetsFull", 32, "highway", "unpainted"],
 ] as const)("a badly joined bank says %s", (problem, west, bridge, leading) => {
   const city = banks(west, bridge, leading);
   expect(explain(city, tileAt(west, 52)).work!.problem).toBe(problem);
