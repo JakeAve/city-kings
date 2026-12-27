@@ -161,7 +161,7 @@ test("clearing what is above a subway leaves it and its stations", () => {
 });
 
 test("rail needs open land, and a subway goes under anything", () => {
-  const made = grown({ do: "park", from: [10, 45], to: [12, 45] });
+  const made = grown(...RAIL, MIDDLE, ...STATIONS, { do: "park", from: [10, 45], to: [12, 45] });
   const under = (y: number, kind: "rail" | "subway") =>
     quote(made, { do: "track", kind, from: [10, y], to: [20, y] });
   expect(report(made).jobs).toBeGreaterThan(0);

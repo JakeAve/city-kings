@@ -294,13 +294,16 @@ test("a farm that nobody works says what harvest farmers need", () => {
   expect(needs()).toMatch(/^Farmers need a harvest of 101%, and it is \d+%$/);
 });
 
-test("an empty lot waits when those on its street have no workers or shoppers", () => {
+test("an empty lot waits when nobody would come, or those on its street have no workers", () => {
   const city = newCity({ name: "Test", seed: 3, map: "empty" });
   build(city, [
     { do: "road", kind: "road", from: [20, 40], to: [20, 40] },
     { do: "zone", use: "shops", density: "light", from: [19, 41], to: [21, 41] },
   ]);
-  expect(explain(city, tileAt(21, 41)).lot!.needs).toContain("has all it needs");
+  // The first on a street asks who would come, and nobody lives here.
+  expect(explain(city, tileAt(21, 41)).lot!.needs).toBe(
+    "Level 1 needs people who would come to work here for 85% of its jobs, and there are enough for 0%",
+  );
   const later = unpack(pack(city));
   later.level[tileAt(19, 41)] = 1;
   expect(explain(later, tileAt(21, 41)).lot!.needs).toBe(
