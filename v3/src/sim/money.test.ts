@@ -252,6 +252,6 @@ test("an empty lot waits when those on its street have no workers or shoppers", 
   const later = unpack(pack(city));
   later.level[tileAt(19, 41)] = 1;
   expect(explain(later, tileAt(21, 41)).lot!.needs).toBe(
-    "Level 1 needs 85% of the jobs on its street taken, and it is 0%",
+    "Level 1 needs 50% of the jobs on its street taken, and it is 0%",
   );
 });

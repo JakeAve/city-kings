@@ -124,11 +124,13 @@ export function checksFor(
     const all = jobs + totals.farm + totals.otherJobs;
     below("demand", totals.homes, all * growth.peoplePerJob);
   } else {
-    // Nobody opens beside others who wait for workers or shoppers. On a street without any, the first one tries.
+    // An empty lot opens where it would last. On a street without others nobody knows, so it tries.
     if (level || traffic.jobsAt[door])
-      atLeast("workers", traffic.staffed[door]!, growth.workersGrow);
-    if (use === Use.Shops && (level || traffic.countersAt[door]))
-      atLeast("shoppers", traffic.shoppers[door]! + businesses.visitors[i]!, growth.shoppersGrow);
+      atLeast("workers", traffic.staffed[door]!, level ? growth.workersGrow : growth.workersLeave);
+    if (use === Use.Shops && (level || traffic.countersAt[door])) {
+      const shoppers = traffic.shoppers[door]! + businesses.visitors[i]!;
+      atLeast("shoppers", shoppers, level ? growth.shoppersGrow : growth.shoppersLeave);
+    }
     below("demand", jobs, totals.homes * growth.jobsPerPerson + growth.jobsAhead);
   }
   for (const [need, { makes, uses }] of [
