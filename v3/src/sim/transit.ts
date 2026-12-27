@@ -144,10 +144,8 @@ function linkTrack(city: City, rules: Rules, links: Links, i: number, board: Boa
   const sides = [left, right, above, below].filter(Boolean).length;
   // A tile alone is a line too, so that it can say why it carries nobody.
   if (!sides) links.rides.push([across, across]);
-  if ((left || right) && (above || below)) {
-    // A bend is one line. Where lines cross, people change at a station.
-    if (sides === 2) links.ride(across, down);
-  }
+  // A bend is one line. Where lines cross, people change at a station.
+  if ((left || right) && (above || below) && sides === 2) links.ride(across, down);
   if (!isStation) return;
   if (left || right) board(i, across, transit.boardTime);
   if (above || below) board(i, down, transit.boardTime);

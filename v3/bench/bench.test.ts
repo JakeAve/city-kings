@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { RULES } from "../src/sim/index";
+import { report, RULES, step } from "../src/sim/index";
 import { CITIES } from "./cities";
 import { grow, type Row, withTries } from "./grow";
 import { build } from "./pen";
@@ -25,6 +25,19 @@ test.each([
   expect(numbers.jobless).toBeLessThan(0.25);
   // A small loss can be tuning. The cities that should fail lose ten times as much.
   expect(numbers["budget.net"]).toBeGreaterThan(-people / 200);
+});
+
+test("a town with ferries alone grows like one with a bridge, for less, and best with both", () => {
+  const [none, ferry, bridge, both] = ["-none", "-ferry", "-bridge", ""].map((how) => {
+    const city = build(how, CITIES.find(({ id }) => id === `crossing${how}`)!.draw, 1);
+    const cost = 1e9 - city.funds;
+    for (let week = 0; week < 60; week++) step(city);
+    return { cost, people: report(city).people };
+  });
+  expect(ferry!.people).toBeGreaterThan(4 * none!.people);
+  expect(ferry!.people).toBeGreaterThan(bridge!.people / 2);
+  expect(both!.people).toBeGreaterThan(1.2 * Math.max(ferry!.people, bridge!.people));
+  expect(ferry!.cost - none!.cost).toBeLessThan((bridge!.cost - none!.cost) / 2);
 });
 
 test("a number can be tried by its path, and nothing else changes", () => {

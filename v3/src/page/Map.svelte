@@ -1,10 +1,10 @@
 <script lang="ts">
   import {
+    type Action,
     type At,
     type BuildingType,
     HEIGHT,
     inside,
-    layers,
     type Quote,
     quote,
     tileAt,
@@ -20,7 +20,7 @@
   let {
     game,
     tool,
-    layer,
+    heat,
     chosen = $bindable(),
     offer = $bindable(),
     ondone,
@@ -28,12 +28,12 @@
     game: Game;
     /** Null to look around: a click then chooses a tile. */
     tool: Tool | null;
-    /** A key of `layers`, or empty for the city itself. */
-    layer: string;
+    /** One value a tile to color the map by, or null for the city itself. */
+    heat: Float32Array | null;
     chosen: number | null;
     /** What the tool would cost where the pointer is. */
     offer: Quote | null;
-    ondone: (answer: Quote) => void;
+    ondone: (answer: Quote, action: Action) => void;
   } = $props();
 
   const [SMALLEST, BIGGEST] = [2, 48];
@@ -78,7 +78,7 @@
     const [a, b] = ends;
     const size =
       action.do === "build" ? withChanges(game.city.rules).buildings[action.type].size : 1;
-    return { from: a, to: [b[0] + size - 1, b[1] + size - 1], ok: answer.ok };
+    return { from: a, to: [b[0] + size - 1, b[1] + size - 1], ok: answer.ok || !!answer.asks };
   });
   /** The area of a station before it is built, and of the one that is chosen. */
   const circles = $derived.by((): Circle[] => {
@@ -101,7 +101,7 @@
   });
   const tiles = $derived.by(() => {
     void game.turn;
-    return paint(game.city, layer ? (layers(game.city)[layer] ?? null) : null);
+    return paint(game.city, heat);
   });
   $effect(() => {
     // The canvas has to be painted again when its size changes.
@@ -135,7 +135,7 @@
       ];
       if (!pan.moved && event.button === 0) chosen = inside(x, y) ? tileAt(x, y) : null;
       pan = null;
-    } else if (from && action) ondone(game.act(action));
+    } else if (from && action) ondone(game.act(action), action);
     from = null;
   }
   function cancel() {

@@ -12,6 +12,7 @@ import {
 } from "./city";
 import { type ClearWhat, type LotUse, planBuilding, planClear, planLots } from "./land";
 import { type Serves, servesOf } from "./lines";
+import { netIf } from "./money";
 import { free, type Plan, refuse } from "./plan";
 import { planPowerLine } from "./power";
 import { type Riders, ridersWith } from "./riders";
@@ -54,6 +55,8 @@ export interface Quote {
   upkeep: number;
   /** Why it isn't allowed. Null when it is. */
   why: string | null;
+  /** The city's money a month with this tax, fare or price, before anybody comes or leaves because of it. */
+  net?: number;
   /** Only one thing is missing: the player's choice of free rides or a fare. Do the action `fare`, then this one again. */
   asks?: "fare";
   /** For another fare: riders a day now, about how many there would be, and the fares they would pay a month. Only `quote` says it. */
@@ -128,35 +131,59 @@ function planFor(city: City, rules: Rules, action: Action): Plan {
   }
 }
 
-function read(city: City, { price, upkeep, why, fits, isStop }: Plan): Quote {
-  const short = why === null && price > 0 && price > city.funds;
-  const reason = short ? `It costs $${price} and the city has $${Math.floor(city.funds)}` : why;
-  const answer: Quote = { ok: reason === null, price, upkeep: upkeep / 12, why: reason };
+/**
+ * Below $0 the city owes money. It costs nothing extra and nobody leaves for it, but until it is paid back the city
+ * can't take on anything that costs. Taxes, fares, prices, clearing and undo stay free, so there is always a way out.
+ */
+function lackOfMoney({ funds }: City, { price, upkeep }: Plan, isUndo: boolean): string | null {
+  const costs = price > 0 || (upkeep > 0 && !isUndo);
+  if (funds < 0 && costs)
+    return `The city owes $${Math.ceil(-funds)}. It has to pay that back first`;
+  if (price <= 0 || price <= funds) return null;
+  return `It costs $${price} and the city has $${Math.floor(funds)}`;
+}
+
+/** What the city would earn a month with other taxes, fares or prices. */
+function netWith(city: City, action: Action): number | undefined {
+  const change =
+    action.do === "taxes"
+      ? { taxes: { ...city.taxes, ...action.rates } }
+      : action.do === "fare"
+        ? { fare: action.dollars }
+        : action.do === "price"
+          ? { prices: { ...city.prices, [action.business]: action.share } }
+          : null;
+  return change ? netIf(city, rulesOf(city), layoutOf(city), lifeOf(city), change) : undefined;
+}
+
+function read(city: City, action: Action, plan: Plan): Quote {
+  const { price, upkeep, fits } = plan;
+  let why = plan.why ?? lackOfMoney(city, plan, action.do === "undo");
+  const asks = why === null && plan.isStop && city.fare === null;
+  if (asks) why = "First choose if rides are free or have a fare";
+  const answer: Quote = { ok: why === null, price, upkeep: upkeep / 12, why };
+  if (asks) answer.asks = "fare";
   if (fits) answer.fits = fits;
-  if (!answer.ok || !isStop || city.fare !== null) return answer;
-  return {
-    ...answer,
-    ok: false,
-    why: "First choose if rides are free or have a fare",
-    asks: "fare",
-  };
+  const net = why === null ? netWith(city, action) : undefined;
+  if (net !== undefined) answer.net = net;
+  return answer;
 }
 
 /** What an action would cost, and why it isn't allowed. Changes nothing. */
 export function quote(city: City, action: Action): Quote {
   const rules = rulesOf(city);
-  const answer = read(city, planFor(city, rules, action));
-  if ((action.do === "station" || action.do === "busStop") && answer.ok)
-    answer.serves = servesOf(
-      city,
-      rules,
-      layoutOf(city),
-      action.do === "station" ? "metro" : "bus",
-      tileAt(...action.at),
-    );
+  const answer = read(city, action, planFor(city, rules, action));
+  if ((action.do === "station" || action.do === "busStop") && answer.ok) {
+    const kind = action.do === "station" ? "metro" : "bus";
+    answer.serves = servesOf(city, rules, layoutOf(city), kind, tileAt(...action.at));
+  }
   if (action.do === "fare" && answer.ok) {
     const riders = ridersWith(city, rules, layoutOf(city), lifeOf(city), action.dollars);
-    if (riders) answer.riders = riders;
+    // `net` is with all of today's riders, and some of them would stop.
+    if (riders) {
+      const net = answer.net! + riders.fares - ((riders.now / 1000) * action.dollars) / 12;
+      answer.riders = { ...riders, net };
+    }
   }
   return answer;
 }
@@ -165,14 +192,14 @@ export function quote(city: City, action: Action): Quote {
 export function act(city: City, action: Action): Quote {
   const rules = rulesOf(city);
   const plan = planFor(city, rules, action);
-  const answer = read(city, plan);
+  const answer = read(city, action, plan);
   if (!answer.ok) return answer;
   const remember = action.do === "undo" ? null : watch(city, plan, rules);
   city.funds -= plan.price;
   plan.apply();
   changed(city, action.do === "taxes" || action.do === "price" ? "people" : "map");
   // These can close routes. People must notice at once, or it would matter when somebody next looks at the city.
-  if (city.work.size && ["road", "track", "clear", "rules", "undo"].includes(action.do))
+  if (city.work.size && ["road", "track", "bus", "clear", "rules", "undo"].includes(action.do))
     layoutOf(city);
   remember?.();
   return answer;

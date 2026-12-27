@@ -8,8 +8,9 @@ import type { Layout, Life } from "./world";
 export interface Riders {
   now: number;
   later: number;
-  /** Dollars a month. */
+  /** Dollars a month: the fares they would pay, and the whole city's money with them. */
   fares: number;
+  net: number;
 }
 
 /** The same network, where getting on and off feels this much longer. */
@@ -28,7 +29,7 @@ export function ridersWith(
   layout: Layout,
   { traffic }: Life,
   fare: number,
-): Riders | null {
+): Omit<Riders, "net"> | null {
   const { net, streets } = layout;
   const more = fareTime(rules, fare) - fareTime(rules, city.fare);
   const homes = streets.lots.filter((i) => city.use[i] === Use.Homes && city.level[i]);

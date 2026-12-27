@@ -102,6 +102,27 @@ function runsAlong(city: City, street: number, behind: number, beyond: number, b
   return !comes && !isMet && nextTo(street, side).some((each) => isStreet(city, each));
 }
 
+/**
+ * Straight streets: tiles in a row that are the same kind. A crossing belongs to the longer one, so that every tile is
+ * in one street. Gives the street of a tile, as one of its own tiles or below 0 for one that runs down.
+ */
+export function streetsBy(kindAt: (i: number) => number): (i: number) => number {
+  const longest = (i: number, by: number, most: number) => {
+    const kind = kindAt(i);
+    let [from, to] = [i, i];
+    const row = by === 1 ? Math.floor(i / WIDTH) : 0;
+    const isIn = (at: number) =>
+      at >= 0 && at < most && (by !== 1 || Math.floor(at / WIDTH) === row) && kindAt(at) === kind;
+    while (isIn(from - by)) from -= by;
+    while (isIn(to + by)) to += by;
+    return { from, length: (to - from) / by };
+  };
+  return (i) => {
+    const [across, down] = [longest(i, 1, SIZE), longest(i, WIDTH, SIZE)];
+    return across.length >= down.length ? across.from : -1 - down.from;
+  };
+}
+
 export function linkRoads(city: City, rules: Rules, links: Links) {
   for (let i = 0; i < SIZE; i++) {
     if (!isRoad(city, i)) continue;

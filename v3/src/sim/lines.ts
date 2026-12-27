@@ -220,14 +220,17 @@ export function linesOf(city: City, rules: Rules, layout: Layout, { traffic }: L
 
 /** The nodes of one kind on a tile. */
 const nodesAt = (kind: Ride, i: number) => RIDES[kind].map((layer) => node(layer, i));
-/** The lines of one kind on a tile. A ferry is also on the water it sails over. */
-function linesAt(city: City, { lines, lineAt }: Lines, kind: Ride, i: number): Line[] {
+/** The lines of one kind on a tile, and the first pays for it. A ferry is also on the water it sails over. */
+export function linesAt(city: City, { lines, lineAt }: Lines, kind: Ride, i: number): Line[] {
   const nodes =
     kind === "ferry"
       ? city.ferries.filter((each) => ferryTiles(each).includes(i)).map((each) => docksOf(each)[0])
       : nodesAt(kind, i);
   const all = new Set(nodes.map((at) => lineAt[at]!));
-  return [...all].filter((line) => line !== NONE).map((line) => lines[line]!);
+  return [...all]
+    .filter((line) => line !== NONE)
+    .sort((a, b) => a - b)
+    .map((line) => lines[line]!);
 }
 const usersAt = ({ users }: Lines, kind: Ride, i: number) =>
   nodesAt(kind, i).reduce((sum, at) => sum + users[at]!, 0);

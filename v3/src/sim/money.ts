@@ -1,24 +1,43 @@
 import type { Rules } from "../balance";
-import { type Business, type City, incomeOf, type Income, SIZE, Use } from "./city";
+import { runBusinesses, venuesOf } from "./business";
+import {
+  type Building,
+  type Business,
+  type City,
+  type Ferry,
+  incomeOf,
+  INCOMES,
+  roadKind,
+  SIZE,
+  tileAt,
+  Use,
+  xOf,
+  yOf,
+} from "./city";
+import { plotOf } from "./land";
+import { linesAt, linesOf } from "./lines";
+import { tileOf } from "./network";
 import { lineUpkeep } from "./power";
 import { fieldOn, fieldUpkeep } from "./plan";
-import { roadUpkeep } from "./roads";
-import { busUpkeep, ferryUpkeep, trackUpkeep } from "./transit";
+import { isRoad, roadUpkeep, streetsBy } from "./roads";
+import { groupsOf, type Site, zoneOf } from "./sites";
+import { busUpkeep, docksOf, ferryUpkeep, trackUpkeep } from "./transit";
 import { sizeOf } from "./trips";
-import type { Layout, Life } from "./world";
-import { isRoad } from "./roads";
+import { type Layout, layoutOf, type Life, lifeOf, rulesOf } from "./world";
 
+const BRINGS = [
+  ...INCOMES,
+  ...(["shops", "works", "farms", "fares"] as const),
+  ...(["stadium", "runway", "pier", "businessJobs"] as const),
+];
+const COSTS = [
+  ...(["roads", "metro", "buses", "ferries", "power", "water"] as const),
+  ...(["policeAndFire", "parks", "businesses", "farms"] as const),
+];
 /** Dollars a month. */
 export interface Budget {
-  brings: Record<
-    Income | "shops" | "works" | "farms" | "fares" | Business | "businessJobs",
-    number
-  >;
-  costs: Record<
-    | ("roads" | "metro" | "buses" | "ferries" | "power" | "water")
-    | ("policeAndFire" | "parks" | "businesses" | "farms"),
-    number
-  >;
+  brings: Record<(typeof BRINGS)[number], number>;
+  costs: Record<(typeof COSTS)[number], number>;
   net: number;
 }
 
@@ -56,13 +75,6 @@ export const jobTax = (
 export const ticket = (city: City, rules: Rules, business: Business) =>
   (rules.business[business].most * city.prices[business]) / 1000;
 
-/** Upkeep of what is on this tile, without buildings and ferries, in dollars a year. */
-export function tileUpkeep(city: City, rules: Rules, i: number): number {
-  let cost = trackUpkeep(city, rules, i) + busUpkeep(city, rules, i) + lineUpkeep(city, rules, i);
-  if (isRoad(city, i)) cost += roadUpkeep(city, rules, i);
-  return cost + fieldUpkeep(city, rules, i);
-}
-
 const LINES = {
   farm: "farms",
   park: "parks",
@@ -76,61 +88,221 @@ function costOf(type: string): keyof Budget["costs"] {
   return "power";
 }
 
-/** What the city earns and spends a month, as it is now. */
-export function budgetOf(city: City, rules: Rules, layout: Layout, life: Life): Budget {
-  const brings: Budget["brings"] = {
-    low: 0,
-    middle: 0,
-    high: 0,
-    shops: 0,
-    works: 0,
-    farms: 0,
-    fares: (life.traffic.fares / 1000) * (city.fare ?? 0),
-    stadium: 0,
-    runway: 0,
-    pier: 0,
-    businessJobs: 0,
+export type Side = "brings" | "costs";
+export type BudgetLine = keyof Budget["brings"] | keyof Budget["costs"];
+/** One dollar has one owner: this thing on the map. */
+export interface Entry {
+  side: Side;
+  line: BudgetLine;
+  /** Where it stands. The top left tile of a building, and any tile of a site. */
+  tile: number;
+  /** Dollars a year. */
+  dollars: number;
+  /** What it belongs to, if that is more than this tile. */
+  of?: Building | Site | Ferry;
+}
+
+/** Every dollar of the budget with its owner. The budget, a tile and an opened line all come from this list. */
+export function ledgerOf(city: City, rules: Rules, layout: Layout, life: Life): Entry[] {
+  const entries: Entry[] = [];
+  const add = (side: Side, line: BudgetLine, tile: number, dollars: number, of?: Entry["of"]) => {
+    if (dollars)
+      entries.push(of ? { side, line, tile, dollars, of } : { side, line, tile, dollars });
   };
-  const costs: Budget["costs"] = {
-    roads: 0,
-    metro: 0,
-    buses: 0,
-    ferries: 0,
-    power: 0,
-    water: 0,
-    policeAndFire: 0,
-    parks: 0,
-    businesses: 0,
-    farms: 0,
-  };
+  const LOTS = { [Use.Shops]: "shops", [Use.Works]: "works", [Use.Farm]: "farms" } as const;
   for (const i of layout.streets.lots) {
-    const tax = taxFrom(city, rules, layout, life, i);
-    if (city.use[i] === Use.Homes) brings[incomeOf(city, i)] += tax;
-    else if (city.use[i] === Use.Shops) brings.shops += tax;
-    else if (city.use[i] === Use.Works) brings.works += tax;
-    else brings.farms += tax;
+    const line = LOTS[city.use[i] as keyof typeof LOTS] ?? incomeOf(city, i);
+    add("brings", line, i, taxFrom(city, rules, layout, life, i));
   }
-  for (const business of ["stadium", "runway", "pier"] as const)
-    brings[business] = life.businesses.trade[business].served * ticket(city, rules, business);
-  for (const firm of layout.firms)
-    if (firm.business) brings.businessJobs += jobTax(city, rules, life, firm);
+  for (const [stop, people] of life.traffic.boarded)
+    add("brings", "fares", tileOf(stop), (people / 1000) * (city.fare ?? 0));
+  for (const { of, tile, business, serves } of venuesOf(city, rules, layout)) {
+    const { served, can } = life.businesses.trade[business];
+    if (can)
+      add("brings", business, tile, ((served * serves) / can) * ticket(city, rules, business), of);
+  }
+  for (const firm of layout.firms) {
+    const { building, site } = firm;
+    const tile = building ? tileAt(building.x, building.y) : site?.tiles[0];
+    if (tile !== undefined)
+      add("brings", "businessJobs", tile, jobTax(city, rules, life, firm), building ?? site);
+  }
 
   for (let i = 0; i < SIZE; i++) {
-    if (isRoad(city, i)) costs.roads += roadUpkeep(city, rules, i);
+    if (isRoad(city, i)) add("costs", "roads", i, roadUpkeep(city, rules, i));
     const field = fieldOn(city, i);
-    if (field) costs[LINES[field]] += fieldUpkeep(city, rules, i);
-    costs.metro += trackUpkeep(city, rules, i);
-    costs.buses += busUpkeep(city, rules, i);
-    costs.power += lineUpkeep(city, rules, i);
+    if (field && !zoneOf(city.use[i])) add("costs", LINES[field], i, fieldUpkeep(city, rules, i));
+    add("costs", "metro", i, trackUpkeep(city, rules, i));
+    add("costs", "buses", i, busUpkeep(city, rules, i));
+    add("costs", "power", i, lineUpkeep(city, rules, i));
   }
-  for (const ferry of city.ferries) costs.ferries += ferryUpkeep(rules, ferry);
-  for (const { type } of city.buildings) costs[costOf(type)] += rules.buildings[type].upkeep;
+  for (const site of layout.sites) {
+    const upkeep = rules.land[site.zone].upkeep * site.tiles.length;
+    add("costs", LINES[site.zone], site.tiles[0]!, upkeep, site);
+  }
+  for (const ferry of city.ferries)
+    for (const dock of [ferry.from, ferry.to])
+      add("costs", "ferries", dock, ferryUpkeep(rules, ferry) / 2, ferry);
+  for (const building of city.buildings) {
+    const { type, x, y } = building;
+    add("costs", costOf(type), tileAt(x, y), rules.buildings[type].upkeep, building);
+  }
+  return entries;
+}
 
-  const perMonth = (lines: Record<string, number>) => {
-    let sum = 0;
-    for (const key in lines) sum += lines[key]! /= 12;
-    return sum;
+// Whoever looks at many tiles in a row gets the same list. Any change to the city makes a new `Life`.
+const kept = new WeakMap<Life, Entry[]>();
+function ledgerNow(city: City): Entry[] {
+  const life = lifeOf(city);
+  let entries = kept.get(life);
+  if (!entries) kept.set(life, (entries = ledgerOf(city, rulesOf(city), layoutOf(city), life)));
+  return entries;
+}
+
+/** Dollars a month of a tile, or of a whole building. What a site brings and costs is shared out over its tiles. */
+export function dollarsAt(city: City, tile: number, of?: Building | Site) {
+  const sum = { brings: 0, costs: 0 };
+  const share = of && "zone" in of ? of.tiles.length : 1;
+  for (const each of ledgerNow(city)) {
+    const isWhole = each.of && !("from" in each.of);
+    if (isWhole ? each.of === of : each.tile === tile)
+      sum[each.side] += each.dollars / 12 / (isWhole ? share : 1);
+  }
+  return sum;
+}
+
+/** What every tile brings and costs a month, for the map. */
+export function moneyByTile(city: City): Record<Side, Float32Array> {
+  const all = { brings: new Float32Array(SIZE), costs: new Float32Array(SIZE) };
+  for (const { side, tile, dollars, of } of ledgerNow(city)) {
+    const tiles =
+      !of || "from" in of ? [tile] : "zone" in of ? of.tiles : plotOf(rulesOf(city), of);
+    for (const i of tiles) all[side][i]! += dollars / 12 / tiles.length;
+  }
+  return all;
+}
+
+/** What the city earns and spends a month, as it is now. */
+export function budgetOf(city: City, rules: Rules, layout: Layout, life: Life): Budget {
+  const lines = <Name extends string>(names: readonly Name[]) =>
+    Object.fromEntries(names.map((name) => [name, 0])) as Record<Name, number>;
+  const brings: Budget["brings"] = lines(BRINGS);
+  const costs: Budget["costs"] = lines(COSTS);
+  for (const { side, line, dollars } of ledgerOf(city, rules, layout, life))
+    ((side === "brings" ? brings : costs) as Record<BudgetLine, number>)[line] += dollars / 12;
+  const sum = (all: Record<string, number>) => Object.values(all).reduce((a, b) => a + b, 0);
+  return { brings, costs, net: sum(brings) - sum(costs) };
+}
+
+/** The money a month if taxes, the fare or prices were these. People who would come or leave because of it aren't in it. */
+export function netIf(
+  city: City,
+  rules: Rules,
+  layout: Layout,
+  life: Life,
+  change: Partial<Pick<City, "taxes" | "fare" | "prices">>,
+): number {
+  const tried = { ...city, ...change };
+  const businesses = runBusinesses(tried, rules, layout, life.traffic);
+  return budgetOf(tried, rules, layout, { ...life, businesses }).net;
+}
+
+/** The books of one stadium, airport or seaport, in dollars a month. */
+export interface Books {
+  visitors: number;
+  jobTax: number;
+  upkeep: number;
+  /** Visitors and tax, less upkeep. */
+  net: number;
+  /** What this one adds: 0.1 is 10%. */
+  boost: { homes: number; shops: number; works: number };
+  /** The part of the tax on Shops, Works and farms that comes from the boost. They pay it, so it is not in `net`. */
+  moreTax: number;
+}
+export function booksOf(
+  city: City,
+  rules: Rules,
+  layout: Layout,
+  life: Life,
+  of: Building | Site,
+): Books | undefined {
+  const venue = venuesOf(city, rules, layout).find((each) => each.of === of);
+  if (!venue) return undefined;
+  const { business, serves } = venue;
+  const { trade, boost: all } = life.businesses;
+  const { served, wants, can } = trade[business];
+  const share = wants && can ? (served / wants) * (serves / can) : 0;
+  const most = rules.business[business].boost;
+  const boost = {
+    homes: most.homes * share,
+    shops: most.shops * share,
+    works: most.works * share,
   };
-  const net = perMonth(brings) - perMonth(costs);
-  return { brings, costs, net };
+  const books: Books = { visitors: 0, jobTax: 0, upkeep: 0, net: 0, boost, moreTax: 0 };
+  for (const each of ledgerNow(city)) {
+    const dollars = each.dollars / 12;
+    if (each.line === "shops") books.moreTax += (dollars * boost.shops) / (1 + all.shops);
+    if (each.side === "brings" && (each.line === "works" || each.line === "farms"))
+      books.moreTax += (dollars * boost.works) / (1 + all.works);
+    if (each.of !== of) continue;
+    if (each.side === "costs") books.upkeep += dollars;
+    else books[each.line === "businessJobs" ? "jobTax" : "visitors"] += dollars;
+  }
+  books.net = books.visitors + books.jobTax - books.upkeep;
+  return books;
+}
+
+/** Something to look at on the map, for one line of the budget. */
+export interface Thing {
+  name: string;
+  x: number;
+  y: number;
+  tiles: number;
+  /** A month. */
+  dollars: number;
+}
+/** What a line of the budget is made of, dearest first. */
+export function opened(city: City, side: Side, line: BudgetLine): Thing[] {
+  const street = streetsBy((i) => (isRoad(city, i) ? city.kind[i]! : 0));
+  const all = linesOf(city, rulesOf(city), layoutOf(city), lifeOf(city));
+  const powerLine = streetsBy((i) => city.powerLine[i]!);
+  const park = new Map<number, number[]>();
+  for (const use of [Use.Park, Use.Farm])
+    for (const group of groupsOf((i) => city.use[i] === use))
+      for (const i of group) park.set(i, group);
+
+  /** What the dollar is grouped by, and what that is called. */
+  const ownerOf = ({ tile, of }: Entry): [owner: unknown, name: string] => {
+    if (of && "type" in of) return [of, of.type];
+    if (of && "zone" in of) return [of, of.zone];
+    if (of) return [of, all.lines[all.lineAt[docksOf(of)[0]]!]!.name];
+    if (line === "power") return [powerLine(tile), "power line"];
+    if (line === "fares") return [tile, "stop"];
+    if (line === "roads") return [street(tile), roadKind(city, tile)];
+    if (line === "metro" || line === "buses") {
+      const [first] = linesAt(city, all, line === "metro" ? "metro" : "bus", tile);
+      return [first, first!.name];
+    }
+    if (line === "parks" || line === "farms")
+      return [park.get(tile), line === "parks" ? "park" : "farm"];
+    return [tile, `level ${city.level[tile]}`];
+  };
+  const things = new Map<unknown, Thing>();
+  for (const entry of ledgerNow(city)) {
+    if (entry.side !== side || entry.line !== line) continue;
+    const [owner, name] = ownerOf(entry);
+    const thing = things.get(owner) ?? {
+      name,
+      x: xOf(entry.tile),
+      y: yOf(entry.tile),
+      tiles: 0,
+      dollars: 0,
+    };
+    const { of } = entry;
+    thing.tiles +=
+      !of || "from" in of ? 1 : "zone" in of ? of.tiles.length : plotOf(rulesOf(city), of).length;
+    thing.dollars += entry.dollars / 12;
+    things.set(owner, thing);
+  }
+  return [...things.values()].sort((a, b) => b.dollars - a.dollars);
 }
