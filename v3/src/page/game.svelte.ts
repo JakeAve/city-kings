@@ -1,3 +1,4 @@
+import { untrack } from "svelte";
 import { type Action, type Part, type Quote, type Report, useMap, WEEKS_A_MONTH } from "../sim";
 import { addCity, download, type Folder, mayWrite, type OpenCity, reason } from "../save/store";
 import type { Answer, Asked, FromHost, Look, Packed, Seen, Shown, ToHost } from "./host";
@@ -147,8 +148,11 @@ export class Game {
   ): { readonly now: Seen[See] | null } {
     const id = this.#ids++;
     let now = $state.raw<Seen[See] | null>(null);
+    // Much of what a question reads is new with every report. It is a new question only when it says something else.
+    const words = $derived(JSON.stringify(ask()));
     $effect(() => {
-      const look = ask();
+      words;
+      const look = untrack(ask);
       if (!look || !mayStay) now = null;
       const mark = this.#ids++;
       this.#looks.set(id, { mark, set: (seen) => (now = seen as Seen[See]) });
