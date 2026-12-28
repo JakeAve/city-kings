@@ -99,6 +99,11 @@ test("quiet districts take turns, and one where the player builds is counted eve
   expect(next.weeks.filter((n) => n).length).toBeLessThan(4);
 });
 
+test("a city that goes over a line is not counted anew at once, so what changes comes over some weeks", () => {
+  const { weeks } = dueIn(town(2, 4));
+  expect(weeks.filter((n) => n)).toEqual([1]);
+});
+
 test("undo in the same week leaves nothing of an action, also not in the turns", () => {
   const city = town(2, 60);
   const before = pack(city);

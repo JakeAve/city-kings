@@ -98,14 +98,14 @@ function areaOf(rules: Rules, district: number): Area {
   );
 }
 
-/** Everything has a turn in the week after a city goes over the first line, and it counts for that week alone. */
+/** Every district was counted last week, and waits for its turn. So what a new level changes comes over some weeks. */
 function newTurns(city: City, rules: Rules): Turns {
   const each = (n: number) => Array.from({ length: countOf(rules) }, () => n);
   return {
     last: each(city.week - 1),
     touched: each(0),
     changed: each(0),
-    busy: each(1),
+    busy: each(0),
     harvest: {},
     waits: new Uint8Array(city.use.length),
   };

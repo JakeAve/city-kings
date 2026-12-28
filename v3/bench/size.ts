@@ -114,7 +114,8 @@ if (node.argv[1]?.endsWith("size.ts")) {
   for (const text of sizes.split(",")) {
     const [width, height] = text.split("x").map(Number) as [number, number];
     const city = wide({ width: Math.min(width, played), height: Math.min(height, played) });
-    const [grown, measured] = [Number(weeks.split("=")[1]), 20];
+    // A big city does in 8 weeks what a small one does in each.
+    const [grown, measured] = [Number(weeks.split("=")[1]), 24];
     for (let week = 0; week < grown; week++) step(city);
     const full = width > played || height > played ? mirrored(city, { width, height }) : city;
     measure(text, full, measured);
@@ -126,9 +127,12 @@ function measure(text: string, city: City, measured: number) {
     act(city, { do: "rules", changes: {} });
     for (let week = 0; week < measured; week++) step(city);
     const before = { ...streams };
-    const start = performance.now();
-    for (let week = 0; week < measured; week++) step(city);
-    const ms = (performance.now() - start) / measured;
+    const times = Array.from({ length: measured }, () => {
+      const start = performance.now();
+      step(city);
+      return performance.now() - start;
+    });
+    const ms = times.reduce((a, b) => a + b) / measured;
     const [calls, rounds] = (["calls", "rounds"] as const).map((name) =>
       ((streams[name] - before[name]) / measured).toFixed(1),
     );
@@ -137,13 +141,13 @@ function measure(text: string, city: City, measured: number) {
     const at = freeTile(city);
     act(city, { do: "road", kind: "road", from: at, to: at });
     step(city);
-    const road = performance.now() - from - ms;
+    const road = performance.now() - from - times[0]!;
     const { people } = report(city);
     const { heapUsed, arrayBuffers } = node.memoryUsage();
     const file = pack(city).length / 1e6;
     const mb = (heapUsed + arrayBuffers) / 1e6;
     console.log(
-      `${text}: ${people.toLocaleString("en-US")} people, ${ms.toFixed(0)} ms a week, ${road.toFixed(0)} ms more after a road, ${mb.toFixed(0)} MB, file ${file.toFixed(1)} MB`,
+      `${text}: ${people.toLocaleString("en-US")} people, ${ms.toFixed(0)} ms a week and ${Math.max(...times).toFixed(0)} at most, ${road.toFixed(0)} ms more after a road, ${mb.toFixed(0)} MB, file ${file.toFixed(1)} MB`,
     );
     console.log(
       `  level ${city.counting}: ${all} places, people stream over ${streamed}, ${calls} times a week in ${rounds} rounds`,
