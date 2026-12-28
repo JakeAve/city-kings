@@ -2,6 +2,7 @@
 
 import {
   BRICK,
+  COPPER,
   COPPERDARK,
   DARKBRICK,
   type Designs,
@@ -15,7 +16,20 @@ import {
   TINROOF,
 } from "../lot";
 import { balconies, block, H, hipped, tank, wing } from "./homes";
-import { BRONZE, CREAM, crown, DECO, DECO2, GREEN, kit, RED, SLAB, STEEL } from "./shops";
+import { CREAM, crown, DECO, DECO2, GREEN, kit, RED, SLAB, STEEL } from "./shops";
+import {
+  BRIGHT,
+  centred,
+  COPPERLIT,
+  copperCrown,
+  floodlit,
+  halo,
+  pinnacles,
+  ribs,
+  roofLight,
+  shaft,
+  TOPLAMP,
+} from "./stone";
 import { EMBER, RUST, SOOT, yard } from "./works";
 
 const WARM = "#ffd27a";
@@ -68,9 +82,12 @@ const HOMES2: Designs = {
     flat(0.85, 1.7, 0.3, 0.3, "walk");
     const base = block(add, 0.1, 0.15, 1.8, 1.55, 3, STONE);
     for (const x of [0.18, 1.12]) {
-      let z = block(add, x, 0.3, 0.7, 0.8, 13, LIMESTONE, base, STONE);
-      z = block(add, x + 0.1, 0.4, 0.5, 0.6, 5, LIMESTONE, z, STONE);
-      add(x + 0.2, 0.55, 0.3, 0.3, z, z + 0.3, COPPERDARK, { hip: true });
+      const low = block(add, x, 0.3, 0.7, 0.8, 13, LIMESTONE, base, STONE);
+      ribs(add, x, 0.3, 0.7, 0.8, base, low, { color: LIMESTONE, per: 6, rib: 0.022 });
+      const z = block(floodlit(add), x + 0.1, 0.4, 0.5, 0.6, 5, LIMESTONE, low, STONE);
+      const rib = { color: LIMESTONE, per: 6, rib: 0.022 };
+      ribs(floodlit(add, BRIGHT), x + 0.1, 0.4, 0.5, 0.6, low, z, rib);
+      copperCrown(add, x + 0.35, 0.7, 0.5, 0.6, z);
     }
     for (const [x, y] of [
       [0.3, 1.3],
@@ -129,15 +146,24 @@ const HOMES3: Designs = {
     flat(1.3, 0.8, 0.4, 2.2, "walk");
     flat(0.8, 1.3, 1.4, 0.3, "walk");
     const [a, w] = [0.12, 0.6];
-    let z = block(add, a, a, 2.76, w, 10, LIMESTONE, 0, STONE);
+    const stone = { color: LIMESTONE, per: 6, rib: 0.022 };
+    const dark = { ...stone, color: DECO2 };
+    const bar = block(add, a, a, 2.76, w, 10, LIMESTONE, 0, STONE);
+    ribs(add, a, a, 2.76, w, H, bar, { ...stone, faces: "nwe" });
+    ribs(add, a + w + 0.04, a, 2.68 - 2 * w, w, H, bar, { ...stone, faces: "s" });
     for (const x of [a, 3 - a - w]) {
-      block(add, x, a + w, w, 1.55, 8, LIMESTONE, 0, STONE);
+      const side = block(add, x, a + w, w, 1.55, 8, LIMESTONE, 0, STONE);
+      ribs(add, x, a + w, w, 1.55, H, side, { ...stone, faces: "we" });
       const top = block(add, x, a + w + 1.55, w, w, 12, DECO2, 0, STONE);
+      ribs(add, x, a + w + 1.55, w, w, H, top, { ...dark, faces: "swe" });
+      ribs(add, x, a + w + 1.55, w, w, side, top, { ...dark, faces: "n" });
       hipped(add, x, a + w + 1.55, w, w, top, COPPERDARK, 0.35, -0.05);
     }
-    z = block(add, 1.05, 0.2, 0.9, 0.44, 8, DECO2, z, STONE);
-    z = block(add, 1.2, 0.26, 0.6, 0.32, 4, DECO2, z, STONE);
-    add(1.25, 0.28, 0.5, 0.28, z, z + 0.45, COPPERDARK, { hip: true });
+    const low = block(add, 1.05, 0.2, 0.9, 0.44, 8, DECO2, bar, STONE);
+    ribs(add, 1.05, 0.2, 0.9, 0.44, bar, low, dark);
+    const z = block(floodlit(add), 1.2, 0.26, 0.6, 0.32, 4, DECO2, low, STONE);
+    ribs(floodlit(add, BRIGHT), 1.2, 0.26, 0.6, 0.32, low, z, dark);
+    copperCrown(add, 1.5, 0.42, 0.6, 0.32, z);
     trees([0.85, 0.85], [0.9, 1.75], [0.85, 2.2], [1.05, 2.6], [1.95, 0.85], [1.95, 1.75]);
     trees([2.0, 2.2], [1.8, 2.6], [1.1, 1.1], [1.75, 1.1]);
   },
@@ -167,6 +193,22 @@ const paved = (make: (k: Kit & ReturnType<typeof kit>) => void) => (k: Kit) => {
   make({ ...k, ...kit(k) });
 };
 
+/** A stone shop front with offices over it, about cx, cy. Returns the roof. */
+const podium = (
+  { add, base }: Kit & ReturnType<typeof kit>,
+  cx: number,
+  cy: number,
+  w: number,
+  d: number,
+  floors: number,
+) => {
+  base(cx - w / 2, cy - d / 2, w, d, 0.36, DECO2);
+  centred(add, cx, cy, w + 0.08, d + 0.08, 0.36, 0.42, STONE);
+  const top = shaft(add, cx - w / 2, cy - d / 2, w, d, 0.42, floors, { rise: 0 });
+  centred(add, cx, cy, w + 0.06, d + 0.06, top, top + 0.05, STONE);
+  return top + 0.05;
+};
+
 const SHOPS2: Designs = {
   // Broad floors of brick over a stone shop front, and a glass room on the roof.
   "Grand store": paved((k) => {
@@ -186,24 +228,29 @@ const SHOPS2: Designs = {
     }
     spill(k, 0.9);
   }),
-  // Two stone shafts joined by a low hall.
-  "Twin offices": paved((k) => {
-    const { add, base, upper, awn } = k;
-    base(0.1, 0.2, 1.8, 1.55, 0.3, DECO2);
-    add(0.07, 0.17, 1.86, 1.61, 0.3, 0.35, STONE);
-    upper(0.72, 0.4, 0.56, 1.1, 0.35, 0.95, 3, DECO2);
-    add(0.72, 0.38, 0.56, 1.14, 0.95, 1.0, STONE);
-    for (const [x, h] of [
-      [0.14, 3.1],
-      [1.28, 2.6],
-    ] as const) {
-      upper(x, 0.32, 0.58, 1.26, 0.35, h - 0.6, 12, DECO);
-      add(x, 0.3, 0.58, 1.3, h - 0.6, h - 0.55, STONE);
-      upper(x + 0.08, 0.48, 0.42, 0.94, h - 0.55, h, 2, DECO, crown);
-      add(x + 0.06, 0.46, 0.46, 0.98, h, h + 0.05, STONE);
-      add(x + 0.19, 0.8, 0.2, 0.3, h + 0.05, h + 0.25, BRONZE);
-    }
-    for (const x of [0.2, 0.76, 1.32]) awn(x, 1.79, 0.48, 0.12, 0.21, GREEN);
+  // A tall stone slab with lower wings stepping down to either side.
+  "Winged tower": paved((k) => {
+    const { add, awn } = k;
+    const z = podium(k, 1, 0.97, 1.8, 1.55, 2);
+    const wing = (x: number, w: number, d: number, floors: number, faces: string) => {
+      const top = shaft(add, x, 0.97 - d / 2, w, d, z, floors, { faces });
+      add(x + 0.04, 1.01 - d / 2, w - 0.08, d - 0.08, top, top + 0.04, STONE);
+      return top;
+    };
+    const low = wing(0.18, 0.26, 0.8, 7, "nsw");
+    wing(1.56, 0.26, 0.8, 7, "nse");
+    const high = wing(0.44, 0.28, 0.98, 12, "ns");
+    wing(1.28, 0.28, 0.98, 12, "ns");
+    const top = wing(0.72, 0.56, 1.18, 19, "ns");
+    for (const [x, w, d, z0, z1, face] of [
+      [0.44, 0.28, 0.98, low, high, "w"],
+      [1.28, 0.28, 0.98, low, high, "e"],
+      [0.72, 0.56, 1.18, high, top, "we"],
+    ] as const)
+      ribs(add, x, 0.97 - d / 2, w, d, z0 + 0.05, z1 + 0.05, { faces: face });
+    centred(add, 1, 0.97, 0.36, 0.74, top + 0.04, top + 0.24, DECO);
+    centred(add, 1, 0.97, 0.42, 0.8, top + 0.24, top + 0.28, STONE);
+    for (const x of [0.2, 0.76, 1.32]) awn(x, 1.745, 0.48, 0.12, 0.21, GREEN);
     spill(k, 0.9);
   }),
   // One broad glass shaft banded in white, over a flat canopy.
@@ -225,26 +272,29 @@ const SHOPS2: Designs = {
 };
 
 const SHOPS3: Designs = {
-  // The tallest thing in town: five stone steps up to a bronze needle.
+  // The tallest thing in town: a stone shaft in three steps, with a small roof and a long needle.
   "Stepped skyscraper": paved((k) => {
-    const { add, base, upper, awn } = k;
-    base(0.15, 0.15, 2.7, 2.6, 0.36, DECO2);
-    add(0.1, 0.1, 2.8, 2.7, 0.36, 0.42, STONE);
-    let z = 0.42;
+    const { add, awn } = k;
+    let z = podium(k, 1.5, 1.45, 2.6, 2.5, 3);
+    for (const [w, d, floors, rise, lit] of [
+      [1.7, 1.6, 6, 0.05, false],
+      [1.25, 1.18, 15, 0.05, false],
+    ] as const)
+      z = shaft(add, 1.5 - w / 2, 1.45 - d / 2, w, d, z, floors, { rise, lit });
+    // the floodlit top, under a copper roof and the needle
     for (const [w, d, floors] of [
-      [2.6, 2.5, 4],
-      [2.0, 1.9, 6],
-      [1.5, 1.44, 7],
-      [1.0, 0.96, 5],
-      [0.6, 0.58, 2],
-    ] as const) {
-      const [x, y, h] = [1.5 - w / 2, 1.45 - d / 2, floors * 0.18];
-      upper(x, y, w, d, z, z + h, floors, DECO, floors === 2 ? crown : {});
-      add(x - 0.03, y - 0.03, w + 0.06, d + 0.06, z + h, z + h + 0.05, STONE);
-      z += h + 0.05;
-    }
-    add(1.32, 1.27, 0.36, 0.36, z, z + 0.55, BRONZE, { hip: true });
-    for (let i = 0; i < 6; i++) awn(0.22 + i * 0.44, 2.81, 0.34, 0.12, 0.25, CREAM);
+      [1.0, 0.92, 4],
+      [0.7, 0.64, 3],
+    ] as const)
+      z = shaft(floodlit(add), 1.5 - w / 2, 1.45 - d / 2, w, d, z, floors, { trim: BRIGHT });
+    pinnacles(add, 1.5, 1.45, 0.68, 0.62, z, 0.06);
+    add(1.26, 1.23, 0.48, 0.44, z, z + 0.42, COPPER, { hip: true, ...roofLight(COPPERLIT) });
+    centred(floodlit(add, BRIGHT), 1.5, 1.45, 0.08, 0.08, z + 0.42, z + 0.95, IRON);
+    centred(add, 1.5, 1.45, 0.034, 0.034, z + 0.95, z + 1.4, IRON, {
+      ...roofLight(TOPLAMP),
+      glow: halo(TOPLAMP),
+    });
+    for (let i = 0; i < 6; i++) awn(0.22 + i * 0.44, 2.74, 0.34, 0.12, 0.25, CREAM);
     spill(k, 1);
   }),
   // Brick shops in a square, cut through by two glass-roofed streets that glow.
