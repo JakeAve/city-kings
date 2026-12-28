@@ -60,6 +60,8 @@ test("the level changes at the end of a month, and is the same from a file", () 
   expect(weeks(city, 1).counting).toBe(2);
   for (let week = 0; week < 12; week++) {
     saved = unpack(pack(saved));
+    // Looking changes nothing.
+    report(saved);
     step(saved);
   }
   expect(pack(saved)).toBe(pack(weeks(city, 10)));
