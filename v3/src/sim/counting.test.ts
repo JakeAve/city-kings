@@ -1,7 +1,20 @@
 import { expect, test } from "vite-plus/test";
-import { act, type Action, type City, newCity, pack, step, unpack } from "./index";
+import {
+  act,
+  type Action,
+  type City,
+  newCity,
+  pack,
+  quote,
+  report,
+  step,
+  tileAt,
+  unpack,
+} from "./index";
+import { timesTo } from "./flow";
+import { FAR, footOf, MINUTE } from "./network";
 import { countingFor } from "./step";
-import { layoutOf, rulesOf } from "./world";
+import { layoutOf, lifeOf, placesOf, rulesOf } from "./world";
 
 const TOWN: Action[] = [
   { do: "fare", dollars: 50 },
@@ -50,4 +63,77 @@ test("the level changes at the end of a month, and is the same from a file", () 
     step(saved);
   }
   expect(pack(saved)).toBe(pack(weeks(city, 10)));
+});
+
+/** A line of 0 means that every city is over it. */
+const COARSE = { counting: { from: [0, 0, 1e9] } };
+const sum = (all: Float32Array) => all.reduce((a, b) => a + b, 0);
+
+test("a stretch ends at crossings and is as long in minutes as the rules say", () => {
+  const { net } = layoutOf(weeks(town(COARSE), 4));
+  const { of, tiles, between } = net.stretches!;
+  const at = (x: number, y: number) => of[net.car[footOf(net, tileAt(x, y))]!]!;
+  // From crossing to crossing are 29 tiles of half a minute each, and a stretch has 4 minutes at most.
+  const row = Array.from({ length: 29 }, (_, n) => at(31 + n, 40));
+  expect(new Set(row).size).toBe(4);
+  expect(Math.max(...row.map((a) => tiles[a]!))).toBe(8);
+  expect(tiles[at(30, 40)]).toBe(1);
+  expect(row).not.toContain(at(29, 40));
+  // On foot a tile takes two and a half minutes, so two are together.
+  const walks = row.map((_, n) => of[footOf(net, tileAt(31 + n, 40))]!);
+  expect(Math.max(...walks.map((a) => tiles[a]!))).toBe(2);
+  expect(Math.max(...walks.map((a) => between[a]!))).toBe(2.5 * MINUTE);
+});
+
+test("times over stretches are those over tiles, within a minute or so", () => {
+  const [fine, coarse] = [weeks(town(), 4), weeks(town(COARSE), 4)];
+  const { net } = layoutOf(fine);
+  expect(placesOf(coarse).streamed).toBeLessThan(0.6 * placesOf(coarse).all);
+  for (const hasCar of [true, false]) {
+    let [all, off, count] = [0, 0, 0];
+    for (const [x, y] of [
+      [22, 40],
+      [30, 25],
+      [55, 40],
+      [45, 52],
+    ] as const) {
+      const [a, b] = [fine, coarse].map((city) => {
+        const { net } = layoutOf(city);
+        const open = new Float32Array(net.nodeAt.length);
+        open[footOf(net, tileAt(x, y))] = 1;
+        return timesTo(net, open, 1, 40 * MINUTE, hasCar, net.time);
+      }) as [Uint16Array, Uint16Array];
+      for (const at of net.feet) {
+        if (a[at] === FAR || b[at] === FAR) continue;
+        count++;
+        all += (b[at]! - a[at]!) / MINUTE;
+        off += Math.abs(b[at]! - a[at]!) / MINUTE;
+      }
+    }
+    // Neither longer nor shorter on the whole.
+    expect(Math.abs(all / count)).toBeLessThan(0.5);
+    expect(off / count).toBeLessThan(1.3);
+  }
+});
+
+test("a city counted by stretches lives like one counted by tiles, and nobody gets lost", () => {
+  const [fine, coarse] = [weeks(town(), 60), weeks(town(COARSE), 60)];
+  expect(coarse.counting).toBe(2);
+  const { net, trips } = layoutOf(coarse);
+  const { crowd } = lifeOf(coarse).traffic;
+  for (const kind of ["work", "shop"] as const) {
+    const { onFoot, byCar, taken } = trips[kind];
+    expect(Math.abs(sum(onFoot) + sum(byCar) - sum(taken))).toBeLessThan(0.5);
+    for (const at of net.feet) expect(taken[at]!).toBeLessThan(crowd.size[kind][at]! + 0.02);
+  }
+  const [a, b] = [report(fine), report(coarse)];
+  expect(b.people / a.people).toBeGreaterThan(0.85);
+  expect(b.people / a.people).toBeLessThan(1.15);
+  expect(Math.abs(b.jobless - a.jobless)).toBeLessThan(0.05);
+  expect(Math.abs(b.commute.half - a.commute.half)).toBeLessThan(2);
+  // A road that is cut, and a fare, reach people over stretches too.
+  const riders = (dollars: number) => quote(coarse, { do: "fare", dollars }).riders!.later;
+  expect(riders(0)).toBeGreaterThan(riders(200));
+  act(coarse, { do: "clear", what: "surface", from: [50, 40], to: [50, 40] });
+  expect(report(coarse).jobless).toBeGreaterThan(b.jobless);
 });

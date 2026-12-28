@@ -8,7 +8,7 @@ const HELP = `Grows every kind of city on the real rules and prints how each one
   ... save=now.json, and later against=now.json    the same with a file
   ... city=my-city.city3                           a city saved from the page. It keeps its own taxes
   ... density=light, taxes=7/9/13/9/9              the same cities on other land, or with taxes for low/middle/high/Shops/Works
-  ... counting=alike trips.turnsFrom=0             do two ways of counting agree? How far each number is off, beside other dice
+  ... counting=alike counting.from=0/0/1e9         do two ways of counting agree? How far each number is off, beside other dice
   ... show=riders.train,heldBack.jobs              more numbers of report()`;
 
 // @ts-expect-error The repo has no types for Node, which only scripts need.

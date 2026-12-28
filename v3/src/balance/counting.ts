@@ -7,4 +7,6 @@ export const counting = {
   from: [0, 60_000, 300_000],
   /** It goes back down when it has less than this part of them. */
   down: 0.8,
+  /** People stream over stretches of road at most so many minutes long, or over each tile where this is 0. */
+  stretch: [0, 4, 8],
 };

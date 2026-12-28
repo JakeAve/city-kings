@@ -11,9 +11,11 @@ import {
   type MapSize,
   newCity,
   pack,
+  placesOf,
   report,
   RULES,
   step,
+  streams,
   useMap,
 } from "../src/sim/index";
 import { CITIES } from "./cities";
@@ -123,9 +125,14 @@ function measure(text: string, city: City, measured: number) {
     // The bench grows three times as fast as a game, and a week costs more while much changes.
     act(city, { do: "rules", changes: {} });
     for (let week = 0; week < measured; week++) step(city);
+    const before = { ...streams };
     const start = performance.now();
     for (let week = 0; week < measured; week++) step(city);
     const ms = (performance.now() - start) / measured;
+    const [calls, rounds] = (["calls", "rounds"] as const).map((name) =>
+      ((streams[name] - before[name]) / measured).toFixed(1),
+    );
+    const { all, streamed } = placesOf(city);
     const from = performance.now();
     const at = freeTile(city);
     act(city, { do: "road", kind: "road", from: at, to: at });
@@ -137,6 +144,9 @@ function measure(text: string, city: City, measured: number) {
     const mb = (heapUsed + arrayBuffers) / 1e6;
     console.log(
       `${text}: ${people.toLocaleString("en-US")} people, ${ms.toFixed(0)} ms a week, ${road.toFixed(0)} ms more after a road, ${mb.toFixed(0)} MB, file ${file.toFixed(1)} MB`,
+    );
+    console.log(
+      `  level ${city.counting}: ${all} places, people stream over ${streamed}, ${calls} times a week in ${rounds} rounds`,
     );
   }
 }
