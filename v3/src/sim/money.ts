@@ -102,13 +102,9 @@ export interface Entry {
   of?: Building | Site | Ferry;
 }
 
-/** Every dollar of the budget with its owner. The budget, a tile and an opened line all come from this list. */
-export function ledgerOf(city: City, rules: Rules, layout: Layout, life: Life): Entry[] {
-  const entries: Entry[] = [];
-  const add = (side: Side, line: BudgetLine, tile: number, dollars: number, of?: Entry["of"]) => {
-    if (dollars)
-      entries.push(of ? { side, line, tile, dollars, of } : { side, line, tile, dollars });
-  };
+type Add = (side: Side, line: BudgetLine, tile: number, dollars: number, of?: Entry["of"]) => void;
+/** Every dollar that comes in, with its owner. */
+function addBrings(city: City, rules: Rules, layout: Layout, life: Life, add: Add) {
   const LOTS = { [Use.Shops]: "shops", [Use.Works]: "works", [Use.Farm]: "farms" } as const;
   for (const i of layout.streets.lots) {
     const line = city.office[i]
@@ -131,7 +127,9 @@ export function ledgerOf(city: City, rules: Rules, layout: Layout, life: Life): 
     if (tile !== undefined)
       add("brings", "businessJobs", tile, jobTax(city, rules, life, firm), building ?? site);
   }
-
+}
+/** Every dollar that goes out. It follows from the map alone. */
+function addCosts(city: City, rules: Rules, layout: Layout, add: Add) {
   for (let i = 0; i < SIZE; i++) {
     if (isRoad(city, i)) add("costs", "roads", i, roadUpkeep(city, rules, i));
     const field = fieldOn(city, i);
@@ -152,6 +150,16 @@ export function ledgerOf(city: City, rules: Rules, layout: Layout, life: Life): 
     const { type, x, y } = building;
     add("costs", costOf(type), tileAt(x, y), rules.buildings[type].upkeep, building);
   }
+}
+/** The budget, a tile and an opened line all come from this list. */
+function ledgerOf(city: City, rules: Rules, layout: Layout, life: Life): Entry[] {
+  const entries: Entry[] = [];
+  const add: Add = (side, line, tile, dollars, of) => {
+    if (dollars)
+      entries.push(of ? { side, line, tile, dollars, of } : { side, line, tile, dollars });
+  };
+  addBrings(city, rules, layout, life, add);
+  addCosts(city, rules, layout, add);
   return entries;
 }
 
@@ -191,10 +199,14 @@ export function moneyByTile(city: City): Record<Side, Float32Array> {
 export function budgetOf(city: City, rules: Rules, layout: Layout, life: Life): Budget {
   const lines = <Name extends string>(names: readonly Name[]) =>
     Object.fromEntries(names.map((name) => [name, 0])) as Record<Name, number>;
+  const addTo =
+    (all: Record<string, number>): Add =>
+    (_, line, _tile, dollars) =>
+      void (all[line]! += dollars / 12);
   const brings: Budget["brings"] = lines(BRINGS);
-  const costs: Budget["costs"] = lines(COSTS);
-  for (const { side, line, dollars } of ledgerOf(city, rules, layout, life))
-    ((side === "brings" ? brings : costs) as Record<BudgetLine, number>)[line] += dollars / 12;
+  addBrings(city, rules, layout, life, addTo(brings));
+  if (!layout.costs) addCosts(city, rules, layout, addTo((layout.costs = lines(COSTS))));
+  const costs = { ...layout.costs };
   const sum = (all: Record<string, number>) => Object.values(all).reduce((a, b) => a + b, 0);
   return { brings, costs, net: sum(brings) - sum(costs) };
 }

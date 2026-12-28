@@ -31,7 +31,7 @@ export function surroundingsOf(
     new Float32Array(SIZE),
     new Float32Array(SIZE),
   ];
-  for (const i of layout.streets.lots) {
+  for (const i of layout.streets.inRows) {
     const [use, level] = [city.use[i], city.level[i]!];
     if (use === Use.Works) dirty[i] = level * dirt.works[density(city, i)];
     if (use === Use.Homes || use === Use.Shops) levels[i] = level;
@@ -51,8 +51,8 @@ export function surroundingsOf(
   return {
     crowd,
     shops: spread(shopLevels, shopsAround.reach),
-    pollution: spread(dirty, dirt.reach).map(
-      (n) => dirt.most * (1 - Math.exp((-n * dirt.each) / dirt.most)),
+    pollution: spread(dirty, dirt.reach).map((n) =>
+      n ? dirt.most * (1 - Math.exp((-n * dirt.each) / dirt.most)) : 0,
     ),
     cover,
     crime: crimeOf(rules, crowd, traffic.jobless, cover.police),

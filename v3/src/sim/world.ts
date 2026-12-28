@@ -4,6 +4,7 @@ import { type City, useMap } from "./city";
 import { type Surroundings, surroundingsOf } from "./surroundings";
 import { buildNetwork, Links, type Network } from "./network";
 import type { Grid } from "./grid";
+import type { Budget } from "./money";
 import type { Waiting } from "./nearby";
 import { powerGridOf } from "./power";
 import { linkRoads, type Streets, streetsOf } from "./roads";
@@ -40,6 +41,8 @@ export interface Layout {
   changes: Links["changes"];
   power: Grid;
   water: Grid;
+  /** Upkeep in dollars a month, once somebody asks: see `budgetOf`. */
+  costs?: Budget["costs"];
   /** The trips of the city, without those that this map no longer allows. */
   trips: Trips;
   /** Who lives and works where. `lookForWork` leaves it for the week that follows. */

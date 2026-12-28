@@ -38,7 +38,7 @@ export function visit(
 ): Visitors {
   const { beach, heritage, seats, reach, by } = rules.business.visitors;
   const jobs = new Float32Array(SIZE);
-  for (const i of streets.lots)
+  for (const i of streets.inRows)
     if (city.use[i] === Use.Shops && !city.office[i]) jobs[i] = sizeOf(city, rules, i);
   const near = spread(jobs, reach);
   const pull = new Float32Array(SIZE);

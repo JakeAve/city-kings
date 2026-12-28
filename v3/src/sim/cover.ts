@@ -24,7 +24,7 @@ export function coverOf(city: City, rules: Rules, layout: Layout): Cover {
     stations: [],
   };
   const people = new Float32Array(SIZE);
-  for (const i of layout.streets.lots)
+  for (const i of layout.streets.inRows)
     if (city.use[i] === Use.Homes) people[i] = sizeOf(city, rules, i);
 
   for (const building of city.buildings) {

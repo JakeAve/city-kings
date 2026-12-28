@@ -46,7 +46,7 @@ export const powerOf = (city: City, rules: Rules, layout: Layout, life: Life): S
   shareOut(
     layout.power,
     madeBy(city, rules, life),
-    layout.streets.lots,
+    layout.streets.inRows,
     (i) => rules.power.uses[city.level[i]!]!,
   );
 

@@ -142,13 +142,16 @@ export function runBusinesses(
   const people = { low: 0, middle: 0, high: 0 };
   let [shops, offices, works] = [0, 0, 0];
   for (const i of streets.lots) {
+    const use = city.use[i];
     const size = sizeOf(city, rules, i);
-    const staffed = traffic.staffed[streets.door[i]!]!;
-    if (city.use[i] === Use.Homes) people[incomeOf(city, i)] += size;
-    if (city.use[i] === Use.Shops)
-      if (city.office[i]) offices += size * staffed;
-      else shops += size * staffed;
-    if (city.use[i] === Use.Works) works += size * staffed;
+    if (!size) continue;
+    if (use === Use.Homes) people[incomeOf(city, i)] += size;
+    else if (use !== Use.Farm) {
+      const filled = size * traffic.staffed[streets.door[i]!]!;
+      if (use === Use.Works) works += filled;
+      else if (city.office[i]) offices += filled;
+      else shops += filled;
+    }
   }
   const { low, middle, high } = people;
   const wants = {

@@ -129,7 +129,8 @@ export function crowdOf(city: City, rules: Rules, { net, streets, firms }: Layou
   const places = () => new Float32Array(net.nodeAt.length);
   const [onFoot, byCar, lotJobs, counters] = [places(), places(), places(), places()];
   let [people, jobs, shopJobs] = [0, 0, 0];
-  for (const i of streets.lots) {
+  for (let k = 0; k < streets.inRows.length; k++) {
+    const i = streets.inRows[k]!;
     const size = sizeOf(city, rules, i);
     if (!size) continue;
     const at = footOf(net, streets.door[i]!);
@@ -349,8 +350,11 @@ function hasStreet({ first, links, nodeAt }: Network, place: number): boolean {
 }
 
 /** People who have no place yet. */
-const lookers = (living: Float32Array, goes: number, has: Float32Array) =>
-  living.map((n, at) => lessThan0(n * goes - has[at]!));
+function lookers(living: Float32Array, goes: number, has: Float32Array) {
+  const all = new Float32Array(living.length);
+  for (let at = 0; at < all.length; at++) all[at] = lessThan0(living[at]! * goes - has[at]!);
+  return all;
+}
 
 /** Sends people out until hardly anybody of so many finds a place any more. */
 export function sendAll(
@@ -507,14 +511,14 @@ export function countTrips(
     boarded.set(stop, paying);
     traffic.fares += paying;
   }
+  const part = (looking: number, living: number) => (living ? Math.min(1, looking / living) : 0);
   const without = (kind: Kind, at: number, walking: number, driving: number) => {
-    const part = (who: "onFoot" | "byCar") => {
-      const living = crowd[who][at]! * crowd.goes[kind];
-      return living ? Math.min(1, all[kind][who][at]! / living) : 0;
-    };
-    return (walking * part("onFoot") + driving * part("byCar")) / (walking + driving);
+    const [who, goes] = [all[kind], crowd.goes[kind]];
+    const onFoot = part(who.onFoot[at]!, crowd.onFoot[at]! * goes);
+    const byCar = part(who.byCar[at]!, crowd.byCar[at]! * goes);
+    return (walking * onFoot + driving * byCar) / (walking + driving);
   };
-  for (const i of streets.lots) {
+  for (const i of streets.inRows) {
     const living = city.use[i] === Use.Homes ? sizeOf(city, rules, i) : 0;
     if (!living) continue;
     const at = footOf(net, streets.door[i]!);

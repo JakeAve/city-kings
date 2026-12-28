@@ -67,10 +67,14 @@ export function totalsOf(city: City, rules: Rules, layout: Layout, life: Life): 
     power: powerOf(city, rules, layout, life),
     water: waterOf(city, rules, layout, life),
   };
-  for (const i of layout.streets.lots) {
-    const use = city.use[i];
-    totals[isLot(use) ? LOT[use] : "farm"] += sizeOf(city, rules, i);
-  }
+  const { inRows } = layout.streets;
+  const sums = [0, 0, 0, 0, 0, 0];
+  for (let k = 0; k < inRows.length; k++)
+    sums[city.use[inRows[k]!]!]! += sizeOf(city, rules, inRows[k]!);
+  totals.homes = sums[Use.Homes]!;
+  totals.shops = sums[Use.Shops]!;
+  totals.works = sums[Use.Works]!;
+  totals.farm = sums[Use.Farm]!;
   return totals;
 }
 
@@ -228,7 +232,7 @@ function waitingForJobs(
   const all = new Float32Array(net.nodeAt.length);
   const { homes } = rules.land.holds;
   const toMany = farFromJobs(rules, layout, life.traffic);
-  for (const i of streets.lots) {
+  for (const i of streets.inRows) {
     if (city.use[i] !== Use.Homes) continue;
     const at = footOf(net, streets.door[i]!);
     if (toMany[at]! < FAR) continue;

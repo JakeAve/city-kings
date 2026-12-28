@@ -71,7 +71,7 @@ export const waterOf = (city: City, rules: Rules, layout: Layout, life: Life): S
   shareOut(
     layout.water,
     sourcesOf(city, rules).map((each) => waterFrom(city, rules, life, each)!.makes),
-    layout.streets.lots,
+    layout.streets.inRows,
     (i) => rules.water.uses[city.level[i]!]!,
   );
 
