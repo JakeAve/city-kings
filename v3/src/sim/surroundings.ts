@@ -2,7 +2,7 @@ import type { Rules } from "../balance";
 import { type City, density, Use } from "./city";
 import { type Cover, coverOf } from "./cover";
 import { crimeOf } from "./crime";
-import { each, spread, wholeMap, wider } from "./fields";
+import { each, spread, wider } from "./fields";
 import { plotOf } from "./land";
 import { loadAt } from "./network";
 import type { Traffic } from "./trips";
@@ -28,7 +28,7 @@ export function surroundingsOf(
   traffic: Traffic,
   due?: Due,
 ): Surroundings {
-  const areas = due?.areas ?? wholeMap();
+  const areas = due?.areas ?? layout.built;
   const dirtyAreas = due ? [...areas, ...due.districts.watched] : areas;
   const { crowd: crowdRule, shopsAround, pollution: dirt } = rules.value;
   const { door } = layout.streets;
@@ -60,6 +60,6 @@ export function surroundingsOf(
       near[i] ? dirt.most * (1 - Math.exp((-near[i]! * dirt.each) / dirt.most)) : 0,
     ),
     cover,
-    crime: crimeOf(rules, crowd, traffic.jobless, cover.police, areas),
+    crime: crimeOf(rules, crowd, traffic.jobless, cover.police, areas, !due),
   };
 }

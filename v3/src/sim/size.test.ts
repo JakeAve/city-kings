@@ -1,5 +1,17 @@
 import { expect, test } from "vite-plus/test";
-import { act, type Action, type City, newCity, pack, report, step, tileAt, unpack } from "./index";
+import {
+  act,
+  type Action,
+  type City,
+  layers,
+  newCity,
+  pack,
+  report,
+  RULES,
+  step,
+  tileAt,
+  unpack,
+} from "./index";
 
 /** A small town in the corner farthest from tile 0, so its tiles have the highest numbers. */
 function town(size?: { width: number; height: number }): City {
@@ -32,6 +44,34 @@ test("each city has a map of its own size, and cities of other sizes don't distu
   weeks(large, 5);
   weeks(opened, 5);
   expect(pack(opened)).toBe(pack(large));
+});
+
+test("a town on the largest map lives as on a small one, and is the same after it is saved and opened", () => {
+  const [large, small] = [town({ width: 1024, height: 1024 }), town({ width: 256, height: 256 })];
+  weeks(large, 12);
+  weeks(small, 12);
+  const [a, b] = [report(large), report(small)];
+  expect(a.people).toBeGreaterThan(100);
+  // The dice of a lot depend on its tile, so the two are only alike.
+  expect(a.people / b.people).toBeCloseTo(1, 0);
+  const text = pack(large);
+  // Land without anything on it takes no room for tracks, buses and so on.
+  expect(JSON.parse(text).city).toMatchObject({ track: "", bus: "", heritage: "" });
+  const opened = unpack(text);
+  expect(opened.track).toEqual(large.track);
+  weeks(large, 3);
+  weeks(opened, 3);
+  // Not `toBe` on the texts: they are so long that a failure would print for minutes.
+  expect(pack(opened) === pack(large)).toBe(true);
+});
+
+test("crime and pollution are known on land far from the city too", () => {
+  const city = town({ width: 512, height: 512 });
+  weeks(city, 8);
+  const { crime, pollution } = layers(city);
+  const { base } = RULES.crime;
+  expect([crime[0], pollution[0]]).toEqual([Math.fround(base), 0]);
+  expect(pollution.some((n) => n > 0)).toBe(true);
 });
 
 test("undo finds tiles with numbers over 65,535", () => {

@@ -2,6 +2,7 @@
   import {
     type Action,
     type Business,
+    type LayerName,
     type Quote,
     type Taxes,
     type Tool,
@@ -59,7 +60,7 @@
     // The layer before stays on the map until the next one is there.
     heat: game.look<"layer" | "waits">(() => {
       if (!layer) return null;
-      if (!layer.startsWith(WAITS)) return { see: "layer", name: layer };
+      if (!layer.startsWith(WAITS)) return { see: "layer", name: layer as LayerName };
       return { see: "waits", reason: layer.slice(WAITS.length) as Reason };
     }, true),
     undo: game.look(() => ({ see: "quote", action: { do: "undo" } })),

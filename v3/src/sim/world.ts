@@ -1,6 +1,7 @@
 import { type Rules, withChanges } from "../balance";
 import { type Businesses, type Firm, findFirms, runBusinesses } from "./business";
 import { type City, useMap } from "./city";
+import { type Area, builtPart } from "./fields";
 import { type Surroundings, surroundingsOf } from "./surroundings";
 import { buildNetwork, Links, type Network } from "./network";
 import type { Grid } from "./grid";
@@ -31,6 +32,8 @@ import { waterGridOf } from "./water";
 
 /** What the map alone decides. It is worked out again after an action changes the map. */
 export interface Layout {
+  /** Where the city is, and all land that anything in it is felt on. */
+  built: Area[];
   streets: Streets;
   scenery: Scenery;
   sites: Site[];
@@ -79,10 +82,18 @@ function worldOf(city: City): World {
 }
 export const rulesOf = (city: City): Rules => worldOf(city).rules;
 
+/** How far anything is felt. Parks and water only matter where something is built. */
+function farthest({ value, business, cover }: Rules) {
+  const { crowd, shopsAround, pollution } = value;
+  const all = [crowd, shopsAround, pollution, business.visitors, ...Object.values(cover)];
+  return Math.ceil(Math.max(...all.map(({ reach }) => reach))) + 1;
+}
+
 export function layoutOf(city: City): Layout {
   const world = worldOf(city);
   if (world.layout) return world.layout;
   const { rules } = world;
+  const built = builtPart(city, farthest(rules));
   const farms = farmsOf(city, rules);
   const streets = streetsOf(city, rules, farms);
   const links = new Links();
@@ -96,6 +107,7 @@ export function layoutOf(city: City): Layout {
   if (minutes) net.stretches = stretchesOf(net, minutes, onFoot[city.counting - 1]!);
   const sites = sitesOf(city, rules);
   const layout: Layout = {
+    built,
     streets,
     net,
     areas: areasOf(net, rules),
@@ -103,7 +115,7 @@ export function layoutOf(city: City): Layout {
     changes: links.changes,
     power: powerGridOf(city, rules, streets),
     water: waterGridOf(city, rules, streets),
-    scenery: sceneryOf(city, rules),
+    scenery: sceneryOf(city, rules, built),
     sites,
     farms,
     firms: findFirms(city, rules, sites),

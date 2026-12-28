@@ -1,18 +1,18 @@
 import type { Rules } from "../balance";
 import { type City, isWater, roadKind, SIZE, Use } from "./city";
 import { safetyPoints } from "./crime";
-import { spread, spreadFrom } from "./fields";
+import { type Area, spread, spreadFrom } from "./fields";
 import { groupsOf, parkReach } from "./sites";
 import type { Layout, Life } from "./world";
 
-/** What only the map decides about a place. */
+/** What only the map decides about a place. It is only worked out where something is built. */
 export interface Scenery {
   parks: Float32Array;
   water: Float32Array;
   highways: Float32Array;
 }
 /** Every park tile counts 1 where it is, and less farther away. A bigger park is felt farther. */
-function parksOf(city: City, rules: Rules): Float32Array {
+function parksOf(city: City, rules: Rules, built: Area[]): Float32Array {
   const byReach = new Map<number, Float32Array>();
   for (const park of groupsOf((i) => city.use[i] === Use.Park)) {
     const reach = parkReach(rules, park.length);
@@ -21,16 +21,17 @@ function parksOf(city: City, rules: Rules): Float32Array {
     byReach.set(reach, sources);
   }
   const all = new Float32Array(SIZE);
-  for (const [reach, sources] of byReach) spread(sources, reach).forEach((n, i) => (all[i]! += n));
+  for (const [reach, sources] of byReach)
+    spread(sources, reach, built).forEach((n, i) => (all[i]! += n));
   return all;
 }
-export function sceneryOf(city: City, rules: Rules): Scenery {
+export function sceneryOf(city: City, rules: Rules, built: Area[]): Scenery {
   const { water, highway } = rules.value;
   const isHighway = (i: number) => city.use[i] === Use.Road && roadKind(city, i) === "highway";
   return {
-    parks: parksOf(city, rules),
-    water: spreadFrom((i) => isWater(city, i), water.reach),
-    highways: spreadFrom(isHighway, highway.reach),
+    parks: parksOf(city, rules, built),
+    water: spreadFrom((i) => isWater(city, i), water.reach, built),
+    highways: spreadFrom(isHighway, highway.reach, built),
   };
 }
 

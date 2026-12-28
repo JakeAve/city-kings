@@ -2,8 +2,9 @@ import type { Rules } from "../balance";
 import {
   around,
   type City,
+  eachBeside,
+  edgeTiles,
   HEIGHT,
-  inside,
   isWater,
   roadKind,
   SIZE,
@@ -35,25 +36,31 @@ export interface Filled {
 
 /** Tiles around one that touch it by a side. */
 export function beside(i: number): number[] {
-  const [x, y] = [xOf(i), yOf(i)];
-  return [
-    [x - 1, y],
-    [x + 1, y],
-    [x, y - 1],
-    [x, y + 1],
-  ].flatMap(([a, b]) => (inside(a!, b!) ? [tileAt(a!, b!)] : []));
+  const all: number[] = [];
+  eachBeside(i, (next) => all.push(next));
+  return all;
 }
-/** Every tile that can be reached from these over tiles that are `open`. It stops when it has found `enough`. */
+/**
+ * Every tile that can be reached from these over tiles that are `open`. It stops when it has found `enough`. It leaves out
+ * what is in `seen`, and marks there what it finds.
+ */
 export function floodFrom(
   starts: number[],
   open: (i: number) => boolean,
   enough = Infinity,
-): Set<number> {
-  const found = new Set(starts.filter(open));
-  // A set also visits what is added while it is read.
+  seen = new Uint8Array(SIZE),
+): number[] {
+  const found: number[] = [];
+  const visit = (i: number) => {
+    if (seen[i] || !open(i)) return;
+    seen[i] = 1;
+    found.push(i);
+  };
+  starts.forEach(visit);
+  // The list grows while it is read.
   for (const i of found) {
-    if (found.size >= enough) break;
-    for (const next of beside(i)) if (open(next)) found.add(next);
+    if (found.length >= enough) break;
+    eachBeside(i, visit);
   }
   return found;
 }
@@ -61,12 +68,8 @@ export function floodFrom(
 export function groupsOf(is: (i: number) => boolean): number[][] {
   const groups: number[][] = [];
   const seen = new Uint8Array(SIZE);
-  for (let i = 0; i < SIZE; i++) {
-    if (seen[i] || !is(i)) continue;
-    const group = [...floodFrom([i], is)];
-    for (const tile of group) seen[tile] = 1;
-    groups.push(group);
-  }
+  for (let i = 0; i < SIZE; i++)
+    if (!seen[i] && is(i)) groups.push(floodFrom([i], is, Infinity, seen));
   return groups;
 }
 
@@ -186,14 +189,14 @@ export interface Site<Z extends Zone | "farm" = Zone> extends Filled {
 /** Water that leads to the edge of the map: 2 if ships can sail there, 1 if something is in their way. */
 export function seaOf(city: City, rules: Rules): Uint8Array {
   const { under } = rules.ships;
-  const edge = Array.from({ length: SIZE }, (_, i) => i).filter((i) => beside(i).length < 4);
+  const edge = edgeTiles();
   const isOpen = (i: number) =>
     isWater(city, i) &&
     city.use[i] !== Use.Building &&
     (city.use[i] !== Use.Road || !!under[roadKind(city, i)]) &&
     (city.track[i] !== Track.Rail || !!under.rail);
   const sea = new Uint8Array(SIZE);
-  for (const i of floodFrom(edge, (each) => isWater(city, each))) sea[i] = 1;
+  floodFrom(edge, (i) => isWater(city, i), Infinity, sea);
   for (const i of floodFrom(edge, isOpen)) sea[i] = 2;
   return sea;
 }
@@ -231,9 +234,9 @@ const isStreetOn = (city: City) => (i: number) =>
   city.use[i] === Use.Road && roadKind(city, i) !== "highway";
 
 export function sitesOf(city: City, rules: Rules): Site[] {
-  if (!city.use.some((use) => zoneOf(use))) return [];
-  const sea = seaOf(city, rules);
-  return ZONES.flatMap((zone) =>
+  // Only seaports ask for the sea, and to find it takes long on a big map.
+  const sea = city.use.includes(Use.Seaport) ? seaOf(city, rules) : new Uint8Array(SIZE);
+  return ZONES.filter((zone) => city.use.includes(USES[zone])).flatMap((zone) =>
     groupsOf((i) => city.use[i] === USES[zone]).map((tiles) =>
       siteOn(rules, zone, tiles, sea, isStreetOn(city)),
     ),
@@ -241,10 +244,12 @@ export function sitesOf(city: City, rules: Rules): Site[] {
 }
 
 /** Farm tiles that touch are one farm, with one farmhouse. */
-export const farmsOf = (city: City, rules: Rules): Site<"farm">[] =>
-  groupsOf((i) => city.use[i] === Use.Farm).map((tiles) =>
-    siteOn(rules, "farm", tiles, new Uint8Array(SIZE), isStreetOn(city)),
+export function farmsOf(city: City, rules: Rules): Site<"farm">[] {
+  const noSea = new Uint8Array(SIZE);
+  return groupsOf((i) => city.use[i] === Use.Farm).map((tiles) =>
+    siteOn(rules, "farm", tiles, noSea, isStreetOn(city)),
   );
+}
 
 /** What stands on each airport, seaport and farm, for whoever draws them. */
 export const sites = (city: City): readonly Site<Zone | "farm">[] => {
@@ -276,7 +281,7 @@ export function whatFits(
   const seen = new Set<number>();
   for (const i of added) {
     if (seen.has(i)) continue;
-    const group = [...floodFrom([i], is)];
+    const group = floodFrom([i], is);
     for (const tile of group) seen.add(tile);
     groups.push(group);
   }

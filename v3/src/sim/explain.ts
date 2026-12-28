@@ -242,7 +242,7 @@ export function explain(city: City, tile: number): Explain {
     };
   }
   if (use === Use.Park) {
-    const tiles = floodFrom([tile], (i) => city.use[i] === Use.Park).size;
+    const tiles = floodFrom([tile], (i) => city.use[i] === Use.Park).length;
     answer.park = { tiles, reach: parkReach(rules, tiles) };
   }
   const n = layout.farms.findIndex((each) => each.tiles.includes(tile));

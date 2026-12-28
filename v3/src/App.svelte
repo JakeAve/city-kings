@@ -119,6 +119,8 @@
     <p>Beta, unstable. A city may stop opening after an update.</p>
     {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 
+    {#if isBusy && isReady}<p role="status">One moment…</p>{/if}
+
     {#if !isReady}
       <p>Looking for your cities…</p>
     {:else if hasPicker && !isOpen}

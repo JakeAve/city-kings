@@ -137,7 +137,9 @@ function addBrings(
 }
 /** Every dollar that goes out. It follows from the map alone. */
 function addCosts(city: City, rules: Rules, layout: Layout, add: Add) {
+  const { use, track, powerLine, bus, stops } = city;
   for (let i = 0; i < SIZE; i++) {
+    if (!use[i] && !track[i] && !powerLine[i] && !bus[i] && !stops[i]) continue;
     if (isRoad(city, i)) add("costs", "roads", i, roadUpkeep(city, rules, i));
     const field = fieldOn(city, i);
     if (field && !zoneOf(city.use[i])) add("costs", LINES[field], i, fieldUpkeep(city, rules, i));

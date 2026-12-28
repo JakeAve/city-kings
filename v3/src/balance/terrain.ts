@@ -6,6 +6,8 @@ export const MAPS = [
   { name: "Small", width: MAP.width, height: MAP.height },
   { name: "Medium", width: 256, height: 256 },
   { name: "Large", width: 384, height: 384 },
+  { name: "Huge", width: 512, height: 512 },
+  { name: "Giant", width: MAP.most, height: MAP.most },
 ];
 
 export const LAND = {
