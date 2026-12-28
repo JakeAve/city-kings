@@ -17,8 +17,8 @@ export interface Stretches {
   half: Float32Array;
 }
 
-/** Stretches of at most so many minutes, by car, by line and on foot. So a stretch by car can have several on foot. */
-export function stretchesOf(net: Network, minutes: number): Stretches {
+/** Stretches of at most so many minutes, by car or line and on foot. So a stretch by car can have several on foot. */
+export function stretchesOf(net: Network, minutes: number, onFoot: number): Stretches {
   const { nodeAt, first, links, ridesTo, line, foot, car, time, room, parking } = net;
   const size = nodeAt.length;
   const of = new Int32Array(size).fill(-1);
@@ -59,15 +59,14 @@ export function stretchesOf(net: Network, minutes: number): Stretches {
     all.push(places);
     if (isFoot(places[0]!)) return;
     const feet = places.flatMap((n) => (foot[n]! >= 0 ? [foot[n]!] : []));
-    if (feet.length) cut(feet);
+    if (feet.length) cut(feet, onFoot);
   };
-  const most = minutes * MINUTE;
   /** Adds places in a row as stretches that are short enough. */
-  const cut = (row: number[]) => {
+  const cut = (row: number[], most: number) => {
     let [places, takes] = [[row[0]!], time[row[0]!]!];
     for (let k = 1; k < row.length; k++) {
       const between = timeTo(row[k - 1]!, row[k]!) ?? 0;
-      if (takes + between + time[row[k]!]! > most) {
+      if (takes + between + time[row[k]!]! > most * MINUTE) {
         add(places);
         [places, takes] = [[], -between];
       }
@@ -79,7 +78,7 @@ export function stretchesOf(net: Network, minutes: number): Stretches {
   for (let n = 0; n < size; n++) {
     if (isTaken[n] || isFoot(n)) continue;
     isTaken[n] = 1;
-    cut(isAlong(n) ? [...goOn(n).reverse(), n, ...goOn(n)] : [n]);
+    cut(isAlong(n) ? [...goOn(n).reverse(), n, ...goOn(n)] : [n], minutes);
   }
 
   const count = all.length;
@@ -191,55 +190,68 @@ export function mostBy({ of, tiles }: Stretches, all: Float32Array) {
   return most;
 }
 
-type Takes = (n: number) => number;
 /** Those who look and who are on their way, by stretch, and a function that shares out by place what became of them. */
-export function byStretch(net: Network, look: Look, goers: Goers, sign: 1 | -1) {
+export function byStretch(net: Network, look: Look, goers: Goers, sign: 1 | -1, isAsking: boolean) {
   const { of, tiles } = net.stretches!;
-  const sum = (all: Float32Array) => {
+  const { feet, rides } = net;
+  const sum = (all: Float32Array, at?: Int32Array) => {
     const sums = new Float32Array(tiles.length);
-    for (let n = 0; n < of.length; n++) sums[of[n]!]! += all[n]!;
+    if (at) for (let k = 0; k < at.length; k++) sums[of[at[k]!]!]! += all[at[k]!]!;
+    else for (let n = 0; n < of.length; n++) sums[of[n]!]! += all[n]!;
     return sums;
   };
   const sums: Look = {
     ...look,
-    onFoot: sum(look.onFoot),
-    byCar: sum(look.byCar),
+    onFoot: sum(look.onFoot, feet),
+    byCar: sum(look.byCar, feet),
     midway: look.midway && sum(look.midway),
-    room: sum(look.room),
-    size: sum(look.size),
+    room: sum(look.room, feet),
+    size: sum(look.size, feet),
   };
-  const watched = (["onFoot", "byCar", "midway", "room"] as const).map(
-    (name) => [name, sums[name]?.slice()] as const,
-  );
+  const were = { ...sums, onFoot: sums.onFoot.slice(), byCar: sums.byCar.slice() };
+  Object.assign(were, { midway: sums.midway?.slice(), room: sums.room.slice() });
   const sent = noGoers(tiles.length);
-  // Everybody on a stretch passes all its tiles.
-  for (const name of ON_THE_WAY) sent[name] = sum(goers[name]).map((n, a) => n / tiles[a]!);
-  const were = ON_THE_WAY.map((name) => [name, sent[name].slice()] as const);
+  // Everybody on a stretch passes all its tiles. Only `load` is about more than trains, buses and ferries.
+  const onTheWay = isAsking
+    ? []
+    : ON_THE_WAY.map((name) => {
+        const at = name === "load" ? undefined : rides;
+        sent[name] = sum(goers[name], at).map((n, a) => n / tiles[a]!);
+        return { name, at, was: sent[name].slice() };
+      });
 
   const share = () => {
-    for (const [name, was] of were) {
+    for (const { name, at, was } of onTheWay) {
       const [all, now] = [goers[name], sent[name]];
-      for (let n = 0; n < of.length; n++) {
-        const by = now[of[n]!]! - was[of[n]!]!;
+      const more = now.map((n, a) => n - was[a]!);
+      const add = (n: number) => {
+        const by = more[of[n]!]!;
         if (by) all[n] = Math.max(0, all[n]! + by);
-      }
+      };
+      if (at) for (let k = 0; k < at.length; k++) add(at[k]!);
+      else for (let n = 0; n < of.length; n++) add(n);
     }
     // What is gone from a stretch comes off all its places by the same part. Each of these says how much that is.
-    const [onFoot, byCar, midway, room] = watched.map(([name, was]) => {
-      const [all, now] = [look[name], sums[name]];
-      const part = was?.map((n, a) => (n > 0 ? 1 - now![a]! / n : 0));
-      return (n: number) => {
-        const gone = all![n]! * part![of[n]!]!;
-        all![n]! -= gone;
-        return gone;
-      };
-    }) as [Takes, Takes, Takes, Takes];
-    if (look.midway) for (let n = 0; n < of.length; n++) midway(n);
-    for (const n of net.feet) {
+    const gone = (was: Float32Array, now: Float32Array) =>
+      was.map((n, a) => (n > 0 ? 1 - now[a]! / n : 0));
+    if (look.midway) {
+      const [all, part] = [look.midway, gone(were.midway!, sums.midway!)];
+      for (let n = 0; n < of.length; n++) all[n]! -= all[n]! * part[of[n]!]!;
+    }
+    const [partOnFoot, partByCar] = [gone(were.onFoot, sums.onFoot), gone(were.byCar, sums.byCar)];
+    const partOfRoom = gone(were.room, sums.room);
+    const { onFoot, byCar, room } = look;
+    for (let k = 0; k < feet.length; k++) {
+      const n = feet[k]!;
       const a = of[n]!;
-      goers.taken[n]! += sign * room(n);
-      const [walking, driving] = [onFoot(n), byCar(n)];
+      const taken = room[n]! * partOfRoom[a]!;
+      room[n]! -= taken;
+      goers.taken[n]! += sign * taken;
+      const [walking, driving] = [onFoot[n]! * partOnFoot[a]!, byCar[n]! * partByCar[a]!];
       if (!(walking + driving > 0)) continue;
+      onFoot[n]! -= walking;
+      byCar[n]! -= driving;
+      if (isAsking) continue;
       goers.onFoot[n]! += sign * walking;
       goers.byCar[n]! += sign * driving;
       const [afoot, all] = [sent.onFoot[a]!, sent.onFoot[a]! + sent.byCar[a]!];

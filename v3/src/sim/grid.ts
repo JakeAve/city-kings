@@ -150,24 +150,28 @@ export function gridOf({ carries, sources, lots, door, serves, reach }: GridPlan
 export function shareOut(
   grid: Grid,
   makes: readonly number[],
-  lots: readonly number[],
+  lots: Int32Array,
   use: (lot: number) => number,
 ): Shares {
   const nets = Array.from({ length: grid.count }, (): Supply => ({ makes: 0, uses: 0 }));
   grid.sources.forEach((net, n) => (nets[net]!.makes += makes[n]!));
   const dark = new Uint8Array(SIZE);
-  for (const i of grid.order) {
+  for (let k = 0; k < lots.length; k++) {
+    const i = lots[k]!;
     const need = use(i);
     if (!need) continue;
-    const net = nets[grid.uses[i]!]!;
-    net.uses += need;
-    if (net.uses > net.makes) dark[i] = 1;
-  }
-  for (const i of lots) {
     const at = grid.uses[i]!;
-    if ((at >= 0 && at < grid.fed) || !use(i)) continue;
-    if (at >= 0) nets[at]!.uses += use(i);
-    dark[i] = 1;
+    if (at >= 0) nets[at]!.uses += need;
+    if (at < 0 || at >= grid.fed) dark[i] = 1;
+  }
+  // Only where there isn't enough for all does it matter who is nearest.
+  const isShort = nets.map((net, at) => at < grid.fed && net.uses > net.makes);
+  if (!isShort.includes(true)) return { nets, dark };
+  const used = nets.map(() => 0);
+  for (const i of grid.order) {
+    const at = grid.uses[i]!;
+    const need = isShort[at] ? use(i) : 0;
+    if (need && (used[at]! += need) > nets[at]!.makes) dark[i] = 1;
   }
   return { nets, dark };
 }

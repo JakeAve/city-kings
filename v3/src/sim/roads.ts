@@ -28,6 +28,8 @@ export const isStreet = (city: City, i: number) =>
 export interface Streets {
   /** Every lot of homes, Shops, Works or farm with a street in reach, in the city's own order. */
   lots: number[];
+  /** The same lots by tile, for sums of whole numbers: those are the same in any order, and memory is read in a row. */
+  inRows: Int32Array;
   /** The nearest street to each lot, or -1. On a farm it can be far away. */
   door: Int32Array;
   /** 1 where a paved road is in reach. */
@@ -70,7 +72,8 @@ export function streetsOf(city: City, rules: Rules, farms: Site<"farm">[]): Stre
   const places = SIZE + 1;
   const turns = Float64Array.from(lots, (i) => Math.floor(hash(city.seed, i) * TURNS) * places + i);
   turns.sort();
-  return { lots: Array.from(turns, (n) => n % places), door, paved };
+  const inRows = Int32Array.from(lots).sort();
+  return { lots: Array.from(turns, (n) => n % places), inRows, door, paved };
 }
 /** So many turns times the largest map is still a whole number. */
 const TURNS = 2 ** 32;

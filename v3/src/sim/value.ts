@@ -89,12 +89,9 @@ export function valueParts(
     shopping: isLivedIn ? all + (none - all) * traffic.shopless[i]! : 0,
   };
 }
-/** The land value these points lead to. */
-export const valueOf = (rules: Rules, parts: ValueParts) =>
-  Math.max(
-    rules.value.least,
-    Math.min(
-      rules.value.most,
-      Object.values(parts).reduce((sum, n) => sum + n, 0),
-    ),
-  );
+/** The land value these points lead to. Written out, because every lot asks and a list for each would be slow. */
+export function valueOf({ value }: Rules, p: ValueParts): number {
+  const around = p.base + p.parks + p.water + p.shopsAround + p.pollution + p.safety + p.highway;
+  const sum = around + p.quiet + p.dirtRoad + p.commute + p.shopping;
+  return Math.max(value.least, Math.min(value.most, sum));
+}

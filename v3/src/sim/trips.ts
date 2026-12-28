@@ -28,6 +28,7 @@ import {
 } from "./network";
 import { isRoad, isStreet, pairs, waysOut } from "./roads";
 import { byStretch, waysOf } from "./stretches";
+import type { Due } from "./turns";
 import type { Layout } from "./world";
 
 /** People who live on a lot, or jobs on it. Whole numbers, also under changed rules. */
@@ -129,7 +130,8 @@ export function crowdOf(city: City, rules: Rules, { net, streets, firms }: Layou
   const places = () => new Float32Array(net.nodeAt.length);
   const [onFoot, byCar, lotJobs, counters] = [places(), places(), places(), places()];
   let [people, jobs, shopJobs] = [0, 0, 0];
-  for (const i of streets.lots) {
+  for (let k = 0; k < streets.inRows.length; k++) {
+    const i = streets.inRows[k]!;
     const size = sizeOf(city, rules, i);
     if (!size) continue;
     const at = footOf(net, streets.door[i]!);
@@ -349,8 +351,11 @@ function hasStreet({ first, links, nodeAt }: Network, place: number): boolean {
 }
 
 /** People who have no place yet. */
-const lookers = (living: Float32Array, goes: number, has: Float32Array) =>
-  living.map((n, at) => lessThan0(n * goes - has[at]!));
+function lookers(living: Float32Array, goes: number, has: Float32Array) {
+  const all = new Float32Array(living.length);
+  for (let at = 0; at < all.length; at++) all[at] = lessThan0(living[at]! * goes - has[at]!);
+  return all;
+}
 
 /** Sends people out until hardly anybody of so many finds a place any more. */
 export function sendAll(
@@ -360,42 +365,48 @@ export function sendAll(
   goers: Goers,
   people: number,
   sign: 1 | -1 = 1,
+  isAsking = false,
 ) {
   const { rounds, enough } = rules.trips;
   const few = people * enough.part * Math.min(1, people / enough.people);
   const ways = waysOf(net);
-  const all = net.stretches ? byStretch(net, look, goers, sign) : { look, goers };
+  const all = net.stretches ? byStretch(net, look, goers, sign, isAsking) : { look, goers };
   streams.calls++;
   for (let round = 0; round < rounds; round++) {
     streams.rounds++;
-    if (stream(ways, rules, all.look, all.goers, sign) <= few) break;
+    if (stream(ways, rules, all.look, all.goers, sign, isAsking) <= few) break;
   }
   if ("share" in all) all.share();
 }
 /** How often people were sent out since the page or script began, for the bench. The game never reads it. */
 export const streams = { calls: 0, rounds: 0 };
 
-/** On a map with this many streets people look for work one week and for Shops the next, because searching it is slow. */
-export const takesTurns = ({ trips }: Rules, { net }: Layout) =>
-  net.nodeAt.length > trips.turnsFrom;
+/** The part of the people with a place who look for another now, for all the weeks since they last could. */
+function againFor({ trips }: Rules, news: number, weeks: number) {
+  let again = 0;
+  // It fades, so in the weeks before there was more of it, up to the week it began.
+  for (let week = 0, was = news; week < weeks; week++, was /= trips.news.fades)
+    again += trips.lookAgain + (was <= 1 ? was : 0) * trips.news.lookAgain;
+  return Math.min(1, again);
+}
 
-/** A week of looking for work and Shops: everybody without, and a small part of all others, who give theirs up. */
-export function lookForWork(city: City, rules: Rules, layout: Layout) {
+/**
+ * A week of looking for work and Shops: everybody without, and a small part of all others, who give theirs up. In a city
+ * that is counted in turns they only look in the weeks for it, because each time is a search of the whole map.
+ */
+export function lookForWork(city: City, rules: Rules, layout: Layout, due?: Due) {
   const { net } = layout;
-  const { lookAgain, news } = rules.trips;
+  const { news } = rules.trips;
   const crowd = crowdOf(city, rules, layout);
   const trips = settleTrips(layout.trips, net, rules, crowd, { isOwn: true, isQuick: true });
   // In a new city everybody looks anyway.
   const isNew = !trips.mark;
   trips.news = net.mark === trips.mark || isNew ? trips.news * news.fades : 1;
   trips.mark = net.mark;
-  // In a city that has just begun they look for both.
-  const isInTurns = takesTurns(rules, layout) && !isNew;
-  const again = Math.min(
-    1,
-    (isInTurns ? KINDS.length : 1) * (lookAgain + trips.news * news.lookAgain),
-  );
-  for (const kind of isInTurns ? [KINDS[city.week % KINDS.length]!] : KINDS) {
+  for (const kind of KINDS) {
+    const weeks = due ? due.looks[kind] : 1;
+    if (!weeks) continue;
+    const again = againFor(rules, trips.news, weeks);
     const goers = trips[kind];
     shrink(goers, 1 - again);
     const look = {
@@ -448,10 +459,12 @@ export interface Traffic {
   shoplessPeople: number;
 }
 
+/** What is said by home is only worked out for `lots`. */
 export function countTrips(
   city: City,
   rules: Rules,
   layout: Layout,
+  lots: Iterable<number> = layout.streets.inRows,
   crowd = layout.crowd ?? crowdOf(city, rules, layout),
 ): Traffic {
   const { streets, net, trips } = layout;
@@ -507,14 +520,14 @@ export function countTrips(
     boarded.set(stop, paying);
     traffic.fares += paying;
   }
+  const part = (looking: number, living: number) => (living ? Math.min(1, looking / living) : 0);
   const without = (kind: Kind, at: number, walking: number, driving: number) => {
-    const part = (who: "onFoot" | "byCar") => {
-      const living = crowd[who][at]! * crowd.goes[kind];
-      return living ? Math.min(1, all[kind][who][at]! / living) : 0;
-    };
-    return (walking * part("onFoot") + driving * part("byCar")) / (walking + driving);
+    const [who, goes] = [all[kind], crowd.goes[kind]];
+    const onFoot = part(who.onFoot[at]!, crowd.onFoot[at]! * goes);
+    const byCar = part(who.byCar[at]!, crowd.byCar[at]! * goes);
+    return (walking * onFoot + driving * byCar) / (walking + driving);
   };
-  for (const i of streets.lots) {
+  for (const i of lots) {
     const living = city.use[i] === Use.Homes ? sizeOf(city, rules, i) : 0;
     if (!living) continue;
     const at = footOf(net, streets.door[i]!);
@@ -565,7 +578,7 @@ export function hire(
     limit: limitOf(rules, "work"),
     full: fullOf(rules, rules.trips.lookAgain),
   };
-  sendAll(net, rules, look, goers, crowd.people);
+  sendAll(net, rules, look, goers, crowd.people, 1, true);
   return drivers.map((n, at) => (n ? 1 - byCar[at]! / all[at]! : 1));
 }
 
@@ -592,7 +605,7 @@ export function comersFor(
     limit: limitOf(rules, "work"),
     full: fullOf(rules, wouldLook),
   };
-  sendAll(net, rules, look, goers, crowd.people);
+  sendAll(net, rules, look, goers, crowd.people, 1, true);
   // All jobs of a street are alike, so its new ones get their part of all who come.
   return jobs.map((n, at) => {
     if (!n) return 0;

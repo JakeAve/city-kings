@@ -1,11 +1,12 @@
 import type { Rules } from "../balance";
-import { type City, density, SIZE, Use } from "./city";
+import { type City, density, Use } from "./city";
 import { type Cover, coverOf } from "./cover";
 import { crimeOf } from "./crime";
-import { spread } from "./fields";
+import { each, spread, wholeMap, wider } from "./fields";
 import { plotOf } from "./land";
 import { loadAt } from "./network";
 import type { Traffic } from "./trips";
+import type { Due } from "./turns";
 import type { Layout } from "./world";
 
 /** What is around each tile. */
@@ -19,42 +20,46 @@ export interface Surroundings {
   crime: Float32Array;
 }
 
+/** With `due` it is only worked out where that says. */
 export function surroundingsOf(
   city: City,
   rules: Rules,
   layout: Layout,
   traffic: Traffic,
+  due?: Due,
 ): Surroundings {
+  const areas = due?.areas ?? wholeMap();
+  const dirtyAreas = due ? [...areas, ...due.districts.watched] : areas;
   const { crowd: crowdRule, shopsAround, pollution: dirt } = rules.value;
-  const [dirty, levels, shopLevels] = [
-    new Float32Array(SIZE),
-    new Float32Array(SIZE),
-    new Float32Array(SIZE),
-  ];
-  for (const i of layout.streets.lots) {
-    const [use, level] = [city.use[i], city.level[i]!];
-    if (use === Use.Works) dirty[i] = level * dirt.works[density(city, i)];
-    if (use === Use.Homes || use === Use.Shops) levels[i] = level;
-    if (use === Use.Shops && !city.office[i]) shopLevels[i] = level;
-  }
+  const { door } = layout.streets;
+  const levelOf = (i: number) => (door[i]! >= 0 ? city.level[i]! : 0);
+  const levels = each(wider(areas, crowdRule.reach), (i) =>
+    city.use[i] === Use.Homes || city.use[i] === Use.Shops ? levelOf(i) : 0,
+  );
+  const shopLevels = each(wider(areas, shopsAround.reach), (i) =>
+    city.use[i] === Use.Shops && !city.office[i] ? levelOf(i) : 0,
+  );
+  // Cars are on the first layer of the network, whose nodes are the tiles themselves.
+  const dirty = each(wider(dirtyAreas, dirt.reach), (i) => {
+    if (city.use[i] === Use.Works) return levelOf(i) * dirt.works[density(city, i)];
+    if (city.use[i] !== Use.Road) return 0;
+    return Math.min(dirt.mostRoad, loadAt(layout.net, i) / dirt.traffic);
+  });
   for (const building of city.buildings)
     for (const i of plotOf(rules, building)) dirty[i] = rules.buildings[building.type].pollution;
   for (const { zone, tiles } of layout.sites)
     for (const i of tiles) dirty[i] = rules.land[zone].pollution;
-  // Cars are on the first layer of the network, whose nodes are the tiles themselves.
-  for (let i = 0; i < SIZE; i++)
-    if (city.use[i] === Use.Road)
-      dirty[i] = Math.min(dirt.mostRoad, loadAt(layout.net, i) / dirt.traffic);
 
-  const crowd = spread(levels, crowdRule.reach);
-  const cover = coverOf(city, rules, layout);
+  const crowd = spread(levels, crowdRule.reach, areas);
+  const near = spread(dirty, dirt.reach, dirtyAreas);
+  const cover = coverOf(city, rules, layout, areas);
   return {
     crowd,
-    shops: spread(shopLevels, shopsAround.reach),
-    pollution: spread(dirty, dirt.reach).map(
-      (n) => dirt.most * (1 - Math.exp((-n * dirt.each) / dirt.most)),
+    shops: spread(shopLevels, shopsAround.reach, areas),
+    pollution: each(dirtyAreas, (i) =>
+      near[i] ? dirt.most * (1 - Math.exp((-near[i]! * dirt.each) / dirt.most)) : 0,
     ),
     cover,
-    crime: crimeOf(rules, crowd, traffic.jobless, cover.police),
+    crime: crimeOf(rules, crowd, traffic.jobless, cover.police, areas),
   };
 }

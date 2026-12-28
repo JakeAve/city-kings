@@ -16,8 +16,6 @@ export const trips = {
   spareCounters: 1.1,
   /** The part of the people with a job or a Shop who look for another each week. */
   lookAgain: 0.005,
-  /** With more places on its network than this, a city spreads what needs a search of the whole map over a month. */
-  turnsFrom: 100_000,
   /**
    * How often in a week those who found nothing are sent on: at most so many times, and no more once a round finds places
    * for less than `part` of the people. In a city under `people` that part is smaller, down to 0, as rounds cost less there
