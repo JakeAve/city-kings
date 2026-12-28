@@ -144,7 +144,7 @@ export function runBusinesses(
   const people = { low: 0, middle: 0, high: 0 };
   let [shops, offices, works] = [0, 0, 0];
   // Sums of parts depend on their order, so a city that isn't counted in turns goes on with the order it always had.
-  for (const i of due ? streets.inRows : streets.lots) {
+  for (const i of city.counting > 1 ? streets.inRows : streets.lots) {
     const use = city.use[i];
     const size = sizeOf(city, rules, i);
     if (!size) continue;

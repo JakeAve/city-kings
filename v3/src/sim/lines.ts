@@ -107,13 +107,16 @@ export function findLines(rides: readonly [number, number][]): number[][] {
 
 /** The row or column that a line follows most. */
 function nameOf(kind: Ride, tiles: number[]): string {
-  const counts = new Map<string, number>();
-  for (const i of tiles)
-    for (const name of [`row ${yOf(i)}`, `column ${xOf(i)}`])
-      counts.set(name, (counts.get(name) ?? 0) + 1);
-  let [best, most] = ["", 0];
-  for (const [name, count] of counts) if (count > most) [best, most] = [name, count];
-  return `${TITLES[kind]} ${best}`;
+  // Rows are even and columns odd, in the order in which the line gets to them.
+  const counts = new Map<number, number>();
+  const count = (key: number) => counts.set(key, (counts.get(key) ?? 0) + 1);
+  for (const i of tiles) {
+    count(yOf(i) * 2);
+    count(xOf(i) * 2 + 1);
+  }
+  let [best, most] = [0, 0];
+  for (const [key, count] of counts) if (count > most) [best, most] = [key, count];
+  return `${TITLES[kind]} ${best % 2 ? "column" : "row"} ${best >> 1}`;
 }
 
 function whyEmpty(city: City, reach: number, kind: Ride, stops: number[]): string | null {
