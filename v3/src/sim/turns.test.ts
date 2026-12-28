@@ -1,6 +1,6 @@
 import { expect, test } from "vite-plus/test";
 import { act, type Action, type City, newCity, pack, report, step, tileAt, unpack } from "./index";
-import { dueNow } from "./turns";
+import { dueNow, Waits } from "./turns";
 import { countLife, layoutOf, rulesOf } from "./world";
 
 const TOWN: Action[] = [
@@ -104,6 +104,29 @@ test("a tax of today doesn't count for the weeks before it", () => {
   expect(Math.max(...dueIn(city).grows)).toBeGreaterThan(1);
   expect(act(city, { do: "taxes", rates: { ...city.taxes } })).toMatchObject({ ok: true });
   expect(Math.max(...dueIn(city).grows)).toBe(1);
+});
+
+test("nor does it when something of the same week is undone", () => {
+  const city = town(2, 60);
+  expect(act(city, { do: "park", from: [5, 5], to: [5, 5] })).toMatchObject({ ok: true });
+  expect(act(city, { do: "taxes", rates: { ...city.taxes } })).toMatchObject({ ok: true });
+  expect(act(city, { do: "undo" })).toMatchObject({ ok: true });
+  expect(Math.max(...dueIn(city).grows)).toBe(1);
+});
+
+test.each([2, 3] as const)("at level %i a farm can lie where a home waited to grow", (level) => {
+  const city = town(level, 20);
+  let farms = 0;
+  for (let week = 0; week < 60; week++) {
+    const tile = city.turns!.waits.findIndex((n, i) => (n & Waits.Grows) > 0 && city.use[i]! > 0);
+    if (tile >= 0) {
+      const at: [number, number] = [tile % 120, Math.floor(tile / 120)];
+      act(city, { do: "clear", what: "surface", from: at, to: at });
+      if (act(city, { do: "farm", from: at, to: at }).ok) farms++;
+    }
+    step(city);
+  }
+  expect(farms).toBeGreaterThan(5);
 });
 
 test("a city that goes over a line is not counted anew at once, so what changes comes over some weeks", () => {

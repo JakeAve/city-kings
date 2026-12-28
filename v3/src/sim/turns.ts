@@ -16,6 +16,8 @@ export interface Turns {
   last: number[];
   /** The last week in which the player changed something here or near. */
   touched: number[];
+  /** The last week in which the player changed the taxes, which are felt everywhere. */
+  taxed: number;
   /** Lots that got bigger or smaller since `last`, and 1 where that was so much that the next week is counted too. */
   changed: number[];
   busy: number[];
@@ -104,6 +106,7 @@ function newTurns(city: City, rules: Rules): Turns {
   return {
     last: each(city.week - 1),
     touched: each(0),
+    taxed: 0,
     changed: each(0),
     busy: each(0),
     harvest: {},
@@ -127,12 +130,13 @@ export function dueNow(city: City, rules: Rules, layout: Layout): Due | undefine
     shop: counting.look.shop[city.counting - 1]!,
   };
   const isTurn = (each: number, later: number) => (week + later) % each === 0;
+  const since = turns.touched.map((touched) => week - Math.max(touched, turns.taxed));
   const weeks = turns.last.map((last, n) => {
-    const isBusy = turns.busy[n] || week - turns.touched[n]! < every;
+    const isBusy = turns.busy[n] || since[n]! < every;
     return isBusy || (week + n) % every === 0 ? week - last : 0;
   });
   // A park of today isn't paid as if it had stood there for weeks.
-  const grows = weeks.map((n, at) => Math.min(n, week - turns.touched[at]! + 1));
+  const grows = weeks.map((n, at) => Math.min(n, since[at]! + 1));
   const districts = (layout.districts ??= districtsIn(city, rules, layout));
   const { of } = districts;
   const lots = layout.streets.lots.filter((i) => weeks[of[i]!]);

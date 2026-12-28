@@ -329,6 +329,7 @@ export function grow(city: City, rules: Rules, layout: Layout, life: Life, due?:
   /** It was told to grow, and nobody has cleared or zoned it since. */
   const isTold = (i: number) =>
     (turns!.waits[i]! & Waits.Grows) > 0 &&
+    isLot(city.use[i]) &&
     layout.streets.door[i]! >= 0 &&
     city.level[i]! < topOf(city, rules, i);
   // Homes that were told to grow count as if they had, or too many would be.
@@ -338,7 +339,11 @@ export function grow(city: City, rules: Rules, layout: Layout, life: Life, due?:
   const chance = (each: number, weeks: number) => 1 - (1 - each) ** weeks;
   for (const i of due?.lots ?? layout.streets.lots) {
     const [use, level] = [city.use[i], city.level[i]!];
-    if (!isLot(use)) continue;
+    if (!isLot(use)) {
+      // A farm can lie where a lot waited.
+      if (turns) turns.waits[i] = 0;
+      continue;
+    }
     const at = due ? due.districts.of[i]! : 0;
     const toGrow = due ? chance(rules.growth.grow, due.grows[at]!) : rules.growth.grow;
     const toShrink = due ? chance(rules.growth.shrink, due.weeks[at]!) : rules.growth.shrink;

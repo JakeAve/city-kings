@@ -120,7 +120,7 @@ function planFor(city: City, rules: Rules, action: Action): Plan {
       return free(() => {
         Object.assign(city.taxes, action.rates);
         // A tax of today counts for this week alone, or lowering it for a week now and then would pay.
-        city.turns?.touched.fill(city.week);
+        if (city.turns) city.turns.taxed = city.week;
       });
     }
     case "fare": {
