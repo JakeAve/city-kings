@@ -1,7 +1,5 @@
 // Cities on the player's disk: one folder they picked, one file a city, exactly as `pack` writes it.
 
-import { type City, pack, unpack } from "../sim";
-
 declare global {
   interface FileSystemHandle {
     queryPermission(options: { mode: "readwrite" }): Promise<PermissionState>;
@@ -89,10 +87,9 @@ export async function listCities(folder: Folder): Promise<Listed[]> {
 }
 
 export interface OpenCity {
-  city: City;
   file: string;
   /** Never call it again before it is done. */
-  save(): Promise<void>;
+  save(text: string): Promise<void>;
   /** Lets other tabs open it. */
   close(): Promise<void>;
 }
@@ -133,15 +130,11 @@ function hold(folder: Folder, file: string): Promise<() => Promise<void>> {
 /** `stamp` is of the file as this page last read or wrote it. If it differs, something else wrote the file. */
 const opened = (
   handle: FileSystemFileHandle,
-  city: City,
   stamp: string,
   close: OpenCity["close"],
 ): OpenCity => ({
-  city,
   file: handle.name,
-  save: async () => {
-    // Before anything waits, so the city can't change halfway.
-    const text = pack(city);
+  save: async (text) => {
     if (stampOf(await handle.getFile()) !== stamp)
       throw new Refused("Something else changed this city's file, so it was left alone.");
     stamp = await write(handle, text);
@@ -149,12 +142,16 @@ const opened = (
   close,
 });
 
-export async function openCity(folder: Folder, file: string): Promise<OpenCity> {
+/** The text isn't checked. If there is no city in it, close it again. */
+export async function openCity(
+  folder: Folder,
+  file: string,
+): Promise<{ open: OpenCity; text: string }> {
   const letGo = await hold(folder, file);
   try {
     const handle = await folder.getFileHandle(file);
     const content = await handle.getFile();
-    return opened(handle, unpack(await content.text()), stampOf(content), letGo);
+    return { open: opened(handle, stampOf(content), letGo), text: await content.text() };
   } catch (error) {
     await letGo();
     throw error;
@@ -162,15 +159,14 @@ export async function openCity(folder: Folder, file: string): Promise<OpenCity> 
 }
 
 /** Saves a city under the first free name and opens it. Never touches a file that is there already. */
-export async function addCity(folder: Folder, city: City): Promise<OpenCity> {
-  const text = pack(city);
-  const { file, letGo } = await holdFreeName(folder, city.name);
+export async function addCity(folder: Folder, name: string, text: string): Promise<OpenCity> {
+  const { file, letGo } = await holdFreeName(folder, name);
   try {
     const handle = await folder.getFileHandle(file, { create: true });
     if ((await handle.getFile()).size)
       throw new Refused("Another file just took this name. Try again.");
     try {
-      return opened(handle, city, await write(handle, text), letGo);
+      return opened(handle, await write(handle, text), letGo);
     } catch (error) {
       // Only the empty start of this save is taken away.
       if (!(await handle.getFile().catch(() => null))?.size)
@@ -184,11 +180,10 @@ export async function addCity(folder: Folder, city: City): Promise<OpenCity> {
 }
 
 /** Gives the player a file to keep. */
-export function download(city: City) {
-  const text = pack(city);
+export function download(name: string, text: string) {
   const link = document.createElement("a");
   link.href = URL.createObjectURL(new Blob([text]));
-  link.download = fileName(city.name) + ENDING;
+  link.download = fileName(name) + ENDING;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
 }

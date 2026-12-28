@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { type Action, type Quote, quote } from "../sim";
+  import type { Action, Quote } from "../sim";
   import type { Game } from "./game.svelte";
 
   let {
@@ -24,16 +24,18 @@
   let input: HTMLInputElement;
   /** What the player typed and hasn't agreed to yet. */
   let typed: number | null = $state(null);
-  const answer = $derived.by(() => {
-    void game.turn;
-    return typed === null || typed === value ? null : quote(game.city, action(typed));
-  });
+  // svelte-ignore state_referenced_locally
+  const offer = game.look(() =>
+    typed === null || typed === value ? null : { see: "quote", action: action(typed) },
+  );
+  const answer = $derived(offer.now);
 
-  function agree(event: SubmitEvent) {
+  async function agree(event: SubmitEvent) {
     event.preventDefault();
     if (typed === null || !answer?.ok) return;
-    ondone(game.act(action(typed)));
+    const wanted = action(typed);
     typed = null;
+    ondone(await game.act(wanted));
   }
   function cancel() {
     typed = null;

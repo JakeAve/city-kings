@@ -7,26 +7,29 @@
   let { game, ondone }: { game: Game; ondone: (answer: Quote) => void } = $props();
 
   let search = $state("");
-  const all = $derived.by(() => {
-    void game.turn;
-    return leaves(game.city.rules).map((leaf) => ({
-      ...leaf,
-      name: leaf.path.map(words).join(", "),
-    }));
-  });
+  const all = $derived(
+    leaves(game.city.rules).map((leaf) => ({ ...leaf, name: leaf.path.map(words).join(", ") })),
+  );
   const shown = $derived(
     all.filter(({ name }) => name.toLowerCase().includes(search.toLowerCase())),
   );
   const changed = $derived(all.filter(({ value, base }) => value !== base).length);
 
-  function change(changes: RuleChanges): boolean {
-    const answer = game.act({ do: "rules", changes });
-    ondone(answer);
-    return answer.ok;
+  let last: Promise<unknown> = Promise.resolve();
+  /** `next` has all changes in it, so it is asked for only when the change before is in the city. */
+  function change(next: () => RuleChanges): Promise<boolean> {
+    const done = last.then(async () => {
+      const answer = await game.act({ do: "rules", changes: next() });
+      ondone(answer);
+      return answer.ok;
+    });
+    last = done;
+    return done;
   }
-  function set({ path, value }: Leaf, input: HTMLInputElement) {
+  async function set({ path, value }: Leaf, input: HTMLInputElement) {
     const next = input.valueAsNumber;
-    const isSet = Number.isFinite(next) && change(withNumber(game.city.rules, path, next));
+    const isSet =
+      Number.isFinite(next) && (await change(() => withNumber(game.city.rules, path, next)));
     // An empty box, or a number that was refused.
     if (!isSet) input.value = String(value);
   }
@@ -35,7 +38,7 @@
 <p>
   <label>Search <input type="search" bind:value={search} /></label>
   {changed} changed
-  <button disabled={!changed} onclick={() => change({})}>Put all back</button>
+  <button disabled={!changed} onclick={() => change(() => ({}))}>Put all back</button>
 </p>
 <ul class="rules">
   {#each shown as leaf (leaf.name)}
@@ -50,7 +53,7 @@
         />
       </label>
       {#if leaf.value !== leaf.base}
-        <button onclick={() => change(withNumber(game.city.rules, leaf.path, leaf.base))}>
+        <button onclick={() => change(() => withNumber(game.city.rules, leaf.path, leaf.base))}>
           Back to {leaf.base}
         </button>
       {/if}

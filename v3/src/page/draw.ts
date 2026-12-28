@@ -2,11 +2,10 @@
 
 import {
   type At,
-  type City,
   Ground,
   HEIGHT,
+  type Part,
   SIZE,
-  sites,
   Stop,
   Track,
   Use,
@@ -15,6 +14,7 @@ import {
   xOf,
   yOf,
 } from "../sim";
+import type { Shown } from "./host";
 import { words } from "./words";
 
 type Color = [red: number, green: number, blue: number];
@@ -67,7 +67,8 @@ export interface View {
 export interface Mark {
   from: At;
   to: At;
-  ok: boolean;
+  /** Null while nobody knows yet. */
+  ok: boolean | null;
 }
 /** How far a station reaches. In tiles, and the middle can be between two. */
 export interface Circle {
@@ -79,7 +80,7 @@ export interface Circle {
 const mix = (a: Color, b: Color, share: number) =>
   a.map((from, i) => from + (b[i]! - from) * share) as Color;
 
-function colorOf(city: City, i: number): Color {
+function colorOf(city: Shown, i: number): Color {
   const use = city.use[i]!;
   if (use === Use.Road) return ROADS[city.kind[i]! - 1]!;
   if (use === Use.Empty) return city.ground[i] === Ground.Water ? WATER : LAND;
@@ -92,7 +93,7 @@ function colorOf(city: City, i: number): Color {
 /** The highest value of a layer, or 1 for shares. */
 export const topOf = (layer: Float32Array) => layer.reduce((most, n) => (n > most ? n : most), 1);
 
-function heatOf(city: City, i: number, value: number, top: number): Color {
+function heatOf(city: Shown, i: number, value: number, top: number): Color {
   if (!(value > 0) && city.ground[i] === Ground.Water) return WATER;
   if (Number.isNaN(value)) return NOTHING;
   return mix(NONE!, MOST!, Math.min(1, Math.max(0, value / top)));
@@ -101,7 +102,7 @@ function heatOf(city: City, i: number, value: number, top: number): Color {
 const small = () => new OffscreenCanvas(WIDTH, HEIGHT);
 
 /** One pixel a tile: the city, or one layer of it. */
-export function paint(city: City, layer: Float32Array | null): OffscreenCanvas {
+export function paint(city: Shown, layer: Float32Array | null): OffscreenCanvas {
   const canvas = small();
   const image = new ImageData(WIDTH, HEIGHT);
   const { data } = image;
@@ -119,7 +120,8 @@ export function paint(city: City, layer: Float32Array | null): OffscreenCanvas {
 
 export function draw(
   canvas: HTMLCanvasElement,
-  city: City,
+  city: Shown,
+  parts: Part[],
   tiles: OffscreenCanvas,
   view: View,
   mark: Mark | null,
@@ -203,12 +205,11 @@ export function draw(
     });
   }
   // What stands on an airport, seaport or farm.
-  for (const { parts } of sites(city))
-    for (const { name, x, y, across, down } of parts) {
-      on.strokeRect(x * zoom, y * zoom, across * zoom, down * zoom);
-      if (across * zoom > 30)
-        on.fillText(name, (x + across / 2) * zoom, (y + down / 2) * zoom, across * zoom);
-    }
+  for (const { name, x, y, across, down } of parts) {
+    on.strokeRect(x * zoom, y * zoom, across * zoom, down * zoom);
+    if (across * zoom > 30)
+      on.fillText(name, (x + across / 2) * zoom, (y + down / 2) * zoom, across * zoom);
+  }
   for (const { x, y, reach } of circles) {
     on.beginPath();
     on.arc(x * zoom, y * zoom, reach * zoom, 0, 2 * Math.PI);
@@ -229,9 +230,9 @@ export function draw(
     const [x, y] = [Math.min(mark.from[0], mark.to[0]), Math.min(mark.from[1], mark.to[1])];
     const across = Math.abs(mark.from[0] - mark.to[0]) + 1;
     const down = Math.abs(mark.from[1] - mark.to[1]) + 1;
-    on.fillStyle = mark.ok ? "#0a08" : "#d008";
+    on.fillStyle = mark.ok === null ? "#8888" : mark.ok ? "#0a08" : "#d008";
     on.fillRect(x * zoom, y * zoom, across * zoom, down * zoom);
-    on.strokeStyle = mark.ok ? "#050" : "#800";
+    on.strokeStyle = mark.ok === null ? "#444" : mark.ok ? "#050" : "#800";
     on.strokeRect(x * zoom, y * zoom, across * zoom, down * zoom);
   }
 }

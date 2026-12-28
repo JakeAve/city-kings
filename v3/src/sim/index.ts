@@ -17,7 +17,7 @@ export { streams, WORK_PROBLEMS, type WorkProblem } from "./trips";
 export { placesOf } from "./world";
 export { endsOf, type Tool, toolOf, TOOLS } from "./tools";
 export type { Undoes } from "./undo";
-export { sites } from "./sites";
+export { type Part, sites } from "./sites";
 export type { Riders } from "./riders";
 export { FOOT_PROBLEMS, type FootProblem, type WithoutCar } from "./withoutCar";
 export { step } from "./step";
