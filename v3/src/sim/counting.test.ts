@@ -72,7 +72,8 @@ const COARSE = { counting: { from: [0, 0, 1e9] } };
 const sum = (all: Float32Array) => all.reduce((a, b) => a + b, 0);
 
 test("a stretch ends at crossings and is as long in minutes as the rules say", () => {
-  const { net } = layoutOf(weeks(town(COARSE), 4));
+  const counting = { ...COARSE.counting, onFoot: [0, 4, 4] };
+  const { net } = layoutOf(weeks(town({ counting }), 4));
   const { of, tiles, between } = net.stretches!;
   const at = (x: number, y: number) => of[net.car[footOf(net, tileAt(x, y))]!]!;
   // From crossing to crossing are 29 tiles of half a minute each, and a stretch has 4 minutes at most.

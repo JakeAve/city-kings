@@ -91,8 +91,9 @@ export function layoutOf(city: City): Layout {
   linkTransit(city, rules, links);
   const lines = findLines(links.rides);
   const net = buildNetwork(links, rules.trips.jam, lines);
-  const minutes = rules.counting.stretch[city.counting - 1]!;
-  if (minutes) net.stretches = stretchesOf(net, minutes);
+  const { stretch, onFoot } = rules.counting;
+  const minutes = stretch[city.counting - 1]!;
+  if (minutes) net.stretches = stretchesOf(net, minutes, onFoot[city.counting - 1]!);
   const sites = sitesOf(city, rules);
   const layout: Layout = {
     streets,

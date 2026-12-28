@@ -9,6 +9,8 @@ export const counting = {
   down: 0.8,
   /** People stream over stretches of road at most so many minutes long, or over each tile where this is 0. */
   stretch: [0, 4, 8],
+  /** The same for people on foot, who walk only a few tiles. */
+  onFoot: [0, 0, 8],
   /** A quiet district is counted every so many weeks, and does then what it would do in all of them. */
   every: [1, 4, 8],
   /** People look for work and for Shops every so many weeks. Each is a search of the whole map. */

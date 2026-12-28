@@ -17,8 +17,8 @@ export interface Stretches {
   half: Float32Array;
 }
 
-/** Stretches of at most so many minutes, by car, by line and on foot. So a stretch by car can have several on foot. */
-export function stretchesOf(net: Network, minutes: number): Stretches {
+/** Stretches of at most so many minutes, by car or line and on foot. So a stretch by car can have several on foot. */
+export function stretchesOf(net: Network, minutes: number, onFoot: number): Stretches {
   const { nodeAt, first, links, ridesTo, line, foot, car, time, room, parking } = net;
   const size = nodeAt.length;
   const of = new Int32Array(size).fill(-1);
@@ -59,15 +59,14 @@ export function stretchesOf(net: Network, minutes: number): Stretches {
     all.push(places);
     if (isFoot(places[0]!)) return;
     const feet = places.flatMap((n) => (foot[n]! >= 0 ? [foot[n]!] : []));
-    if (feet.length) cut(feet);
+    if (feet.length) cut(feet, onFoot);
   };
-  const most = minutes * MINUTE;
   /** Adds places in a row as stretches that are short enough. */
-  const cut = (row: number[]) => {
+  const cut = (row: number[], most: number) => {
     let [places, takes] = [[row[0]!], time[row[0]!]!];
     for (let k = 1; k < row.length; k++) {
       const between = timeTo(row[k - 1]!, row[k]!) ?? 0;
-      if (takes + between + time[row[k]!]! > most) {
+      if (takes + between + time[row[k]!]! > most * MINUTE) {
         add(places);
         [places, takes] = [[], -between];
       }
@@ -79,7 +78,7 @@ export function stretchesOf(net: Network, minutes: number): Stretches {
   for (let n = 0; n < size; n++) {
     if (isTaken[n] || isFoot(n)) continue;
     isTaken[n] = 1;
-    cut(isAlong(n) ? [...goOn(n).reverse(), n, ...goOn(n)] : [n]);
+    cut(isAlong(n) ? [...goOn(n).reverse(), n, ...goOn(n)] : [n], minutes);
   }
 
   const count = all.length;
