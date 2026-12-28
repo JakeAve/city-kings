@@ -25,6 +25,7 @@ export function newCity({ name, seed, map, size = MAP, funds, rules = {} }: NewC
     seed: seed >>> 0,
     dice: seed >>> 0,
     week: 0,
+    counting: 1,
     funds: 0,
     monthSoFar: 0,
     lastMonth: null,

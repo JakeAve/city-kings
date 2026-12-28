@@ -1,5 +1,6 @@
 import { buildings, cityJobs, shore } from "./buildings";
 import { business } from "./business";
+import { counting } from "./counting";
 import { cover } from "./cover";
 import { crime } from "./crime";
 import { farms } from "./farms";
@@ -23,6 +24,7 @@ export const RULES = {
   roads,
   transit,
   trips,
+  counting,
   land,
   buildings,
   cityJobs,

@@ -102,6 +102,8 @@ export interface City {
   dice: number;
   /** Weeks since the city began. */
   week: number;
+  /** How coarsely the city is counted: a level of `rules.counting`, from 1. Only `step` changes it. */
+  counting: number;
   funds: number;
   /** What this month brought until now, less what it cost. It is paid when the month ends. */
   monthSoFar: number;

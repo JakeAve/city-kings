@@ -1,3 +1,4 @@
+import type { Rules } from "../balance";
 import { type City, WEEKS_A_MONTH } from "./city";
 import { grow } from "./growth";
 import { settle } from "./income";
@@ -20,4 +21,17 @@ export function step(city: City): void {
   city.funds += city.monthSoFar;
   city.lastMonth = city.monthSoFar;
   city.monthSoFar = 0;
+  const level = countingFor(rules, layout.net.nodeAt.length, city.counting);
+  if (level === city.counting) return;
+  city.counting = level;
+  changed(city, "map");
+}
+
+/** The level at which a network of so many places is counted. It goes down later than up, so that one road doesn't change it to and fro. */
+export function countingFor({ counting }: Rules, places: number, now: number): number {
+  const { from, down } = counting;
+  let level = now;
+  while (level < from.length && places > from[level]!) level++;
+  while (level > 1 && places < from[level - 1]! * down) level--;
+  return level;
 }
