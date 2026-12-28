@@ -14,7 +14,7 @@ export const counting = {
   /** A quiet district is counted every so many weeks, and does then what it would do in all of them. */
   every: [1, 4, 8],
   /** People look for work and for Shops every so many weeks. Each is a search of the whole map. */
-  look: { work: [1, 1, 2], shop: [1, 4, 8] },
+  look: { work: [1, 1, 2], shop: [1, 4, 4] },
   /** So is asking whether homes that grow find work, and who would come to the first jobs on a street. */
   ask: [1, 2, 2],
   /** The side of a district, in tiles. */

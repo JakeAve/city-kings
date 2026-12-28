@@ -99,6 +99,13 @@ test("quiet districts take turns, and one where the player builds is counted eve
   expect(next.weeks.filter((n) => n).length).toBeLessThan(4);
 });
 
+test("a tax of today doesn't count for the weeks before it", () => {
+  const city = town(2, 60);
+  expect(Math.max(...dueIn(city).grows)).toBeGreaterThan(1);
+  expect(act(city, { do: "taxes", rates: { ...city.taxes } })).toMatchObject({ ok: true });
+  expect(Math.max(...dueIn(city).grows)).toBe(1);
+});
+
 test("a city that goes over a line is not counted anew at once, so what changes comes over some weeks", () => {
   const { weeks } = dueIn(town(2, 4));
   expect(weeks.filter((n) => n)).toEqual([1]);
