@@ -144,14 +144,11 @@ export function lookAround(net: Network, areas: Areas, rules: Rules) {
     pace[area]! /= places[area]!;
     parking[area]! /= places[area]!;
   }
-  /** The time from each area to the next, for each way in `to`. Every search uses all of them, so they are worked out once. */
-  const takes = new Float64Array(to.length);
+  /** The driving or riding of each way in `to`. Every search uses all of them, so it is worked out once. */
+  const drive = new Float64Array(to.length);
   for (let area = 0; area < count; area++)
     for (let e = first[area]!; e < first[area + 1]!; e++)
-      takes[e] = Math.max(
-        tiles[e]! ? 1 : 0,
-        extra[e]! + (tiles[e]! * (pace[area]! + pace[to[e]!]!)) / 2,
-      );
+      drive[e] = (tiles[e]! * (pace[area]! + pace[to[e]!]!)) / 2;
   const most = Math.round(rules.trips.workMinutes * MINUTE);
   const best = new Float32Array(count).fill(Infinity);
   const buckets: number[][] = Array.from({ length: most + 1 }, () => []);
@@ -171,7 +168,7 @@ export function lookAround(net: Network, areas: Areas, rules: Rules) {
         if (!isRide[at]) visit(at, time);
         for (let e = first[at]!; e < first[at + 1]!; e++) {
           const next = to[e]!;
-          const arrives = time + takes[e]!;
+          const arrives = Math.max(time + (tiles[e]! ? 1 : 0), time + extra[e]! + drive[e]!);
           if (arrives > limit || arrives >= best[next]!) continue;
           // Nobody drives, rides and drives again. The other roads of the same block are near enough to walk.
           if (isRide[next] && !isRide[at] && block[at] !== block[from]) continue;
