@@ -8,12 +8,18 @@ export function crimeOf(
   jobless: Float32Array,
   police: Float32Array,
   areas: readonly Area[],
+  /** Land outside of these areas has the crime of an empty place, or 0 if nobody asks. */
+  isAll: boolean,
 ): Float32Array {
   const { base, crowd: full, jobless: idle, most, police: help } = rules.crime;
-  return each(areas, (i) => {
-    const rough = base + crowd[i]! * full + jobless[i]! * idle;
-    return Math.min(most, rough * (1 - help * police[i]!));
-  });
+  return each(
+    areas,
+    (i) => {
+      const rough = base + crowd[i]! * full + jobless[i]! * idle;
+      return Math.min(most, rough * (1 - help * police[i]!));
+    },
+    isAll ? Math.min(most, base) : 0,
+  );
 }
 
 /** What crime does to land value: a safe place is worth more. */

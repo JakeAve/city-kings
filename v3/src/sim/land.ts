@@ -99,7 +99,7 @@ export function hasWater(city: City, rules: Rules, building: Building): boolean 
   for (const i of plotOf(rules, building))
     around(i, building.type === "pump" ? reach : 0, (tile) => void near.add(tile));
   const isWet = (i: number) => isWater(city, i);
-  return [...near].some((i) => isWet(i) && floodFrom([i], isWet, least).size >= least);
+  return [...near].some((i) => isWet(i) && floodFrom([i], isWet, least).length >= least);
 }
 
 export function planBuilding(city: City, rules: Rules, type: BuildingType, at: At): Plan {

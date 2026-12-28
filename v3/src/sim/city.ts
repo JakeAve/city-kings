@@ -153,6 +153,21 @@ export const isWater = (city: City, i: number) => city.ground[i] === Ground.Wate
 export const roadKind = (city: City, i: number) => ROAD_KINDS[city.kind[i]! - 1]!;
 export const density = (city: City, i: number) => DENSITIES[city.kind[i]! - 1]!;
 export const incomeOf = (city: City, i: number): Income => INCOMES[(city.income[i] || 2) - 1]!;
+/** Calls `visit` for each tile that touches this one by a side. */
+export function eachBeside(i: number, visit: (next: number) => void) {
+  const x = xOf(i);
+  if (x > 0) visit(i - 1);
+  if (x < WIDTH - 1) visit(i + 1);
+  if (i >= WIDTH) visit(i - WIDTH);
+  if (i < SIZE - WIDTH) visit(i + WIDTH);
+}
+/** The tiles along the edge of the map, in their own order. */
+export function edgeTiles(): number[] {
+  const all: number[] = [];
+  for (let y = 0; y < HEIGHT; y++)
+    for (let x = 0; x < WIDTH; x += y % (HEIGHT - 1) ? WIDTH - 1 : 1) all.push(tileAt(x, y));
+  return all;
+}
 /** Calls `visit` for every tile within `reach` tiles across and down, with its distance on foot. */
 export function around(i: number, reach: number, visit: (tile: number, steps: number) => void) {
   const [x, y] = [xOf(i), yOf(i)];

@@ -1,4 +1,4 @@
-import { HEIGHT, SIZE, WIDTH } from "./city";
+import { type City, HEIGHT, SIZE, WIDTH } from "./city";
 
 /** A part of the map, up to but without `right` and `bottom`. */
 export interface Area {
@@ -8,6 +8,22 @@ export interface Area {
   bottom: number;
 }
 export const wholeMap = (): Area[] => [{ x: 0, y: 0, right: WIDTH, bottom: HEIGHT }];
+/**
+ * The part of the map where something is built, with what is within so many tiles of it. No field of the city is felt outside.
+ * ponytail: one box around everything, so two towns in far corners make it the whole map. One box a district would be tighter.
+ */
+export function builtPart({ use }: City, by: number): Area[] {
+  let [x, y, right, bottom] = [WIDTH, HEIGHT, 0, 0];
+  for (let row = 0, i = 0; row < HEIGHT; row++)
+    for (let column = 0; column < WIDTH; column++, i++) {
+      if (!use[i]) continue;
+      if (column < x) x = column;
+      if (column >= right) right = column + 1;
+      if (row < y) y = row;
+      bottom = row + 1;
+    }
+  return right ? wider([{ x, y, right, bottom }], by) : [];
+}
 /** The same areas with what is within so many tiles of them. They can lie over each other. */
 export const wider = (areas: readonly Area[], by: number): Area[] =>
   areas.map(({ x, y, right, bottom }) => ({
@@ -16,9 +32,14 @@ export const wider = (areas: readonly Area[], by: number): Area[] =>
     right: Math.min(WIDTH, right + by),
     bottom: Math.min(HEIGHT, bottom + by),
   }));
-/** A value for each tile in these areas. It is 0 everywhere else. */
-export function each(areas: readonly Area[], value: (tile: number) => number): Float32Array {
+/** A value for each tile in these areas, and `rest` everywhere else. */
+export function each(
+  areas: readonly Area[],
+  value: (tile: number) => number,
+  rest = 0,
+): Float32Array {
   const all = new Float32Array(SIZE);
+  if (rest) all.fill(rest);
   for (const { x, y, right, bottom } of areas)
     for (let row = y; row < bottom; row++)
       for (let i = row * WIDTH + x; i < row * WIDTH + right; i++) all[i] = value(i);
@@ -31,7 +52,11 @@ export function each(areas: readonly Area[], value: (tile: number) => number): F
  * running sums, and running sums of those along each slant, a tile costs the same for any reach.
  * With `areas` it is only worked out there, and `sources` only has to be right within reach of them.
  */
-export function spread(sources: Float32Array, reach: number, areas = wholeMap()): Float32Array {
+export function spread(
+  sources: Float32Array,
+  reach: number,
+  areas: readonly Area[] = wholeMap(),
+): Float32Array {
   const out = new Float32Array(SIZE);
   for (const area of areas) spreadIn(area, wider([area], reach)[0]!, sources, reach, out);
   return out;
@@ -76,8 +101,9 @@ function spreadIn(area: Area, from: Area, sources: Float32Array, reach: number, 
     }
 }
 /** The field around every tile that `is` true for. */
-export const spreadFrom = (is: (tile: number) => boolean, reach: number) =>
+export const spreadFrom = (is: (tile: number) => boolean, reach: number, areas: readonly Area[]) =>
   spread(
-    Float32Array.from({ length: SIZE }, (_, i) => (is(i) ? 1 : 0)),
+    each(wider(areas, reach), (i) => (is(i) ? 1 : 0)),
     reach,
+    areas,
   );

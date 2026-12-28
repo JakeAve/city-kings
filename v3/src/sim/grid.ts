@@ -1,4 +1,4 @@
-import { around, inside, SIZE, tileAt, WIDTH, xOf } from "./city";
+import { around, eachBeside, inside, SIZE, tileAt } from "./city";
 
 // What power has in common with water: tiles that carry it, sources that feed them, and lots that use it.
 
@@ -33,14 +33,6 @@ export interface Gap {
   missing: number;
 }
 
-function beside(i: number, visit: (next: number) => void) {
-  const x = xOf(i);
-  if (x > 0) visit(i - 1);
-  if (x < WIDTH - 1) visit(i + 1);
-  if (i >= WIDTH) visit(i - WIDTH);
-  if (i < SIZE - WIDTH) visit(i + WIDTH);
-}
-
 export interface GridPlan {
   carries: (i: number) => boolean;
   /** The top left tile and side of each source. It feeds every tile that carries within `reach`, and so joins them. */
@@ -58,7 +50,8 @@ export function gridOf({ carries, sources, lots, door, serves, reach }: GridPlan
   const net = new Int32Array(SIZE).fill(-1);
   const near = new Int32Array(SIZE).fill(-1);
   const steps = new Int32Array(SIZE).fill(-1);
-  const carry = Uint8Array.from({ length: SIZE }, (_, i) => (carries(i) ? 1 : 0));
+  const carry = new Uint8Array(SIZE);
+  for (let i = 0; i < SIZE; i++) if (carries(i)) carry[i] = 1;
   // The tiles each source feeds, and the sources that feed each of them.
   const feeds = sources.map(({ x, y, size }) => {
     const all: number[] = [];
@@ -87,7 +80,7 @@ export function gridOf({ carries, sources, lots, door, serves, reach }: GridPlan
   const flood = () => {
     for (const i of found) {
       fedBy.get(i)?.forEach(feed);
-      beside(i, visit);
+      eachBeside(i, visit);
     }
     found = [];
     count++;
@@ -112,7 +105,7 @@ export function gridOf({ carries, sources, lots, door, serves, reach }: GridPlan
     queue.push(i);
   };
   for (const all of feeds) for (const i of all) walk(i, 0);
-  for (const i of queue) beside(i, (next) => walk(next, steps[i]! + 1));
+  for (const i of queue) eachBeside(i, (next) => walk(next, steps[i]! + 1));
 
   sources.forEach(({ x, y, size }, n) => {
     for (const i of feeds[n]!) near[i] = ofSource[n]!;
@@ -215,7 +208,7 @@ export function gapsOf(
       }
       if (missing.length) gaps.set(here, { at: missing.at(-1)!, missing: missing.length });
     }
-    beside(i, (next) => {
+    eachBeside(i, (next) => {
       if (from[next] !== -1 || (net[next] === -1 && !open(next))) return;
       if (straight(i) && next - i !== i - from[i]!) return;
       from[next] = i;

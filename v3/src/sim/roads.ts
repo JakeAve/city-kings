@@ -3,6 +3,7 @@ import {
   around,
   type At,
   type City,
+  edgeTiles,
   hash,
   HEIGHT,
   isWater,
@@ -156,7 +157,7 @@ export function linkRoads(city: City, rules: Rules, links: Links) {
 /** Roads that leave the map, straight over its edge, and the jobs they lead to. */
 export function waysOut(city: City, rules: Rules): { tile: number; jobs: number }[] {
   const found: { tile: number; jobs: number }[] = [];
-  for (let i = 0; i < SIZE; i++) {
+  for (const i of edgeTiles()) {
     const [x, y] = [xOf(i), yOf(i)];
     const side = x === 0 || x === WIDTH - 1;
     const end = y === 0 || y === HEIGHT - 1;

@@ -1,7 +1,7 @@
 import type { Rules } from "../balance";
 import type { Trade } from "./business";
 import { type City, HEIGHT, SIZE, Track, Use, WIDTH, xOf, yOf } from "./city";
-import { each, spread, wholeMap, wider } from "./fields";
+import { each, spread, wider } from "./fields";
 import { waysOut } from "./roads";
 import type { Surroundings } from "./surroundings";
 import { sizeOf } from "./trips";
@@ -60,7 +60,7 @@ export function visit(
 ): Visitors {
   const { beach, heritage, seats, reach, by } = rules.business.visitors;
   const { streets } = layout;
-  const pulls = due?.districts.watched ?? wholeMap();
+  const pulls = due?.districts.watched ?? layout.built;
   const jobs = each(wider(pulls, reach), (i) =>
     city.use[i] === Use.Shops && !city.office[i] && streets.door[i]! >= 0
       ? sizeOf(city, rules, i)
@@ -95,7 +95,7 @@ export function visit(
   if (come) {
     // Both ways with the same distances, so that every visitor is counted once. Near Shops get more.
     const shares = pull.map((n, i) => (n ? (n * come) / wants / near[i]! : 0));
-    spread(shares, reach, due?.areas).forEach((n, i) => (shoppers[i]! += n));
+    spread(shares, reach, due?.areas ?? layout.built).forEach((n, i) => (shoppers[i]! += n));
   }
   return { wants, for: sums, can, come };
 }

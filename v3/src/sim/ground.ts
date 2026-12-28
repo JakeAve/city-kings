@@ -53,7 +53,7 @@ export function planReshape(city: City, rules: Rules, what: Reshape, from: At, t
   for (const i of tiles) after.ground[i] = isDredge ? Ground.Water : Ground.Land;
   const why = problemOf(city, rules, after);
   if (why) return refuse(why);
-  const size = isDredge ? floodFrom([tiles[0]!], (i) => isWater(after, i)).size : 0;
+  const size = isDredge ? floodFrom([tiles[0]!], (i) => isWater(after, i)).length : 0;
   return {
     price: rules.land[what] * tiles.length,
     upkeep: 0,
