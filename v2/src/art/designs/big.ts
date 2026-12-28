@@ -153,6 +153,7 @@ const HOMES3: Designs = {
     ribs(add, a + w + 0.04, a, 2.68 - 2 * w, w, H, bar, { ...stone, faces: "s" });
     for (const x of [a, 3 - a - w]) {
       const side = block(add, x, a + w, w, 1.55, 8, LIMESTONE, 0, STONE);
+      ribs(add, x, a, w, w, side, bar, { ...stone, faces: "s" });
       ribs(add, x, a + w, w, 1.55, H, side, { ...stone, faces: "we" });
       const top = block(add, x, a + w + 1.55, w, w, 12, DECO2, 0, STONE);
       ribs(add, x, a + w + 1.55, w, w, H, top, { ...dark, faces: "swe" });
@@ -272,7 +273,7 @@ const SHOPS2: Designs = {
 };
 
 const SHOPS3: Designs = {
-  // The tallest thing in town: a stone shaft in three steps, with a small roof and a long needle.
+  // The tallest thing in town: a stone shaft in steps, its floodlit top under copper and a long needle.
   "Stepped skyscraper": paved((k) => {
     const { add, awn } = k;
     let z = podium(k, 1.5, 1.45, 2.6, 2.5, 3);
