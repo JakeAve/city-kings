@@ -5,6 +5,7 @@ import {
   type City,
   type Density,
   layers,
+  pack,
   report,
   type RuleChanges,
   step,
@@ -43,6 +44,8 @@ export interface Row {
   weeks: number;
   /** Every number of `report`, by its path, as the average of the last weeks. */
   numbers: Record<string, number>;
+  /** Of the saved city at the end. The same number is the same city, to the last byte. */
+  hash?: number;
   /** How full each tile of road is at the end, if the job asks for it. */
   traffic?: number[];
 }
@@ -143,6 +146,7 @@ export function grow(job: Job): Row {
     settled: calm >= CALM,
     weeks: blocks * each * LOOKS,
     numbers,
+    hash: (JSON.parse(pack(city)) as { checksum: number }).checksum,
     // More digits would only make a saved result bigger.
     ...(job.traffic && {
       traffic: Array.from(layers(city).traffic!, (n) => Math.round(n * 1000) / 1000),

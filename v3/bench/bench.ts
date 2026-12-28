@@ -170,6 +170,12 @@ async function main() {
   if (unknown) throw new Error(`report() has no number ${unknown}`);
   console.log(`\n${saved ? "Your files" : "The rules as they are"}, ${seeds} seeds`);
   console.log(table(normal, { before: saved?.rows, show }));
+  if (saved) {
+    const same = normal.filter(({ id, seed, hash }) =>
+      saved.rows.some((row) => row.id === id && row.seed === seed && row.hash === hash),
+    );
+    console.log(`\n${same.length} of ${normal.length} cities are the same to the last byte`);
+  }
   if (saved && options.counting) console.log(`\n${agreement(normal, saved.rows)}`);
   tries.forEach((each, n) => {
     const name = Object.entries(each).map(([path, value]) => `${path} = ${String(value)}`);
