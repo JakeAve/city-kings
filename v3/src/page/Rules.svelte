@@ -7,26 +7,22 @@
   let { game, ondone }: { game: Game; ondone: (answer: Quote) => void } = $props();
 
   let search = $state("");
-  const all = $derived.by(() => {
-    void game.turn;
-    return leaves(game.city.rules).map((leaf) => ({
-      ...leaf,
-      name: leaf.path.map(words).join(", "),
-    }));
-  });
+  const all = $derived(
+    leaves(game.city.rules).map((leaf) => ({ ...leaf, name: leaf.path.map(words).join(", ") })),
+  );
   const shown = $derived(
     all.filter(({ name }) => name.toLowerCase().includes(search.toLowerCase())),
   );
   const changed = $derived(all.filter(({ value, base }) => value !== base).length);
 
-  function change(changes: RuleChanges): boolean {
-    const answer = game.act({ do: "rules", changes });
+  async function change(changes: RuleChanges): Promise<boolean> {
+    const answer = await game.act({ do: "rules", changes });
     ondone(answer);
     return answer.ok;
   }
-  function set({ path, value }: Leaf, input: HTMLInputElement) {
+  async function set({ path, value }: Leaf, input: HTMLInputElement) {
     const next = input.valueAsNumber;
-    const isSet = Number.isFinite(next) && change(withNumber(game.city.rules, path, next));
+    const isSet = Number.isFinite(next) && (await change(withNumber(game.city.rules, path, next)));
     // An empty box, or a number that was refused.
     if (!isSet) input.value = String(value);
   }

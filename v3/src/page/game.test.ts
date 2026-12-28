@@ -1,96 +1,153 @@
-import { afterEach, expect, test, vi } from "vite-plus/test";
+import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import type { OpenCity } from "../save/store";
-import { newCity } from "../sim";
+import { act, type Action, newCity, pack, step, unpack } from "../sim";
 import { Game } from "./game.svelte";
+import { type FromHost, Host, type ToHost } from "./host";
+import type { Join } from "./link";
 
+beforeEach(() => vi.stubGlobal("requestAnimationFrame", (draw: () => void) => setTimeout(draw, 1)));
 afterEach(() => vi.unstubAllGlobals());
 
+const TEXT = pack(newCity({ name: "Slow", seed: 1, map: "empty" }));
+const TOWN: Action[] = [
+  { do: "road", kind: "road", from: [10, 40], to: [60, 40] },
+  { do: "zone", use: "homes", density: "light", from: [10, 38], to: [30, 42] },
+  { do: "zone", use: "works", density: "light", from: [40, 38], to: [60, 42] },
+];
+
+/** Every message arrives later and as a copy, as from a real worker. `alter` can spoil the host or its answers. */
+const joinHere =
+  (alter: { after?: (message: FromHost) => FromHost } = {}): Join =>
+  (hear) => {
+    let isOpen = true;
+    const host = new Host((message) => {
+      const copy = structuredClone(alter.after?.(message) ?? message);
+      setTimeout(() => isOpen && hear(copy));
+    });
+    return {
+      post: (message: ToHost) => {
+        const copy = structuredClone(message);
+        setTimeout(() => host.receive(copy));
+      },
+      end: () => void (isOpen = false),
+    };
+  };
+
 /** A game whose file takes a while, and fails when `disk.full`. */
-function start() {
-  vi.stubGlobal("requestAnimationFrame", () => 0);
-  vi.stubGlobal("cancelAnimationFrame", () => {});
-  const city = newCity({ name: "Slow", seed: 1, map: "empty" });
-  const disk = { full: false, fare: 0, closed: 0 };
+async function start(join = joinHere()) {
+  const disk = { full: false, text: TEXT, closed: 0 };
   const open: OpenCity = {
-    city,
     file: "Slow.city3",
-    save: async () => {
-      const { fare } = city;
+    save: async (text) => {
       await new Promise((done) => setTimeout(done, 5));
       if (disk.full) throw new Error("Full");
-      disk.fare = fare!;
+      disk.text = text;
     },
     close: async () => {
       disk.closed++;
     },
   };
-  return { game: new Game(city, null, open), disk };
+  return { game: await Game.start(TEXT, null, open, false, join), disk };
 }
+const fareIn = (text: string) => unpack(text).fare;
 
 test("leaving never says that a failed save was fine, however many wait for it", async () => {
-  const { game, disk } = start();
+  const { game, disk } = await start();
   disk.full = true;
-  game.act({ do: "fare", dollars: 60 });
+  await game.act({ do: "fare", dollars: 60 });
   const both = [game.close(false), game.close(false), game.save()];
   expect(game.isDirty).toBe(true);
   expect(await Promise.all(both)).toEqual([false, false, undefined]);
   expect([game.problem, disk.closed]).toEqual(["Full", 0]);
   disk.full = false;
   expect(await game.close(false)).toBe(true);
-  expect(disk).toEqual({ full: false, fare: 60, closed: 1 });
+  expect([fareIn(disk.text), disk.closed]).toEqual([60, 1]);
 });
 
-test("a download of a broken city says why", () => {
-  const { game } = start();
-  game.city.funds = Infinity;
-  game.download();
-  expect(game.problem).toContain("broken (funds)");
+test("leaving right after an action or a week saves it, though the page hasn't heard of it", async () => {
+  const { game, disk } = await start();
+  void game.act({ do: "fare", dollars: 60 });
+  game.pass(1);
+  expect(await game.close(false)).toBe(true);
+  expect(fareIn(disk.text)).toBe(60);
 });
 
 test("a change during a save isn't counted as saved", async () => {
-  const { game, disk } = start();
-  game.act({ do: "fare", dollars: 60 });
+  const { game, disk } = await start();
+  await game.act({ do: "fare", dollars: 60 });
   const saving = game.save();
-  await new Promise((done) => setTimeout(done, 1));
-  game.act({ do: "fare", dollars: 70 });
-  await saving;
-  expect([disk.fare, game.isDirty]).toEqual([60, true]);
+  await new Promise((done) => setTimeout(done, 3));
+  const acting = game.act({ do: "fare", dollars: 70 });
+  await Promise.all([saving, acting]);
+  expect([fareIn(disk.text), game.isDirty]).toEqual([60, true]);
   await game.close(false);
-  expect(disk.fare).toBe(70);
+  expect(fareIn(disk.text)).toBe(70);
 });
 
-test("while numbers are slow to show, most of the time goes to weeks, and a pause shows the last one", () => {
-  const { game } = start();
-  let frame: FrameRequestCallback = () => {};
-  vi.stubGlobal("requestAnimationFrame", (next: FrameRequestCallback) => ((frame = next), 0));
-  let clock = 1000;
-  vi.stubGlobal("performance", { now: () => clock });
-  const slow = new Game(game.city, null, null);
-  // Showing takes a second.
-  let turn = 0;
-  Object.defineProperty(slow, "turn", {
-    get: () => turn,
-    set: (next: number) => {
-      turn = next;
-      clock += 1000;
+test("a city that can't be packed is never written, and says why", async () => {
+  const after = (message: FromHost): FromHost =>
+    message.is === "reply" && (message.value as { text?: string } | null)?.text
+      ? { is: "failed", id: message.id, why: "A number in the city is broken (funds)" }
+      : message;
+  const { game, disk } = await start(joinHere({ after }));
+  await game.act({ do: "fare", dollars: 60 });
+  expect(await game.close(false)).toBe(false);
+  expect([game.problem, game.isDirty]).toEqual([expect.stringContaining("(funds)"), true]);
+  expect([disk.text, disk.closed]).toEqual([TEXT, 0]);
+});
+
+test("a damaged file says so and is let go", async () => {
+  let closed = 0;
+  const open: OpenCity = {
+    file: "A",
+    save: async () => {},
+    close: async () => {
+      closed++;
     },
-  });
-  const play = (frames: number) => {
-    for (let n = 0; n < frames; n++) frame((clock += 250));
   };
-  slow.run(4);
-  const [week, first] = [slow.city.week, turn];
-  play(40);
-  const [weeks, shown] = [slow.city.week - week, turn - first];
-  expect(weeks).toBeGreaterThan(35);
-  expect(shown).toBeGreaterThan(2);
-  expect(shown).toBeLessThan(6);
-  slow.run(0);
-  const last = turn;
-  play(20);
-  expect([turn, slow.city.week - week]).toEqual([last, weeks]);
-  // "One week" is always shown at once.
-  slow.pass(1);
-  play(1);
-  expect(turn).toBe(last + 1);
+  await expect(Game.start("{", null, open, false, joinHere())).rejects.toThrow("damaged");
+  expect(closed).toBe(1);
+});
+
+test("when the worker is gone, nobody waits for it and the city can still be left", async () => {
+  await expect(
+    Game.start(TEXT, null, null, false, (_, fail) => {
+      setTimeout(() => fail("Not there"));
+      return { post: () => {}, end: () => {} };
+    }),
+  ).rejects.toThrow("Not there");
+
+  let lose: (why: string) => void = () => {};
+  const { game, disk } = await start((hear, fail) => {
+    lose = fail;
+    return joinHere()(hear, fail);
+  });
+  const acting = game.act({ do: "fare", dollars: 60 });
+  lose("Lost");
+  expect(await acting).toMatchObject({ ok: false, why: "Lost" });
+  expect(game.stopped).toBe("Lost");
+  expect(await game.close(false)).toBe(false);
+  expect(await game.close(true)).toBe(true);
+  expect([disk.text, disk.closed]).toEqual([TEXT, 1]);
+});
+
+test("a city plays the same through the host as without it, and the page only has copies", async () => {
+  const { game, disk } = await start();
+  const alone = unpack(TEXT);
+  for (const action of TOWN) {
+    act(alone, action);
+    expect(await game.act(action)).toMatchObject({ ok: true });
+  }
+  expect(game.city.use).toEqual(alone.use);
+  const before = game.city;
+  const [level, week] = [before.level.slice(), before.week];
+  game.pass(60);
+  for (let n = 0; n < 60; n++) step(alone);
+  await vi.waitFor(() => expect(game.now.week).toBe(60), 10_000);
+  await game.save();
+  expect(disk.text).toBe(pack(alone));
+  expect(game.city.level).toEqual(alone.level);
+  expect([before.level, before.week]).toEqual([level, week]);
+  expect(game.isDirty).toBe(false);
+  await game.close(false);
 });

@@ -2,14 +2,10 @@
   import {
     type Action,
     type Business,
-    explain,
-    heldBack,
-    layers,
     type Quote,
-    quote,
-    report,
     type Taxes,
     type Tool,
+    toolOf,
     TOOLS,
     WEEKS_A_MONTH,
     withChanges,
@@ -55,30 +51,34 @@
     if (chosen !== null) aside.scrollTop = 0;
   });
 
-  // The city changes in place, so everything that reads it reads the turn first.
-  const city = $derived((void game.turn, { ...game.city }));
-  const now = $derived((void game.turn, report(game.city)));
-  const tile = $derived((void game.turn, chosen === null ? null : explain(game.city, chosen)));
+  const city = $derived(game.city);
+  const now = $derived(game.now);
+  // svelte-ignore state_referenced_locally
+  const seen = {
+    tile: game.look(() => (chosen === null ? null : { see: "tile", tile: chosen })),
+    // The layer before stays on the map until the next one is there.
+    heat: game.look<"layer" | "waits">(() => {
+      if (!layer) return null;
+      if (!layer.startsWith(WAITS)) return { see: "layer", name: layer };
+      return { see: "waits", reason: layer.slice(WAITS.length) as Reason };
+    }, true),
+    undo: game.look(() => ({ see: "quote", action: { do: "undo" } })),
+  };
+  const tile = $derived(seen.tile.now);
+  const heat = $derived(seen.heat.now);
   const reasons = $derived.by(() => {
     // The one on the map stays in the list when its last lot is gone.
     const shown = layer.startsWith(WAITS) ? { [layer.slice(WAITS.length)]: 0 } : {};
     const all = Object.entries({ ...shown, ...now.heldBack }) as [Reason, number][];
     return all.sort((a, b) => b[1] - a[1]);
   });
-  const heat = $derived.by(() => {
-    void game.turn;
-    if (layer.startsWith(WAITS)) return heldBack(game.city, layer.slice(WAITS.length) as Reason);
-    return layer ? layers(game.city)[layer]! : null;
-  });
-  // Which layers there are never changes.
-  const names = $derived(Object.keys(layers(game.city)));
 
   const date = $derived.by(() => {
     const year = Math.floor(city.week / WEEKS_A_YEAR) + 1;
     const month = Math.floor((city.week % WEEKS_A_YEAR) / WEEKS_A_MONTH) + 1;
     return `Year ${year}, month ${month}, week ${(city.week % WEEKS_A_MONTH) + 1}`;
   });
-  const reach = $derived((void game.turn, withChanges(game.city.rules).roads.reach));
+  const reach = $derived(withChanges(city.rules).roads.reach);
   const costs = ({ ok, price, upkeep, why, fits, net, serves, riders, asks, undoes }: Quote) => {
     if (ok && riders) return fareWords(riders);
     if (ok && net !== undefined)
@@ -91,16 +91,18 @@
   };
   /** What waits until the player has chosen the fare. */
   let waiting: Action | null = $state.raw(null);
-  function chooseFare(fare: Action | null) {
+  async function chooseFare(fare: Action | null) {
     const action = waiting;
     waiting = null;
-    if (fare && action && game.act(fare).ok) done(game.act(action), doing);
+    if (fare && action && (await game.act(fare)).ok) done(await game.act(action), nameOf(action));
     else said = "Nothing was built.";
   }
   function built(answer: Quote, action: Action) {
     if (answer.asks) waiting = action;
-    else done(answer, doing);
+    else done(answer, nameOf(action));
   }
+  /** By the action, because the player may have taken another tool since. */
+  const nameOf = (action: Action) => words(toolOf(action)?.name ?? action.do);
   const doing = $derived.by(() => (tool ? words(tool.name) : ""));
   function done(answer: Quote, what: string) {
     const { ok, price, upkeep, net } = answer;
@@ -114,15 +116,15 @@
 
   /** The pointer or the keyboard is at the button, so say what it would do. */
   let isAtUndo = $state(false);
-  const undoOffer = $derived((void game.turn, costs(quote(game.city, { do: "undo" }))));
-  const undo = () => done(game.act({ do: "undo" }), "Undo");
+  const undoOffer = $derived(seen.undo.now ? costs(seen.undo.now) : "");
+  const undo = async () => done(await game.act({ do: "undo" }), "Undo");
   function key(event: KeyboardEvent) {
     const isUndo = (event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey;
     if (!isUndo || event.key.toLowerCase() !== "z") return;
     // A box has its own undo.
     if ((event.target as Element).closest?.("input, textarea, select")) return;
     event.preventDefault();
-    if (!event.repeat) undo();
+    if (!event.repeat) void undo();
   }
 
   async function leave() {
@@ -141,7 +143,12 @@
     event.preventDefault();
   }}
 />
-<svelte:document onvisibilitychange={() => document.hidden && void game.save()} />
+<svelte:document
+  onvisibilitychange={() => {
+    game.sleep(document.hidden);
+    if (document.hidden) void game.save();
+  }}
+/>
 
 {#snippet setting(name: string, value: number, action: (n: number) => Action, step: string)}
   <Setting
@@ -186,6 +193,9 @@
       <button onclick={() => game.download()}>Download</button>
     </span>
   </header>
+  {#if game.stopped}
+    <p class="problem" role="alert">The simulation stopped. {game.stopped}</p>
+  {/if}
   {#if game.problem}
     <p class="problem" role="alert">
       Couldn't save{game.file ? ` to ${game.file}` : ""}. {game.problem}
@@ -221,7 +231,7 @@
         Map
         <select bind:value={layer}>
           <option value="">City</option>
-          {#each names as name (name)}<option value={name}>{words(name)}</option>{/each}
+          {#each game.layers as name (name)}<option value={name}>{words(name)}</option>{/each}
           {#each reasons as [reason, lots] (reason)}
             <option value={WAITS + reason}>Lots: {reasonWords(reason)}, {number(lots)}</option>
           {/each}

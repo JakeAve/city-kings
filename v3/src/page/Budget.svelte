@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { type Budget, type BudgetLine, opened, type Side, tileAt } from "../sim";
+  import { type Budget, type BudgetLine, type Side, tileAt } from "../sim";
   import type { Game } from "./game.svelte";
   import { dollars, number, signed, words } from "./words";
 
@@ -15,10 +15,9 @@
 
   let open: { side: Side; line: BudgetLine } | null = $state.raw(null);
   const isOpen = (side: Side, line: string) => open?.side === side && open.line === line;
-  const things = $derived.by(() => {
-    void game.turn;
-    return open ? opened(game.city, open.side, open.line) : [];
-  });
+  // svelte-ignore state_referenced_locally
+  const seen = game.look(() => open && { see: "opened", ...open });
+  const things = $derived(seen.now ?? []);
 </script>
 
 <details>

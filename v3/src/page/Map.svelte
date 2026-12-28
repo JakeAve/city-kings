@@ -7,7 +7,6 @@
     HEIGHT,
     inside,
     type Quote,
-    quote,
     tileAt,
     type Tool,
     WIDTH,
@@ -69,24 +68,26 @@
     return [from, isAcross ? [at[0], from[1]] : [from[0], at[1]]];
   });
   const action = $derived(tool && ends && tool.action(...ends));
-  const answer = $derived.by(() => {
-    void game.turn;
-    return action && quote(game.city, action);
-  });
+  // svelte-ignore state_referenced_locally
+  const cost = game.look(() => action && { see: "quote", action });
+  const answer = $derived(cost.now);
   $effect(() => {
     offer = answer;
   });
 
   const mark = $derived.by((): Mark | null => {
-    if (!ends || !action || !answer) return null;
+    if (!ends || !action) return null;
     const [a, b] = ends;
     const size =
       action.do === "build" ? withChanges(game.city.rules).buildings[action.type].size : 1;
-    return { from: a, to: [b[0] + size - 1, b[1] + size - 1], ok: answer.ok || !!answer.asks };
+    return {
+      from: a,
+      to: [b[0] + size - 1, b[1] + size - 1],
+      ok: answer && (answer.ok || !!answer.asks),
+    };
   });
   /** The area of a station before it is built, and of the one that is chosen. */
   const circles = $derived.by((): Circle[] => {
-    void game.turn;
     const { buildings, cover } = withChanges(game.city.rules);
     const around = (type: BuildingType, x: number, y: number): Circle[] => {
       if (!(type in cover)) return [];
@@ -103,14 +104,11 @@
       ...(action?.do === "build" ? around(action.type, ...action.at) : []),
     ];
   });
-  const tiles = $derived.by(() => {
-    void game.turn;
-    return paint(game.city, heat);
-  });
+  const tiles = $derived(paint(game.city, heat));
   $effect(() => {
     // The canvas has to be painted again when its size changes.
     void [width, height];
-    draw(canvas, game.city, tiles, view, mark, chosen, circles);
+    draw(canvas, game.city, game.parts, tiles, view, mark, chosen, circles);
   });
 
   // A tile chosen from a list may be outside of what is on the screen.
@@ -134,14 +132,16 @@
   }
   function move(event: PointerEvent) {
     if (!event.isPrimary) return;
-    at = tileUnder(event);
-    if (!isSame(at, built)) built = null;
+    const next = tileUnder(event);
+    // The same tile again is no new question.
+    if (!isSame(next, at)) at = next;
+    if (!isSame(next, built)) built = null;
     if (!pan) return;
     const [x, y] = [event.clientX - pan.x, event.clientY - pan.y];
     pan.moved ||= Math.hypot(x, y) > CLICK;
     if (pan.moved) view = { ...view, x: pan.view.x + x, y: pan.view.y + y };
   }
-  function up(event: PointerEvent) {
+  async function up(event: PointerEvent) {
     if (!event.isPrimary) return;
     at = tileUnder(event);
     if (pan) {
@@ -151,12 +151,14 @@
       ];
       if (!pan.moved && event.button === 0) chosen = inside(x, y) ? tileAt(x, y) : null;
       pan = null;
-    } else if (from && action) {
-      const answer = game.act(action);
-      built = answer.ok ? at : null;
-      ondone(answer, action);
     }
+    const [wanted, end] = [from && action, at];
     from = null;
+    if (!wanted) return;
+    const answer = await game.act(wanted);
+    // The pointer may have moved on since.
+    if (answer.ok && at && isSame(end, at)) built = end;
+    ondone(answer, wanted);
   }
   function cancel() {
     from = pan = null;

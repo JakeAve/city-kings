@@ -16,7 +16,7 @@
     rememberedFolder,
     rememberFolder,
   } from "./save/store";
-  import { MAPS, newCity, unpack } from "./sim";
+  import { type City, MAPS, newCity, pack, unpack } from "./sim";
 
   /** The folder from last time, or the one just picked. */
   let folder: Folder | null = $state.raw(null);
@@ -77,9 +77,15 @@
     });
   const open = (file: string) =>
     attempt(async () => {
-      const opened = await openCity(folder!, file);
-      game = new Game(opened.city, folder, opened);
+      const { open, text } = await openCity(folder!, file);
+      game = await Game.start(text, folder, open);
     });
+  /** In a file of its own, or without a folder only on the page. */
+  async function add(city: City, isNew: boolean) {
+    const text = pack(city);
+    if (!hasPicker) game = await Game.start(text, null, null, isNew);
+    else game = await Game.start(text, folder, await addCity(folder!, city.name, text));
+  }
   const start = () =>
     attempt(async () => {
       const city = newCity({
@@ -89,10 +95,7 @@
         size,
         funds: funds ?? undefined,
       });
-      if (hasPicker) {
-        const opened = await addCity(folder!, city);
-        game = new Game(opened.city, folder, opened);
-      } else game = new Game(city, null, null, true);
+      await add(city, true);
     });
   /** A file from anywhere. With a folder, a copy of it is added there. */
   const read = (input: HTMLInputElement) =>
@@ -100,10 +103,7 @@
       const file = input.files?.[0];
       input.value = "";
       if (!file) return;
-      const city = unpack(await file.text());
-      if (!hasPicker) return void (game = new Game(city, null, null));
-      const opened = await addCity(folder!, city);
-      game = new Game(opened.city, folder, opened);
+      await add(unpack(await file.text()), false);
     });
   const leave = () => {
     game = null;
