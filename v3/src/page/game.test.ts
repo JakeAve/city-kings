@@ -6,7 +6,10 @@ import { type FromHost, Host, type ToHost } from "./host";
 import type { Join } from "./link";
 
 beforeEach(() => vi.stubGlobal("requestAnimationFrame", (draw: () => void) => setTimeout(draw, 1)));
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 const TEXT = pack(newCity({ name: "Slow", seed: 1, map: "empty" }));
 const TOWN: Action[] = [
@@ -96,6 +99,21 @@ test("a city that can't be packed is never written, and says why", async () => {
   expect(await game.close(false)).toBe(false);
   expect([game.problem, game.isDirty]).toEqual([expect.stringContaining("(funds)"), true]);
   expect([disk.text, disk.closed]).toEqual([TEXT, 0]);
+});
+
+test("without a folder a new city is unsaved until it is downloaded, and again after an action", async () => {
+  const files: Blob[] = [];
+  vi.stubGlobal("document", { createElement: () => ({ click: () => {} }) });
+  vi.spyOn(URL, "createObjectURL").mockImplementation((file) => (files.push(file as Blob), ""));
+  const game = await Game.start(TEXT, null, null, true, joinHere());
+  expect(game.isDirty).toBe(true);
+  await game.download();
+  expect([game.isDirty, await files[0]!.text()]).toEqual([false, TEXT]);
+  await game.act({ do: "fare", dollars: 60 });
+  expect(await game.close(false)).toBe(false);
+  await game.download();
+  expect(fareIn(await files[1]!.text())).toBe(60);
+  expect(await game.close(false)).toBe(true);
 });
 
 test("a damaged file says so and is let go", async () => {
