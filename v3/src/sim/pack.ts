@@ -3,6 +3,7 @@ import { AT_STREETS, GOERS, ON_THE_WAY } from "./flow";
 import { layerOf, Layer, rideAt } from "./network";
 import { newCity } from "./new";
 import { KINDS, noTrips, type Trips } from "./trips";
+import type { Turns } from "./turns";
 import { forget, rulesOf } from "./world";
 
 /** Goes up whenever older files can't be read any more. There are no migrations. */
@@ -128,6 +129,10 @@ export function pack(city: City): string {
   for (const key of BYTES) body[key] = toText(city[key]);
   body.value = toText(new Uint8Array(city.value.buffer));
   body.trips = packTrips(city.trips);
+  if (city.turns) {
+    body.turns = { ...city.turns, waits: toText(city.turns.waits) };
+    checkNumbers(body.turns, "turns");
+  }
   return JSON.stringify({ format: FORMAT, checksum: checksum(JSON.stringify(body)), city: body });
 }
 
@@ -154,8 +159,14 @@ export function unpack(text: string): City {
   for (const key of BYTES) city[key] = toBytes(body[key] as string);
   city.value = new Float32Array(toBytes(body.value as string).buffer);
   city.trips = unpackTrips(body.trips as ReturnType<typeof packTrips>);
-  if ([...BYTES, "value" as const].some((key) => city[key].length !== SIZE))
-    throw new Error("This file is damaged");
+  const turns = body.turns as (Omit<Turns, "waits"> & { waits: string }) | undefined;
+  if (turns) city.turns = { ...turns, waits: toBytes(turns.waits) };
+  const arrays = [
+    ...BYTES.map((key) => city[key]),
+    city.value,
+    ...(city.turns?.waits ? [city.turns.waits] : []),
+  ];
+  if (arrays.some(({ length }) => length !== SIZE)) throw new Error("This file is damaged");
   // The empty city it began as had the usual rules.
   forget(city);
   rulesOf(city);

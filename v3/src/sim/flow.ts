@@ -74,8 +74,11 @@ let queued: Int32Array = new Int32Array(0);
 let following: Int32Array = new Int32Array(0);
 let head: Int32Array = new Int32Array(0);
 let felt: Float32Array = new Float32Array(0);
-/** The part of the people at each place who use one kind of ride. */
+/** The part of the people at each place who use each kind of ride, one after another. */
 let uses: Float32Array = new Float32Array(0);
+const RIDES = ["metro", "bus", "ferry"] as const satisfies Ride[];
+/** Streets where anybody looks. */
+let homes: Int32Array = new Int32Array(0);
 /** People who begin their way at each place. */
 let begins: Float32Array = new Float32Array(0);
 /** People at each place who have paid a fare on this way. */
@@ -87,9 +90,11 @@ function begin({ nodeAt, links }: Ways) {
     const floats = () => new Float32Array(size);
     [best, real] = [new Uint16Array(size), new Uint16Array(size)];
     [worth, finds, takes, here, stops] = [floats(), floats(), floats(), floats(), floats()];
-    [stay, drives, felt, uses, paid] = [floats(), floats(), floats(), floats(), floats()];
+    [stay, drives, felt, paid] = [floats(), floats(), floats(), floats()];
+    uses = new Float32Array(RIDES.length * size);
     begins = floats();
     [order, ways] = [new Int32Array(size), new Int32Array(size + 1)];
+    homes = new Int32Array(size);
   }
   const most = links.length + 2 * size;
   if (queued.length < most) {
@@ -286,6 +291,7 @@ export function timesTo(
 /**
  * One round: everybody who looks streams toward room, those on foot first. Each place takes whom it has room for, and the
  * others go on looking in the next round. It gives how many people found one. With `sign` -1 people give places up instead, and are taken off their way.
+ * With `isAsking` nobody goes: it only says who would find a place, and which are `taken`.
  */
 export function stream(
   net: Ways,
@@ -293,6 +299,7 @@ export function stream(
   look: Look,
   goers: Goers,
   sign: 1 | -1 = 1,
+  isAsking = false,
 ): number {
   let placed = 0;
   const { room, size, onFoot, byCar, midway, limit, full } = look;
@@ -301,10 +308,13 @@ export function stream(
   begin(net);
   sharpen(rules.trips);
   const most = Math.round(detour * MINUTE);
+  let many = 0;
   for (let k = 0; k < feet.length; k++) {
     const f = feet[k]!;
+    if (onFoot[f]! > 0 || byCar[f]! > 0) homes[many++] = f;
+    if (!(room[f]! > 0)) continue;
     // A nearly full place feels farther away, or everybody would go there and be turned away.
-    felt[f] = room[f]! > 0 ? most * Math.max(0, 1 - room[f]! / (full * size[f]!)) : 0;
+    felt[f] = most * Math.max(0, 1 - room[f]! / (full * size[f]!));
   }
   const { load, boards, shifts, changes, leaves } = goers;
 
@@ -356,18 +366,22 @@ export function stream(
       takes[at] = found > 0 ? time / found : 0;
     }
   };
-  /** From the nearest place on: which part of the people uses this kind of ride, also later on the way. */
-  const use = (count: number, kind: Ride) => {
+  /** From the nearest place on: which part of the people uses each kind of ride, also later on the way. */
+  const use = (count: number) => {
     for (let n = 0; n < count; n++) {
       const at = order[n]!;
-      if (rideAt(nodeAt[at]!) === kind) {
-        uses[at] = finds[at]!;
-        continue;
-      }
-      let much = 0;
+      let [metro, bus, ferry] = [0, 0, 0];
       const on = 1 - stay[at]!;
-      for (let w = ways[n]!, end = ways[n + 1]!; w < end; w++) much += part[w]! * uses[wayTo[w]!]!;
-      uses[at] = on * much;
+      for (let w = ways[n]!, end = ways[n + 1]!; w < end; w++) {
+        const [much, to] = [part[w]!, 3 * wayTo[w]!];
+        metro += much * uses[to]!;
+        bus += much * uses[to + 1]!;
+        ferry += much * uses[to + 2]!;
+      }
+      uses[3 * at] = on * metro;
+      uses[3 * at + 1] = on * bus;
+      uses[3 * at + 2] = on * ferry;
+      if (line[at]! >= 0) uses[3 * at + RIDES.indexOf(rideAt(nodeAt[at]!)!)] = finds[at]!;
     }
   };
   /** Only those who find something are on the way. */
@@ -414,8 +428,8 @@ export function stream(
   let afoot = search(net, room, Number.MIN_VALUE, limit, false, 0, farthest, true);
   clear();
   let isAnyone = false;
-  for (let k = 0; k < feet.length; k++) {
-    const f = feet[k]!;
+  for (let k = 0; k < many; k++) {
+    const f = homes[k]!;
     if (!(onFoot[f]! > 0) || best[f] === FAR) continue;
     here[f] = onFoot[f]!;
     isAnyone = true;
@@ -423,17 +437,21 @@ export function stream(
   if (isAnyone) {
     down(afoot, afoot);
     up(afoot, afoot);
-    if (net.rides.length)
-      for (const kind of ["metro", "bus", "ferry"] as const) {
-        use(afoot, kind);
-        for (let k = 0; k < feet.length; k++) {
-          const f = feet[k]!;
-          if (onFoot[f]! > 0 && best[f] !== FAR) goers[kind][f]! += sign * onFoot[f]! * uses[f]!;
-        }
+    if (net.rides.length && !isAsking) {
+      use(afoot);
+      const { metro, bus, ferry } = goers;
+      for (let k = 0; k < many; k++) {
+        const f = homes[k]!;
+        if (!(onFoot[f]! > 0) || best[f] === FAR) continue;
+        const people = sign * onFoot[f]!;
+        metro[f]! += people * uses[3 * f]!;
+        bus[f]! += people * uses[3 * f + 1]!;
+        ferry[f]! += people * uses[3 * f + 2]!;
       }
+    }
     clear();
-    for (let k = 0; k < feet.length; k++) {
-      const f = feet[k]!;
+    for (let k = 0; k < many; k++) {
+      const f = homes[k]!;
       if (!(onFoot[f]! > 0) || best[f] === FAR) continue;
       const found = onFoot[f]! * Math.min(1, finds[f]!);
       onFoot[f]! -= found;
@@ -441,14 +459,14 @@ export function stream(
       goers.time[f]! += sign * found * (takes[f]! - slack[f]!);
       here[f] = found;
     }
-    go(afoot);
+    if (!isAsking) go(afoot);
   }
 
   const all = search(net, room, Number.MIN_VALUE, limit, true, afoot, farthest, true);
   clear();
   if (midway) for (let n = 0; n < nodeAt.length; n++) if (best[n]! < FAR) here[n] = midway[n]!;
-  for (let k = 0; k < feet.length; k++) {
-    const f = feet[k]!;
+  for (let k = 0; k < many; k++) {
+    const f = homes[k]!;
     if (!(byCar[f]! > 0)) continue;
     const c = car[f]!;
     const canDrive = c >= 0 && best[c]! < FAR && real[c]! - slack[c]! + parking[c]! <= limit;
@@ -476,8 +494,8 @@ export function stream(
       here[n] = midway[n]! * Math.min(1, finds[n]!);
       midway[n]! -= here[n]!;
     }
-  for (let k = 0; k < feet.length; k++) {
-    const f = feet[k]!;
+  for (let k = 0; k < many; k++) {
+    const f = homes[k]!;
     if (!(byCar[f]! > 0) || drives[f]! < 0) continue;
     const c = car[f]!;
     const driving = drives[f]! > 0 ? byCar[f]! * drives[f]! * Math.min(1, finds[c]!) : 0;
@@ -493,6 +511,6 @@ export function stream(
     byCar[f]! -= driving + walking;
     goers.byCar[f]! += sign * (driving + walking);
   }
-  go(all);
+  if (!isAsking) go(all);
   return placed;
 }

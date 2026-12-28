@@ -5,6 +5,7 @@ import { isLot } from "./growth";
 import { type Plan, refuse } from "./plan";
 import { groupsOf } from "./sites";
 import { sizeOf } from "./trips";
+import { touch } from "./turns";
 
 /** Bytes that describe one thing together, so they come back together. */
 const SURFACE = ["use", "kind", "level", "income", "natural", "office"];
@@ -35,6 +36,8 @@ interface Entry {
   upkeep: number;
   patches: Patch[];
   lists: List[];
+  /** `Turns.touched` as it was before. */
+  touched?: number[];
 }
 /** What undo takes back. */
 export interface Undoes {
@@ -61,6 +64,15 @@ function* listsOf(city: City): Generator<[string, unknown[]]> {
 }
 const isSame = (a: unknown[], b: unknown[]) =>
   a.length === b.length && a.every((x, i) => x === b[i]);
+
+/** Where an action changed something. Buildings are among the patches too. */
+const tilesOf = ({ patches, lists }: Entry) => [
+  ...patches.flatMap(({ tiles }) => [...tiles]),
+  ...lists
+    .filter(({ name }) => name === "ferries")
+    .flatMap(({ before, after }) => [...before, ...after] as City["ferries"])
+    .flatMap(({ from, to }) => [from, to]),
+];
 
 const words = (bytes: Uint8Array) => new Uint32Array(bytes.buffer, bytes.byteOffset, SIZE / 4);
 
@@ -110,6 +122,8 @@ export function watch(
       if (!isSame(before, list)) entry.lists.push({ name, before, after: [...list] });
     }
     if (!entry.patches.length && !entry.lists.length) return;
+    entry.touched = city.turns?.touched.slice();
+    touch(city, rules, tilesOf(entry));
 
     const history = histories.get(city) ?? [];
     histories.set(city, history);
@@ -168,7 +182,11 @@ export function planUndo(city: City, rules: Rules): Plan {
         const now = lists.get(name)!;
         now.splice(0, now.length, ...before);
       }
-      if (weeks) return settleIn(city, rules, last);
+      if (weeks) {
+        touch(city, rules, tilesOf(last));
+        return settleIn(city, rules, last);
+      }
+      if (city.turns && last.touched) city.turns.touched = last.touched;
       // Adding and taking off a price can leave a tiny part of a cent.
       if (city.funds === last.funds[1] - (owed - last.price)) city.funds = last.funds[0];
     },

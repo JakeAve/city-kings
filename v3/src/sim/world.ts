@@ -24,7 +24,9 @@ import {
   type Trips,
 } from "./trips";
 import { stretchesOf } from "./stretches";
+import type { Districts, Due } from "./turns";
 import { type Scenery, sceneryOf } from "./value";
+import type { Arrivals } from "./visitors";
 import { waterGridOf } from "./water";
 
 /** What the map alone decides. It is worked out again after an action changes the map. */
@@ -41,6 +43,9 @@ export interface Layout {
   changes: Links["changes"];
   power: Grid;
   water: Grid;
+  /** Only where the city is counted in turns: see `turns.ts`. */
+  districts?: Districts;
+  arrivals?: Arrivals;
   /** Upkeep in dollars a month, once somebody asks: see `budgetOf`. */
   costs?: Budget["costs"];
   /** The trips of the city, without those that this map no longer allows. */
@@ -111,12 +116,15 @@ export function layoutOf(city: City): Layout {
 export function lifeOf(city: City): Life {
   const world = worldOf(city);
   if (world.life) return world.life;
-  const layout = layoutOf(city);
-  const traffic = countTrips(city, world.rules, layout);
-  const surroundings = surroundingsOf(city, world.rules, layout, traffic);
-  const businesses = runBusinesses(city, world.rules, layout, traffic, surroundings);
+  return (world.life = countLife(city, world.rules, layoutOf(city)));
+}
+/** The same for a week in which only some of the lots are counted. What isn't about them is 0. */
+export function countLife(city: City, rules: Rules, layout: Layout, due?: Due): Life {
+  const traffic = countTrips(city, rules, layout, due?.lots);
+  const surroundings = surroundingsOf(city, rules, layout, traffic, due);
+  const businesses = runBusinesses(city, rules, layout, traffic, surroundings, due);
   const around = { traffic, businesses, surroundings };
-  return (world.life = { ...around, harvests: harvestsOf(city, world.rules, layout, around) });
+  return { ...around, harvests: harvestsOf(city, rules, layout, around, due) };
 }
 
 /** How many places the network of a city has, and over how many of them people stream. */

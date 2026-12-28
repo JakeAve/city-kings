@@ -4,18 +4,24 @@ import { grow } from "./growth";
 import { settle } from "./income";
 import { budgetOf } from "./money";
 import { lookForWork } from "./trips";
-import { changed, layoutOf, lifeOf, rulesOf } from "./world";
+import { dueNow, endTurn } from "./turns";
+import { changed, countLife, layoutOf, lifeOf, rulesOf } from "./world";
 
 /** One week passes. After every fourth, the money of those weeks is paid. */
 export function step(city: City): void {
-  const [rules, layout, life] = [rulesOf(city), layoutOf(city), lifeOf(city)];
+  const [rules, layout] = [rulesOf(city), layoutOf(city)];
+  const due = dueNow(city, rules, layout);
+  // Never what a report has worked out: that is about every lot, and looking at a city must not change it.
+  const life = due ? countLife(city, rules, layout, due) : lifeOf(city);
   // Week by week, so that changing a tax just before the month ends doesn't pay.
-  city.monthSoFar += budgetOf(city, rules, layout, life).net / WEEKS_A_MONTH;
-  settle(city, rules, layout, life);
-  grow(city, rules, layout, life);
+  const inOrder = due && layout.streets.inRows;
+  city.monthSoFar += budgetOf(city, rules, layout, life, inOrder).net / WEEKS_A_MONTH;
+  settle(city, rules, layout, life, due);
+  grow(city, rules, layout, life, due);
+  if (due) endTurn(city, rules, due);
   // Last, so that a report shows the jobs that are left for new people, and not those a neighbor is about to take.
   changed(city, "people");
-  lookForWork(city, rules, layout);
+  lookForWork(city, rules, layout, due);
   city.week++;
   if (city.week % WEEKS_A_MONTH) return;
   city.funds += city.monthSoFar;
@@ -24,6 +30,7 @@ export function step(city: City): void {
   const level = countingFor(rules, layout.net.nodeAt.length, city.counting);
   if (level === city.counting) return;
   city.counting = level;
+  if (level === 1) delete city.turns;
   changed(city, "map");
 }
 

@@ -1,5 +1,6 @@
 import { MAP, type RuleChanges } from "../balance";
 import type { Trips } from "./trips";
+import type { Turns } from "./turns";
 
 export const WEEKS_A_MONTH = 4;
 
@@ -104,6 +105,8 @@ export interface City {
   week: number;
   /** How coarsely the city is counted: a level of `rules.counting`, from 1. Only `step` changes it. */
   counting: number;
+  /** When each district was counted. Only a city that is counted in turns has it: see `turns.ts`. */
+  turns?: Turns;
   funds: number;
   /** What this month brought until now, less what it cost. It is paid when the month ends. */
   monthSoFar: number;

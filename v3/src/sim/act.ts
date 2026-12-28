@@ -117,7 +117,11 @@ function planFor(city: City, rules: Rules, action: Action): Plan {
         ([key, rate]) => key in city.taxes && isIn(rate, 0, mostTax),
       );
       if (!known) return refuse(`A tax is between 0 and ${mostTax}%`);
-      return free(() => Object.assign(city.taxes, action.rates));
+      return free(() => {
+        Object.assign(city.taxes, action.rates);
+        // A tax of today counts for this week alone, or lowering it for a week now and then would pay.
+        city.turns?.touched.fill(city.week);
+      });
     }
     case "fare": {
       const { mostFare } = rules.money;

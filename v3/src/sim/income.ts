@@ -1,6 +1,6 @@
 import type { Rules } from "../balance";
-import { type City, hash, type Income, incomeOf, INCOMES, Use, WEEKS_A_MONTH } from "./city";
-import { takesTurns } from "./trips";
+import { type City, hash, type Income, incomeOf, INCOMES, Use } from "./city";
+import type { Due } from "./turns";
 import { quietOf, valueOf, type ValueParts, valueParts } from "./value";
 import type { Layout, Life } from "./world";
 
@@ -106,15 +106,13 @@ export const limitOf = (...lot: Lot): number =>
   lot[0].use[lot[4]] === Use.Homes ? sumOfHome(homeAt(...lot)) : sumOfFirm(firmPutsUp(...lot));
 
 /**
- * A week passes for land value and for who lives where. A city that `takesTurns` does a quarter of its lots each week, and
- * those then change as much as in a month.
+ * A week passes for land value and for who lives where. Lots that had to wait for their turn change as much as in all the
+ * weeks since the last one.
  */
-export function settle(city: City, rules: Rules, layout: Layout, life: Life) {
-  const { lots } = layout.streets;
-  const turns = takesTurns(rules, layout) ? WEEKS_A_MONTH : 1;
-  const speed = 1 - (1 - rules.value.speed) ** turns;
-  for (let n = city.week % turns; n < lots.length; n += turns) {
-    const i = lots[n]!;
+export function settle(city: City, rules: Rules, layout: Layout, life: Life, due?: Due) {
+  for (const i of due?.lots ?? layout.streets.inRows) {
+    const weeks = due ? due.weeks[due.districts.of[i]!]! : 1;
+    const speed = 1 - (1 - rules.value.speed) ** weeks;
     const parts = valueParts(city, rules, layout, life, i);
     city.value[i]! += (valueOf(rules, parts) - city.value[i]!) * speed;
     if (city.use[i] !== Use.Homes) continue;

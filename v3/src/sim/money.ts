@@ -104,9 +104,16 @@ export interface Entry {
 
 type Add = (side: Side, line: BudgetLine, tile: number, dollars: number, of?: Entry["of"]) => void;
 /** Every dollar that comes in, with its owner. */
-function addBrings(city: City, rules: Rules, layout: Layout, life: Life, add: Add) {
+function addBrings(
+  city: City,
+  rules: Rules,
+  layout: Layout,
+  life: Life,
+  add: Add,
+  lots: Iterable<number> = layout.streets.lots,
+) {
   const LOTS = { [Use.Shops]: "shops", [Use.Works]: "works", [Use.Farm]: "farms" } as const;
-  for (const i of layout.streets.lots) {
+  for (const i of lots) {
     const line = city.office[i]
       ? "offices"
       : (LOTS[city.use[i] as keyof typeof LOTS] ?? incomeOf(city, i));
@@ -195,8 +202,14 @@ export function moneyByTile(city: City): Record<Side, Float32Array> {
   return all;
 }
 
-/** What the city earns and spends a month, as it is now. */
-export function budgetOf(city: City, rules: Rules, layout: Layout, life: Life): Budget {
+/** What the city earns and spends a month, as it is now. Another order of `lots` can change the last digit. */
+export function budgetOf(
+  city: City,
+  rules: Rules,
+  layout: Layout,
+  life: Life,
+  lots?: Iterable<number>,
+): Budget {
   const lines = <Name extends string>(names: readonly Name[]) =>
     Object.fromEntries(names.map((name) => [name, 0])) as Record<Name, number>;
   const addTo =
@@ -204,7 +217,7 @@ export function budgetOf(city: City, rules: Rules, layout: Layout, life: Life): 
     (_, line, _tile, dollars) =>
       void (all[line]! += dollars / 12);
   const brings: Budget["brings"] = lines(BRINGS);
-  addBrings(city, rules, layout, life, addTo(brings));
+  addBrings(city, rules, layout, life, addTo(brings), lots);
   if (!layout.costs) addCosts(city, rules, layout, addTo((layout.costs = lines(COSTS))));
   const costs = { ...layout.costs };
   const sum = (all: Record<string, number>) => Object.values(all).reduce((a, b) => a + b, 0);

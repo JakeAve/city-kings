@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { act, type Action, type City, newCity, pack, report, step } from "./index";
+import { act, type Action, type City, newCity, pack, report, RULES, step } from "./index";
 import { budgetOf } from "./money";
 import { forget, layoutOf, lifeOf, rulesOf } from "./world";
 
@@ -41,29 +41,35 @@ function anything(roll: (most: number) => number): Action {
   return all[roll(all.length)]!;
 }
 
-test("what is kept from week to week is the same as what is worked out from nothing", () => {
-  const make = () => {
-    const city = newCity({ name: "Test", seed: 7, map: "empty", funds: 1e6 });
-    for (const action of TOWN) expect(act(city, action)).toMatchObject({ ok: true });
-    return city;
-  };
-  const [kept, fresh] = [make(), make()];
-  const each = (what: (city: City) => unknown) => {
-    what(kept);
-    forget(fresh);
-    what(fresh);
-    forget(fresh);
-  };
-  const budget = (city: City) => budgetOf(city, rulesOf(city), layoutOf(city), lifeOf(city));
-  const roll = dice(3);
-  for (let week = 0; week < 120; week++) {
-    if (week > 30 && roll(2)) {
-      const action = anything(roll);
-      each((city) => act(city, action));
+const LEVELS = [RULES.counting.from, [0, 0, 1e9], [0, 0, 0]];
+test.each([1, 2, 3])(
+  "at level %i what is kept is the same as what is worked out again",
+  (level) => {
+    const rules = { counting: { from: LEVELS[level - 1]! } };
+    const make = () => {
+      const city = newCity({ name: "Test", seed: 7, map: "empty", funds: 1e6, rules });
+      for (const action of TOWN) expect(act(city, action)).toMatchObject({ ok: true });
+      return city;
+    };
+    const [kept, fresh] = [make(), make()];
+    const each = (what: (city: City) => unknown) => {
+      what(kept);
+      forget(fresh);
+      what(fresh);
+      forget(fresh);
+    };
+    const budget = (city: City) => budgetOf(city, rulesOf(city), layoutOf(city), lifeOf(city));
+    const roll = dice(3);
+    for (let week = 0; week < 80; week++) {
+      if (week > 30 && roll(2)) {
+        const action = anything(roll);
+        each((city) => act(city, action));
+      }
+      each(step);
+      expect(budget(kept)).toEqual(budget(fresh));
+      expect(pack(kept)).toBe(pack(fresh));
     }
-    each(step);
-    expect(budget(kept)).toEqual(budget(fresh));
-    expect(pack(kept)).toBe(pack(fresh));
-  }
-  expect(report(kept).people).toBeGreaterThan(500);
-});
+    expect(kept.counting).toBe(level);
+    expect(report(kept).people).toBeGreaterThan(500);
+  },
+);

@@ -1,4 +1,5 @@
 import type { Rules } from "../balance";
+import { type Area, each } from "./fields";
 
 /** Crime comes from crowds and from people without a job. Police take some of it away. */
 export function crimeOf(
@@ -6,10 +7,11 @@ export function crimeOf(
   crowd: Float32Array,
   jobless: Float32Array,
   police: Float32Array,
+  areas: readonly Area[],
 ): Float32Array {
-  const { base, crowd: each, jobless: idle, most, police: help } = rules.crime;
-  return crowd.map((levels, i) => {
-    const rough = base + levels * each + jobless[i]! * idle;
+  const { base, crowd: full, jobless: idle, most, police: help } = rules.crime;
+  return each(areas, (i) => {
+    const rough = base + crowd[i]! * full + jobless[i]! * idle;
     return Math.min(most, rough * (1 - help * police[i]!));
   });
 }

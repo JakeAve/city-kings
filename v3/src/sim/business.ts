@@ -18,6 +18,7 @@ import { plotOf } from "./land";
 import { streetsNear } from "./transit";
 import type { Surroundings } from "./surroundings";
 import { sizeOf, type Traffic } from "./trips";
+import type { Due } from "./turns";
 import { visit, type Visitors } from "./visitors";
 import type { Layout } from "./world";
 
@@ -135,13 +136,15 @@ export function runBusinesses(
   layout: Layout,
   traffic: Traffic,
   surroundings: Surroundings,
+  due?: Due,
 ): Businesses {
   const { streets } = layout;
   const { flights, soldHome, sizes } = rules.business;
   const venues = venuesOf(city, rules, layout);
   const people = { low: 0, middle: 0, high: 0 };
   let [shops, offices, works] = [0, 0, 0];
-  for (const i of streets.lots) {
+  // Sums of parts depend on their order, so a city that isn't counted in turns goes on with the order it always had.
+  for (const i of due ? streets.inRows : streets.lots) {
     const use = city.use[i];
     const size = sizeOf(city, rules, i);
     if (!size) continue;
@@ -193,6 +196,6 @@ export function runBusinesses(
   const stadiums = venues.flatMap((each) =>
     each.business === "stadium" ? [{ tiles: plotOf(rules, each.of), serves: each.serves }] : [],
   );
-  const fromElsewhere = visit(city, rules, layout, surroundings, trade, stadiums, visitors);
+  const fromElsewhere = visit(city, rules, layout, surroundings, trade, stadiums, visitors, due);
   return { trade, boost, visitors, fromElsewhere };
 }

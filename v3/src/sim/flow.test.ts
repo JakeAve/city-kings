@@ -63,8 +63,11 @@ test("when workplaces close, their people look for others, and new homes find jo
   expect(report(city).jobless).toBeLessThan(jobless + 0.05);
 });
 
-test("a city that spreads its searches over a month grows and settles like one that doesn't", () => {
-  const [usual, turns] = [town(80), town(80, { trips: { turnsFrom: 0 } })];
+test("a city that is counted in turns grows and settles like one that isn't", () => {
+  const [usual, turns] = [
+    town(80),
+    town(80, { counting: { from: [0, 0, 1e9], stretch: [0, 0, 0] } }),
+  ];
   isWhole(turns);
   const [a, b] = [report(usual), report(turns)];
   expect(b.people / a.people).toBeGreaterThan(0.8);
