@@ -27,8 +27,10 @@ export class Game {
   savedAt = $state.raw<Date | null>(null);
   #changes = $state(0);
   #written = $state(0);
+  /** Actions that the host hasn't answered yet. */
+  #acting = $state(0);
   /** Whether something isn't in the file yet. A save that is still being written, or that failed, doesn't count. */
-  isDirty = $derived(this.#changes !== this.#written);
+  isDirty = $derived(this.#acting > 0 || this.#changes !== this.#written);
   /** Why the last save failed. */
   problem = $state<string | null>(null);
   /** Why no more weeks pass. */
@@ -68,11 +70,12 @@ export class Game {
     isNew = false,
     join = joinWorker,
   ): Promise<Game> {
-    const game = new Game(folder, open, join);
+    let game: Game | null = null;
     try {
+      game = new Game(folder, open, join);
       game.layers = await game.#ask<string[]>({ do: "open", text });
     } catch (error) {
-      game.#link.end();
+      if (game) game.#link.end();
       await open?.close();
       throw error;
     }
@@ -151,8 +154,7 @@ export class Game {
     // Much of what a question reads is new with every report. It is a new question only when it says something else.
     const words = $derived(JSON.stringify(ask()));
     $effect(() => {
-      words;
-      const look = untrack(ask);
+      const look = words ? untrack(ask) : null;
       if (!look || !mayStay) now = null;
       const mark = this.#ids++;
       this.#looks.set(id, { mark, set: (seen) => (now = seen as Seen[See]) });
@@ -185,13 +187,15 @@ export class Game {
     this.#send({ do: "sleep", on });
   }
   /** `city` has the action in it when this is done. The numbers follow. */
-  act(action: Action): Promise<Quote> {
-    return this.#ask<Quote>({ do: "act", action }).catch((error: Error) => ({
-      ok: false,
-      price: 0,
-      upkeep: 0,
-      why: error.message,
-    }));
+  async act(action: Action): Promise<Quote> {
+    this.#acting++;
+    try {
+      return await this.#ask<Quote>({ do: "act", action });
+    } catch (error) {
+      return { ok: false, price: 0, upkeep: 0, why: (error as Error).message };
+    } finally {
+      this.#acting--;
+    }
   }
 
   // ---- Saving

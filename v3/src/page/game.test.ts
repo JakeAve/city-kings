@@ -67,6 +67,8 @@ test("leaving never says that a failed save was fine, however many wait for it",
 test("leaving right after an action or a week saves it, though the page hasn't heard of it", async () => {
   const { game, disk } = await start();
   void game.act({ do: "fare", dollars: 60 });
+  // Closing the tab now must ask first.
+  expect(game.isDirty).toBe(true);
   game.pass(1);
   expect(await game.close(false)).toBe(true);
   expect(fareIn(disk.text)).toBe(60);
@@ -107,6 +109,11 @@ test("a damaged file says so and is let go", async () => {
   };
   await expect(Game.start("{", null, open, false, joinHere())).rejects.toThrow("damaged");
   expect(closed).toBe(1);
+  const noWorker = () => {
+    throw new Error("No workers");
+  };
+  await expect(Game.start(TEXT, null, open, false, noWorker)).rejects.toThrow("No workers");
+  expect(closed).toBe(2);
 });
 
 test("when the worker is gone, nobody waits for it and the city can still be left", async () => {

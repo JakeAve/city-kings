@@ -120,3 +120,17 @@ test("a throw stops the clock and says why", () => {
   wait(5000);
   expect(said).toHaveLength(length);
 });
+
+test("after numbers that couldn't be added up, the next ones are shown again", () => {
+  const { said, send, wait, numbers } = start();
+  send({ do: "look", id: 1, mark: 1, look: { see: "quote", action: {} as never } });
+  wait(5);
+  send({ do: "drawn" });
+  send({ do: "pass", weeks: 1 });
+  wait(10);
+  expect(said.filter(({ is }) => is === "stopped")).toHaveLength(2);
+  send({ do: "look", id: 1, mark: 0, look: null });
+  send({ do: "pass", weeks: 1 });
+  wait(10);
+  expect(numbers().at(-1)!.report.week).toBe(2);
+});

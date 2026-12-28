@@ -286,13 +286,13 @@ export class Host {
     const city = this.#city!;
     const start = performance.now();
     this.#isOld = false;
-    this.#isDrawn = false;
     const numbers: Numbers = {
       report: report(city),
       parts: sites(city).flatMap(({ parts }) => parts),
       answers: [...this.#looks.keys()].map((id) => this.#answer(id)),
     };
     this.#post({ is: "shown", city: shownOf(city), numbers });
+    this.#isDrawn = false;
     const shown = performance.now();
     const isBehind = this.#owed >= 1;
     this.#showAt = shown + Math.max(isBehind ? SHOW_EVERY : 0, (shown - start) * WEEKS_FIRST);
