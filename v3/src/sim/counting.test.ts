@@ -12,7 +12,7 @@ import {
   unpack,
 } from "./index";
 import { timesTo } from "./flow";
-import { FAR, footOf, MINUTE } from "./network";
+import { CAR, FAR, footOf, MINUTE, rideAt, withLonger } from "./network";
 import { countingFor } from "./step";
 import { layoutOf, lifeOf, placesOf, rulesOf } from "./world";
 
@@ -138,4 +138,15 @@ test("a city counted by stretches lives like one counted by tiles, and nobody ge
   expect(riders(0)).toBeGreaterThan(riders(200));
   act(coarse, { do: "clear", what: "surface", from: [50, 40], to: [50, 40] });
   expect(report(coarse).jobless).toBeGreaterThan(b.jobless);
+});
+
+test("a lower fare never makes a way take less than no time", () => {
+  // Pieces of 8 minutes have several tiles on foot, and the way to a stop leaves out half of them.
+  const { net } = layoutOf(weeks(town({ counting: { from: [0, 0, 0] } }), 4));
+  const cheaper = withLonger(net, (a, b) =>
+    (rideAt(a) === null) !== (rideAt(b) === null) ? -MINUTE : 0,
+  );
+  const { ways } = cheaper.stretches!;
+  const times = [...ways.links].filter((_, n) => n % 2).filter((time) => time < CAR);
+  expect(Math.min(...times)).toBeGreaterThanOrEqual(0);
 });

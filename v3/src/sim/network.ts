@@ -235,7 +235,7 @@ export function slowDown({ now, time, load, room, jam, nodeAt, placeOf, rides }:
   }
 }
 
-/** The same network, where each link between two nodes takes this much longer. */
+/** The same network, where each link between two nodes takes this much longer, but never less than no time. */
 export function withLonger(net: Network, more: (a: number, b: number) => number): Network {
   const longer = <Net extends Ways>(net: Net): Net => ({ ...net, links: longerLinks(net, more) });
   const { stretches } = net;
@@ -248,7 +248,7 @@ function longerLinks({ nodeAt, first, links: from }: Ways, more: (a: number, b: 
   const links = from.slice();
   nodeAt.forEach((at, n) => {
     for (let e = first[n]!; e < first[n + 1]!; e += 2)
-      links[e + 1]! += more(at, nodeAt[links[e]!]!);
+      links[e + 1] = Math.max(0, links[e + 1]! + more(at, nodeAt[links[e]!]!));
   });
   return links;
 }

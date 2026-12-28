@@ -16,6 +16,8 @@ export interface Areas {
   tiles: Float32Array;
   extra: Uint16Array;
   isRide: Uint8Array;
+  /** The block of each area. */
+  block: Int32Array;
 }
 
 export function areasOf(net: Network, rules: Rules): Areas {
@@ -31,12 +33,13 @@ export function areasOf(net: Network, rules: Rules): Areas {
   };
   const isCar = (n: number) => layerOf(nodeAt[n]!) === Layer.Car;
   const starts: number[] = [];
-  const [midX, midY]: number[][] = [[], []];
+  const [midX, midY, blocks]: number[][] = [[], [], []];
   let end = 0;
   for (let n = 0; n < size; n++) {
     if (of[n] !== -1 || (!isCar(n) && line[n]! < 0)) continue;
     const area = starts.push(end) - 1;
     const [block, mine] = [blockOf(n), line[n]!];
+    blocks!.push(block);
     let [x, y] = [0, 0];
     of[n] = area;
     queue[end++] = n;
@@ -111,6 +114,7 @@ export function areasOf(net: Network, rules: Rules): Areas {
     tiles: Float32Array.from(tiles!),
     extra: Uint16Array.from(extra!),
     isRide,
+    block: Int32Array.from(blocks!),
   };
 }
 
@@ -123,7 +127,7 @@ export function sumByArea({ of, count }: Areas, { feet }: Network, ...all: Float
 
 /** Looks from one area after the other, with the traffic of now. */
 export function lookAround(net: Network, areas: Areas, rules: Rules) {
-  const { of, count, first, to, tiles, extra, isRide } = areas;
+  const { of, count, first, to, tiles, extra, isRide, block } = areas;
   const [pace, places, parking] = [1, 2, 3].map(() => new Float32Array(count)) as [
     Float32Array,
     Float32Array,
@@ -159,8 +163,8 @@ export function lookAround(net: Network, areas: Areas, rules: Rules) {
         if (!isRide[at]) visit(at, time);
         for (let e = first[at]!; e < first[at + 1]!; e++) {
           const next = to[e]!;
-          // Nobody drives, rides and drives again.
-          if (isRide[next] && !isRide[at] && at !== from) continue;
+          // Nobody drives, rides and drives again. The other roads of the same block are near enough to walk.
+          if (isRide[next] && !isRide[at] && block[at] !== block[from]) continue;
           const arrives = Math.max(
             time + (tiles[e]! ? 1 : 0),
             time + extra[e]! + (tiles[e]! * (pace[at]! + pace[next]!)) / 2,
