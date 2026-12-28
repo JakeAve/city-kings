@@ -99,6 +99,14 @@ export function lit(hex: string, time: Time, square = facing(UP, time)): string 
   return `rgb(${part(0)},${part(1)},${part(2)})`;
 }
 
+/** Part of the way from a color `lit` gave to a lantern's (#rrggbb). */
+function blend(from: string, to: string, part: number): string {
+  if (part >= 1) return to;
+  const b = rgb(to);
+  const a = from.match(/\d+/g)!.map(Number);
+  return `rgb(${a.map((v, k) => Math.round(v + (b[k]! - v) * part)).join(",")})`;
+}
+
 /** The sketches' own dice, so windows light up as they did there. */
 export function random(seed: number): () => number {
   return () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32;
@@ -395,7 +403,8 @@ function paintBody(pen: Pen, model: Model, look: Look) {
       // A lit lantern keeps its own color after dark.
       if (night) {
         if (f.shines) color = s.lantern ?? DEFAULT_LANTERN;
-        else if (s.ring && (wall || s.whole || s.round)) color = s.lantern ?? DEFAULT_LANTERN;
+        else if (s.ring && (wall || s.whole || s.round))
+          color = blend(color, s.lantern ?? DEFAULT_LANTERN, s.shine ?? 1);
         else if (s.awn) color = time === "night" ? s.awn : lit(s.color, time, 1);
       }
       fill(

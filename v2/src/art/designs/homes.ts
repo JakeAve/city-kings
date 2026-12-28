@@ -12,6 +12,7 @@ import {
   TIN,
 } from "../lot";
 import type { Solid } from "../model";
+import { ribs, spire } from "./stone";
 
 type Add = Kit["add"];
 type Extra = Partial<Solid>;
@@ -518,14 +519,21 @@ const TIER4: Designs = {
     );
     trees([0.64, 0.12], [0.8, 0.2], [0.14, 0.64], [0.3, 0.8]);
   },
-  // Pale stone stepping in three times.
+  // Pale ribbed stone stepping in three times, to a needle.
   "Limestone setbacks": ({ add, flat, trees }) => {
     lawn(flat);
-    let z = block(add, 0.1, 0.1, 0.8, 0.72, 4, LIMESTONE, 0, STONE);
-    z = block(add, 0.2, 0.18, 0.6, 0.54, 7, LIMESTONE, z, STONE);
-    z = block(add, 0.3, 0.26, 0.4, 0.38, 4, LIMESTONE, z, STONE);
-    add(0.45, 0.4, 0.1, 0.1, z, z + 0.22, STONE);
-    trees([0.08, 0.84], [0.74, 0.84]);
+    let z = 0;
+    for (const [x, y, w, d, floors] of [
+      [0.1, 0.1, 0.8, 0.72, 4],
+      [0.2, 0.18, 0.6, 0.54, 7],
+      [0.3, 0.26, 0.4, 0.38, 4],
+    ] as const) {
+      const top = block(add, x, y, w, d, floors, LIMESTONE, z, STONE);
+      ribs(add, x, y, w, d, z || H, top, { color: LIMESTONE, per: 6, rib: 0.022 });
+      z = top;
+    }
+    spire(add, 0.5, 0.45, z, 0.26, true);
+    trees([0.08, 0.86], [0.74, 0.86]);
   },
   // Wide, thin and striped.
   "Balcony slab": ({ add, flat, trees }) => {
