@@ -55,6 +55,12 @@ export type ValueParts = Record<
   number
 >;
 
+/** The points for the parks and the water near a lot. */
+export const greenOf = ({ value }: Rules, { scenery }: Layout, i: number) => ({
+  parks: Math.min(value.parks.most, scenery.parks[i]! * value.parks.each),
+  water: Math.min(value.water.most, scenery.water[i]! * value.water.each),
+});
+
 /** The points that make up the land value of a lot. */
 export function valueParts(
   city: City,
@@ -71,10 +77,11 @@ export function valueParts(
   const door = streets.door[i]!;
   const { best, worst, jobless, empty } = value.commute;
   const { all, none } = value.shopping;
+  const { parks, water } = greenOf(rules, layout, i);
   return {
     base: value.base,
-    parks: Math.min(value.parks.most, scenery.parks[i]! * value.parks.each),
-    water: Math.min(value.water.most, scenery.water[i]! * value.water.each),
+    parks,
+    water,
     shopsAround: Math.min(value.shopsAround.most, surroundings.shops[i]! * value.shopsAround.each),
     pollution: -surroundings.pollution[i]!,
     safety: safetyPoints(rules, surroundings.crime[i]!),

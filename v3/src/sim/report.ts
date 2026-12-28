@@ -1,5 +1,5 @@
 import type { Business, City, Income } from "./city";
-import { incomeOf, Use, xOf, yOf } from "./city";
+import { incomeOf, SIZE, Use, xOf, yOf } from "./city";
 import type { Zone } from "./sites";
 import type { Trade } from "./business";
 import type { Station } from "./cover";
@@ -88,12 +88,13 @@ export interface Report {
   levels: number[];
 }
 
-function timesBelow(trips: [minutes: number, count: number][], shares: number[]): number[] {
-  trips.sort((a, b) => a[0] - b[0]);
-  const all = trips.reduce((sum, [, count]) => sum + count, 0);
+/** So many minutes that these shares of all people take no longer, with the minutes and the people of each street. */
+function timesBelow(minutes: Float64Array, people: Float64Array, shares: number[]): number[] {
+  const order = Uint32Array.from(minutes, (_, n) => n).sort((a, b) => minutes[a]! - minutes[b]!);
+  const all = people.reduce((sum, count) => sum + count, 0);
   return shares.map((share) => {
     let passed = 0;
-    for (const [minutes, count] of trips) if ((passed += count) >= all * share) return minutes;
+    for (const n of order) if ((passed += people[n]!) >= all * share) return minutes[n]!;
     return 0;
   });
 }
@@ -103,9 +104,10 @@ export function report(city: City): Report {
   const layout = layoutOf(city);
   const life = lifeOf(city);
   const { traffic, surroundings, businesses } = life;
-  const { lots, door } = layout.streets;
+  // The lots are read as they lie in memory. In their own order a big map takes much longer.
+  const { inRows, door } = layout.streets;
   const totals = totalsOf(city, rules, layout, life);
-  const budget = budgetOf(city, rules, layout, life);
+  const budget = budgetOf(city, rules, layout, life, inRows);
   const incomes = { low: 0, middle: 0, high: 0 };
   const putsUp = { low: 0, middle: 0, high: 0 };
   const filled = { shops: 0, offices: 0, works: 0, farms: 0, city: 0, businesses: 0, beyondMap: 0 };
@@ -118,11 +120,16 @@ export function report(city: City): Report {
   for (const { building, stop, business, door, jobs } of layout.firms)
     filled[business ? "businesses" : building || stop !== undefined ? "city" : "beyondMap"] +=
       jobs * traffic.staffed[door]!;
-  const inReach = new Set(lots);
-  city.use.forEach((use, i) => {
-    if (isLot(use) && !inReach.has(i)) heldBack.noStreet = (heldBack.noStreet ?? 0) + 1;
-  });
-  for (const i of lots) {
+  const roads = { full: 0, fullest: 0 };
+  for (let i = 0; i < SIZE; i++) {
+    const use = city.use[i];
+    if (isLot(use) && door[i]! < 0) heldBack.noStreet = (heldBack.noStreet ?? 0) + 1;
+    if (use !== Use.Road) continue;
+    const full = loadAt(layout.net, i) / roomAt(layout.net, i);
+    if (full > 1) roads.full++;
+    roads.fullest = Math.max(roads.fullest, full);
+  }
+  for (const i of inRows) {
     const size = sizeOf(city, rules, i);
     const working = size * traffic.staffed[door[i]!]!;
     const use = city.use[i];
@@ -163,18 +170,10 @@ export function report(city: City): Report {
   ) as Report["worksAt"];
   // Only the mean of each street is known.
   const { onFoot, byCar, time } = layout.trips.work;
-  const trips = [...layout.net.feet].flatMap((at): [number, number][] => {
-    const count = onFoot[at]! + byCar[at]!;
-    return count ? [[time[at]! / count / MINUTE, count]] : [];
-  });
-  const [half, long] = timesBelow(trips, [0.5, 0.9]);
-  const roads = { full: 0, fullest: 0 };
-  city.use.forEach((use, i) => {
-    if (use !== Use.Road) return;
-    const full = loadAt(layout.net, i) / roomAt(layout.net, i);
-    if (full > 1) roads.full++;
-    roads.fullest = Math.max(roads.fullest, full);
-  });
+  const homes = layout.net.feet.filter((at) => onFoot[at]! + byCar[at]!);
+  const goers = Float64Array.from(homes, (at) => onFoot[at]! + byCar[at]!);
+  const minutes = Float64Array.from(homes, (at, n) => time[at]! / goers[n]! / MINUTE);
+  const [half, long] = timesBelow(minutes, goers, [0.5, 0.9]);
 
   const farms = layout.farms.filter(({ units }) => units);
   const fields = farms.reduce((sum, { units }) => sum + units, 0);

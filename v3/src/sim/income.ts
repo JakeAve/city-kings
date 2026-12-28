@@ -1,7 +1,7 @@
 import type { Rules } from "../balance";
 import { type City, hash, type Income, incomeOf, INCOMES, Use } from "./city";
 import type { Due } from "./turns";
-import { quietOf, valueOf, type ValueParts, valueParts } from "./value";
+import { greenOf, quietOf, valueOf, type ValueParts, valueParts } from "./value";
 import type { Layout, Life } from "./world";
 
 /** The highest tax rate the people of a lot put up with, as a sum. */
@@ -23,7 +23,7 @@ function comforts(
   layout: Layout,
   life: Life,
   i: number,
-  parts: ValueParts,
+  parts: Pick<ValueParts, "parks" | "water">,
 ) {
   const { at, unknown } = rules.income;
   const { traffic, surroundings } = life;
@@ -80,8 +80,7 @@ function firmPutsUp(city: City, rules: Rules, layout: Layout, life: Life, i: num
 }
 type Lot = [city: City, rules: Rules, layout: Layout, life: Life, i: number];
 function homeAt(...[city, rules, layout, life, i]: Lot) {
-  const parts = valueParts(city, rules, layout, life, i);
-  const gets = comforts(city, rules, layout, life, i, parts);
+  const gets = comforts(city, rules, layout, life, i, greenOf(rules, layout, i));
   return homePutsUp(city, rules, life, i, incomeOf(city, i), gets);
 }
 /** The sum for whoever is on this lot now. */

@@ -1,3 +1,4 @@
+import { flushSync } from "svelte";
 import { act, type Action, type City, type Quote, step, useMap, WEEKS_A_MONTH } from "../sim";
 import { addCity, download, type Folder, mayWrite, type OpenCity, reason } from "../save/store";
 
@@ -7,8 +8,10 @@ export const SPEEDS = [0, 1, 4, 16, 64];
 
 /** How long one frame may spend on weeks. One week is always done, however long it takes. */
 const FRAME = 12;
-/** The numbers of a big city take a while to add up, so a running city shows them this often. */
+/** The numbers of a big city take a while to add up. So a city that can't keep up shows them this often. */
 const SHOW_EVERY = 500;
+/** For each moment that takes, at least so many go to weeks first, at any speed. */
+const WEEKS_FIRST = 3;
 const SAVE_EVERY = 5_000;
 
 /** One open city: time, the player's actions, and saving. */
@@ -35,7 +38,9 @@ export class Game {
   #frame = 0;
   #timer: ReturnType<typeof setInterval>;
   #last = 0;
-  #shown = 0;
+  /** Weeks have passed that the page doesn't show yet, and when it may. */
+  #isOld = false;
+  #showAt = 0;
 
   /** Without a folder the player saves by hand, and `isNew` says that they haven't yet. */
   constructor(city: City, folder: Folder | null, open: OpenCity | null, isNew = false) {
@@ -56,21 +61,29 @@ export class Game {
     this.#last = now;
     // A city that can't keep up runs as fast as it goes, and doesn't collect weeks for later.
     if (this.speed) this.owed = Math.min(this.owed + passed * this.speed, Math.max(this.owed, 8));
-    if (this.owed < 1) return;
-    const end = performance.now() + FRAME;
-    do {
-      step(this.city);
-      this.owed--;
-    } while (this.owed >= 1 && performance.now() < end);
-    this.#changes++;
-    if (this.owed >= 1 && now - this.#shown < SHOW_EVERY) return;
-    this.#shown = now;
+    if (this.owed >= 1) {
+      const end = performance.now() + FRAME;
+      do {
+        step(this.city);
+        this.owed--;
+      } while (this.owed >= 1 && performance.now() < end);
+      this.#changes++;
+      this.#isOld = true;
+    }
+    const isBehind = this.owed >= 1;
+    const start = performance.now();
+    if (!this.#isOld || ((this.speed || isBehind) && start < this.#showAt)) return;
+    this.#isOld = false;
     this.turn++;
+    flushSync();
+    const shown = performance.now();
+    this.#showAt = shown + Math.max(isBehind ? SHOW_EVERY : 0, (shown - start) * WEEKS_FIRST);
   }
 
   run(speed: number) {
     this.speed = speed;
     this.owed = 0;
+    this.#isOld = false;
     this.turn++;
   }
   pass(weeks: number) {

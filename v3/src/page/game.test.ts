@@ -58,3 +58,39 @@ test("a change during a save isn't counted as saved", async () => {
   await game.close(false);
   expect(disk.fare).toBe(70);
 });
+
+test("while numbers are slow to show, most of the time goes to weeks, and a pause shows the last one", () => {
+  const { game } = start();
+  let frame: FrameRequestCallback = () => {};
+  vi.stubGlobal("requestAnimationFrame", (next: FrameRequestCallback) => ((frame = next), 0));
+  let clock = 1000;
+  vi.stubGlobal("performance", { now: () => clock });
+  const slow = new Game(game.city, null, null);
+  // Showing takes a second.
+  let turn = 0;
+  Object.defineProperty(slow, "turn", {
+    get: () => turn,
+    set: (next: number) => {
+      turn = next;
+      clock += 1000;
+    },
+  });
+  const play = (frames: number) => {
+    for (let n = 0; n < frames; n++) frame((clock += 250));
+  };
+  slow.run(4);
+  const [week, first] = [slow.city.week, turn];
+  play(40);
+  const [weeks, shown] = [slow.city.week - week, turn - first];
+  expect(weeks).toBeGreaterThan(35);
+  expect(shown).toBeGreaterThan(2);
+  expect(shown).toBeLessThan(6);
+  slow.run(0);
+  const last = turn;
+  play(20);
+  expect([turn, slow.city.week - week]).toEqual([last, weeks]);
+  // "One week" is always shown at once.
+  slow.pass(1);
+  play(1);
+  expect(turn).toBe(last + 1);
+});

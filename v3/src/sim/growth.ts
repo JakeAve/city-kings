@@ -101,7 +101,8 @@ function scoreOf(
 /**
  * Everything a lot needs for its next level, most telling first. `putsUp` is the highest tax rate it stands.
  * `isQuick` leaves out what is slow to count: whether enough jobs are open for a home, and who would come to work at the
- * first Shop or workplace on a street.
+ * first Shop or workplace on a street. `isShort` leaves out most of what comes after something that isn't fine: the
+ * first such thing is right, and power and water are there if all else is fine.
  */
 export function checksFor(
   city: City,
@@ -112,12 +113,16 @@ export function checksFor(
   i: number,
   putsUp: number,
   isQuick = false,
+  isShort = false,
 ): Check[] {
-  return tryLot(city, rules, layout, life, totals, i, putsUp, isQuick).checks;
+  return tryLot(city, rules, layout, life, totals, i, putsUp, isQuick, isShort).checks;
 }
 
 /** An open lot keeps its kind. An empty one on Shops land opens as a Shop if it can, and else as an office. */
-function tryLot(...lot: [...LotAt, isQuick: boolean]): { checks: Check[]; isOffice: boolean } {
+function tryLot(...lot: [...LotAt, isQuick: boolean, isShort?: boolean]): {
+  checks: Check[];
+  isOffice: boolean;
+} {
   const [city, , , , , i] = lot;
   if (city.use[i] !== Use.Shops || city.level[i]) {
     const isOffice = city.office[i] === 1;
@@ -133,7 +138,11 @@ function tryLot(...lot: [...LotAt, isQuick: boolean]): { checks: Check[]; isOffi
 
 function checksAs(
   isOffice: boolean,
-  ...[city, rules, layout, life, totals, i, putsUp, isQuick]: [...LotAt, isQuick: boolean]
+  ...[city, rules, layout, life, totals, i, putsUp, isQuick, isShort]: [
+    ...LotAt,
+    isQuick: boolean,
+    isShort?: boolean,
+  ]
 ): Check[] {
   const { growth, land } = rules;
   const { traffic, businesses, surroundings } = life;
@@ -143,10 +152,13 @@ function checksAs(
   const kept = city.heritage[i]!;
   const top = topOf(city, rules, i);
   const checks: Check[] = [];
-  const atLeast = (need: Need, has: number, needs: number) =>
-    checks.push({ need, has, needs, ok: has >= needs });
-  const below = (need: Need, has: number, needs: number) =>
-    checks.push({ need, has, needs, ok: has < needs });
+  let isDone = false;
+  const add = (need: Need, has: number, needs: number, ok: boolean) => {
+    checks.push({ need, has, needs, ok });
+    if (!ok && isShort) isDone = true;
+  };
+  const atLeast = (need: Need, has: number, needs: number) => add(need, has, needs, has >= needs);
+  const below = (need: Need, has: number, needs: number) => add(need, has, needs, has < needs);
 
   atLeast(kept ? "heritage" : "density", top, next);
   if (next > top) return checks;
@@ -158,10 +170,12 @@ function checksAs(
   );
   if (next >= growth.fireFrom) atLeast("fire", surroundings.cover.fire[i]!, growth.fireCover);
   if (next >= growth.pavedFrom) atLeast("pavedRoad", layout.streets.paved[i]!, 1);
+  if (isDone) return checks;
 
   const jobs = totals.shops + totals.works;
   if (use === Use.Homes) {
     below("jobless", traffic.jobless[i]!, growth.joblessGrow);
+    if (isDone) return checks;
     const holds = land.holds.homes;
     if (isQuick) atLeast("jobs", isJobNear(layout, traffic, door) ? 1 : 0, 1);
     else {
@@ -192,6 +206,7 @@ function checksAs(
       const come = wouldCome(rules, layout, traffic, door, enough, waiting);
       atLeast("workers", come / holds, growth.workersGrow);
     }
+    if (isDone) return checks;
     if (use === Use.Shops && !isOffice) {
       const more = land.holds.shops[next]! - land.holds.shops[level]!;
       atLeast(
@@ -202,6 +217,7 @@ function checksAs(
     }
     below("demand", jobs, totals.homes * growth.jobsPerPerson + growth.jobsAhead);
   }
+  if (isDone) return checks;
   for (const [need, { makes, uses }] of [
     ["power", supplyOf(layout.power, totals.power, i)],
     ["water", supplyOf(layout.water, totals.water, i)],
@@ -213,10 +229,14 @@ function checksAs(
   return checks;
 }
 
-/** What a lot still needs for its next level, the first thing first. Nothing when it grows. */
+/** What a lot still needs for its next level. The first thing is enough, unless it is power or water. Nothing when it grows. */
 export function missingFor(...lot: LotAt): Need[] {
-  const failed = (isQuick: boolean) =>
-    checksFor(...lot, isQuick).flatMap(({ ok, need }) => (ok ? [] : [need]));
+  // Written out, because every lot asks and more lists for each would be slow.
+  const failed = (isQuick: boolean) => {
+    const needs: Need[] = [];
+    for (const { ok, need } of checksFor(...lot, isQuick, true)) if (!ok) needs.push(need);
+    return needs;
+  };
   const missing = failed(true);
   // Counting jobs is slow in a big city, and only matters when all else is fine.
   return missing.some((need) => need !== "power" && need !== "water") ? missing : failed(false);

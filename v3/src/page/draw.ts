@@ -104,9 +104,14 @@ const small = () => new OffscreenCanvas(WIDTH, HEIGHT);
 export function paint(city: City, layer: Float32Array | null): OffscreenCanvas {
   const canvas = small();
   const image = new ImageData(WIDTH, HEIGHT);
+  const { data } = image;
   const top = layer ? topOf(layer) : 1;
   for (let i = 0; i < SIZE; i++) {
-    image.data.set([...(layer ? heatOf(city, i, layer[i]!, top) : colorOf(city, i)), 255], i * 4);
+    const [red, green, blue] = layer ? heatOf(city, i, layer[i]!, top) : colorOf(city, i);
+    data[i * 4] = red;
+    data[i * 4 + 1] = green;
+    data[i * 4 + 2] = blue;
+    data[i * 4 + 3] = 255;
   }
   canvas.getContext("2d")!.putImageData(image, 0, 0);
   return canvas;
