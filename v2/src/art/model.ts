@@ -53,6 +53,8 @@ export type Solid = {
   /** All sides glow at night, in the color of `lantern`. `whole` is its top too. */
   ring?: boolean;
   lantern?: string;
+  /** How much of the lantern's color shows on a `ring`, from 0 to 1. All of it if not said. */
+  shine?: number;
   whole?: boolean;
   glow?: string;
 

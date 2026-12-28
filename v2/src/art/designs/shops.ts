@@ -1,5 +1,28 @@
-import { BRICK, DARKBRICK, type Designs, IRON, type Kit, LIMESTONE, STONE, TAR, TIN } from "../lot";
+import {
+  BRICK,
+  COPPER,
+  DARKBRICK,
+  type Designs,
+  IRON,
+  type Kit,
+  LIMESTONE,
+  STONE,
+  TAR,
+  TIN,
+} from "../lot";
 import type { Solid } from "../model";
+import {
+  BRIGHT,
+  centred,
+  COPPERLIT,
+  copperCrown,
+  fanCrown,
+  floodlit,
+  ribs,
+  roofLight,
+  shaft,
+  spire,
+} from "./stone";
 
 type Extra = Partial<Solid>;
 /** Cloth by day and lit from below at night. */
@@ -50,6 +73,15 @@ export const kit = ({ add, pool }: Kit) => ({
 const on = (make: (k: Kit & ReturnType<typeof kit>) => void) => (k: Kit) => {
   k.flat(0, 0, 1, 1, "concrete");
   make({ ...k, ...kit(k) });
+};
+
+/** The shop front and first floors that a stone tower stands on. Returns the roof. */
+const plinth = ({ add, base }: Kit & ReturnType<typeof kit>, floors: number) => {
+  base(0.08, 0.1, 0.84, 0.76, 0.26, DECO2);
+  add(0.06, 0.08, 0.88, 0.8, 0.26, 0.29, STONE);
+  const top = shaft(add, 0.08, 0.1, 0.84, 0.76, 0.29, floors, { rise: 0 });
+  add(0.06, 0.08, 0.88, 0.8, top, top + 0.04, STONE);
+  return top + 0.04;
 };
 
 const SIZE1: Designs = {
@@ -279,43 +311,42 @@ const SIZE3: Designs = {
     awn(0.16, 0.88, 0.68, 0.09, 0.19, GREEN);
     glow(0.8, 0.75);
   }),
-  "Limestone 1": on(({ add, base, upper, awn, glow }) => {
-    base(0.08, 0.1, 0.84, 0.76, 0.24, DECO2);
-    upper(0.08, 0.1, 0.84, 0.76, 0.24, 0.62, 2, DECO);
-    add(0.06, 0.08, 0.88, 0.8, 0.62, 0.65, STONE);
-    upper(0.18, 0.2, 0.64, 0.56, 0.65, 0.97, 2, DECO);
-    add(0.16, 0.18, 0.68, 0.6, 0.97, 1.0, STONE);
-    upper(0.3, 0.3, 0.4, 0.36, 1.0, 1.24, 1, DECO, { busy: 3 });
-    add(0.28, 0.28, 0.44, 0.4, 1.24, 1.28, STONE);
-    awn(0.1, 0.86, 0.8, 0.1, 0.17, GREEN);
-    glow(0.8, 0.75);
+  "Limestone 1": on((k) => {
+    // small needle tower
+    let z = plinth(k, 1);
+    z = shaft(k.add, 0.19, 0.2, 0.62, 0.56, z, 3);
+    z = shaft(k.add, 0.28, 0.28, 0.44, 0.4, z, 2, { lit: true });
+    spire(k.add, 0.5, 0.48, z, 0.3);
+    k.awn(0.1, 0.9, 0.8, 0.09, 0.17, GREEN);
+    k.glow(0.8, 0.75);
   }),
-  "Limestone 2": on(({ add, base, upper, awn, glow }) => {
-    // centre block over a wide base
-    base(0.06, 0.1, 0.88, 0.76, 0.24, DECO2);
-    upper(0.06, 0.1, 0.88, 0.76, 0.24, 0.56, 2, DECO2);
-    add(0.05, 0.09, 0.9, 0.78, 0.56, 0.59, STONE);
-    upper(0.27, 0.18, 0.46, 0.66, 0.59, 1.08, 3, DECO);
-    upper(0.27, 0.18, 0.46, 0.66, 1.08, 1.28, 1, DECO, crown);
-    add(0.25, 0.16, 0.5, 0.7, 1.28, 1.32, STONE);
-    add(0.43, 0.44, 0.14, 0.14, 1.32, 1.42, BRONZE);
-    awn(0.12, 0.87, 0.76, 0.1, 0.17, GREEN);
-    glow(0.8, 0.75);
+  "Limestone 2": on((k) => {
+    // tall middle, lower wings
+    const z = plinth(k, 1);
+    const low = shaft(k.add, 0.1, 0.2, 0.22, 0.56, z, 2, { faces: "nsw" });
+    shaft(k.add, 0.68, 0.2, 0.22, 0.56, z, 2, { faces: "nse" });
+    const top = shaft(k.add, 0.32, 0.16, 0.36, 0.64, z, 5, { faces: "ns", lit: true });
+    ribs(k.add, 0.32, 0.16, 0.36, 0.64, low + 0.05, top + 0.05, { faces: "we" });
+    centred(k.add, 0.5, 0.48, 0.22, 0.4, top, top + 0.14, DECO);
+    k.awn(0.12, 0.9, 0.76, 0.09, 0.17, GREEN);
+    k.glow(0.8, 0.75);
   }),
-  "Limestone 3": on(({ add, base, upper, glow }) => {
-    // two stepped slabs
-    base(0.07, 0.1, 0.86, 0.76, 0.24, DECO2);
-    add(0.05, 0.08, 0.9, 0.8, 0.24, 0.27, STONE);
-    for (const [x, h] of [
-      [0.1, 1.2],
-      [0.56, 0.94],
-    ]) {
-      upper(x, 0.14, 0.34, 0.68, 0.27, h - 0.2, 3, DECO);
-      upper(x, 0.14, 0.34, 0.68, h - 0.2, h, 1, DECO, crown);
-      add(x - 0.01, 0.13, 0.36, 0.7, h, h + 0.04, STONE);
-      add(x + 0.08, 0.34, 0.18, 0.28, h + 0.04, h + 0.12, DECO2);
+  "Limestone 3": on((k) => {
+    // two slabs under copper roofs
+    const z = plinth(k, 1);
+    for (const [x, floors] of [
+      [0.12, 5],
+      [0.57, 3],
+    ] as const) {
+      const low = shaft(k.add, x, 0.18, 0.31, 0.6, z, floors - 1, { rise: 0 });
+      const top = shaft(floodlit(k.add), x, 0.18, 0.31, 0.6, low, 1, { rise: 0 });
+      centred(k.add, x + 0.155, 0.48, 0.35, 0.64, top, top + 0.04, STONE, roofLight(BRIGHT));
+      centred(k.add, x + 0.155, 0.48, 0.29, 0.56, top + 0.04, top + 0.24, COPPER, {
+        hip: true,
+        ...roofLight(COPPERLIT),
+      });
     }
-    glow(0.8, 0.75);
+    k.glow(0.8, 0.75);
   }),
   "Glass 1": on(({ add, base, upper, glow }) => {
     base(0.1, 0.14, 0.8, 0.66, 0.24, STEEL);
@@ -388,46 +419,32 @@ const SIZE4: Designs = {
     awn(0.13, 0.82, 0.74, 0.11, 0.2, GREEN);
     glow(1.0, 0.9);
   }),
-  "Limestone 1": on(({ add, base, upper, awn, glow }) => {
-    base(0.07, 0.09, 0.86, 0.78, 0.26, DECO2);
-    upper(0.07, 0.09, 0.86, 0.78, 0.26, 0.6, 2, DECO);
-    add(0.05, 0.07, 0.9, 0.82, 0.6, 0.63, STONE);
-    upper(0.17, 0.18, 0.66, 0.6, 0.63, 1.45, 5, DECO);
-    add(0.15, 0.16, 0.7, 0.64, 1.45, 1.48, STONE);
-    upper(0.25, 0.25, 0.5, 0.46, 1.48, 2.05, 3, DECO);
-    add(0.23, 0.23, 0.54, 0.5, 2.05, 2.08, STONE);
-    upper(0.34, 0.33, 0.32, 0.3, 2.08, 2.4, 2, DECO, { busy: 3 });
-    add(0.32, 0.31, 0.36, 0.34, 2.4, 2.44, STONE);
-    add(0.45, 0.43, 0.1, 0.1, 2.44, 2.62, BRONZE);
-    awn(0.1, 0.87, 0.8, 0.1, 0.18, GREEN);
-    glow(1.0, 0.9);
+  "Limestone 1": on((k) => {
+    // copper crown
+    let z = plinth(k, 2);
+    z = shaft(k.add, 0.24, 0.24, 0.52, 0.48, z, 5, { rise: 0 });
+    z = shaft(floodlit(k.add), 0.24, 0.24, 0.52, 0.48, z, 2, { rise: 0 });
+    copperCrown(k.add, 0.5, 0.48, 0.52, 0.48, z);
+    k.awn(0.1, 0.9, 0.8, 0.09, 0.18, GREEN);
+    k.glow(1.0, 0.9);
   }),
-  "Limestone 2": on(({ add, base, upper, glow }) => {
-    // shoulders step down both sides
-    base(0.06, 0.14, 0.88, 0.7, 0.28, DECO2);
-    add(0.05, 0.13, 0.9, 0.72, 0.28, 0.31, STONE);
-    for (const x of [0.09, 0.69]) {
-      upper(x, 0.22, 0.22, 0.54, 0.31, 1.3, 5, DECO2);
-      add(x, 0.21, 0.22, 0.56, 1.3, 1.34, STONE);
-    }
-    upper(0.31, 0.2, 0.38, 0.58, 0.31, 2.1, 9, DECO);
-    upper(0.31, 0.2, 0.38, 0.58, 2.1, 2.34, 1, DECO, crown);
-    add(0.29, 0.18, 0.42, 0.62, 2.34, 2.39, STONE);
-    add(0.38, 0.34, 0.24, 0.3, 2.39, 2.52, DECO2);
-    add(0.46, 0.45, 0.08, 0.08, 2.52, 2.72, BRONZE);
-    glow(1.0, 0.9);
+  "Limestone 2": on((k) => {
+    // tall middle, lower wings
+    const z = plinth(k, 2);
+    const low = shaft(k.add, 0.11, 0.22, 0.2, 0.52, z, 5, { faces: "nsw" });
+    shaft(k.add, 0.69, 0.22, 0.2, 0.52, z, 5, { faces: "nse" });
+    const top = shaft(k.add, 0.31, 0.17, 0.38, 0.62, z, 10, { faces: "ns", lit: true });
+    ribs(k.add, 0.31, 0.17, 0.38, 0.62, low + 0.05, top + 0.05, { faces: "we" });
+    centred(k.add, 0.5, 0.48, 0.24, 0.42, top, top + 0.18, DECO);
+    centred(k.add, 0.5, 0.48, 0.28, 0.46, top + 0.18, top + 0.21, STONE);
+    k.glow(1.0, 0.9);
   }),
-  "Limestone 3": on(({ add, base, upper, glow }) => {
-    // pale shaft with a crown of four piers
-    base(0.08, 0.1, 0.84, 0.76, 0.3, DECO2);
-    add(0.06, 0.08, 0.88, 0.8, 0.3, 0.34, STONE);
-    upper(0.19, 0.2, 0.62, 0.56, 0.34, 1.96, 8, DECO);
-    upper(0.19, 0.2, 0.62, 0.56, 1.96, 2.2, 1, DECO, crown);
-    add(0.17, 0.18, 0.66, 0.6, 2.2, 2.24, STONE);
-    for (const x of [0.2, 0.68])
-      for (const y of [0.21, 0.63]) add(x, y, 0.12, 0.12, 2.24, 2.46, DECO);
-    add(0.38, 0.36, 0.24, 0.24, 2.24, 2.34, BRONZE);
-    glow(1.0, 0.9);
+  "Limestone 3": on((k) => {
+    // fan of silver arches
+    let z = plinth(k, 2);
+    z = shaft(k.add, 0.2, 0.2, 0.6, 0.56, z, 8, { lit: true });
+    fanCrown(k.add, 0.5, 0.48, z, 0.52);
+    k.glow(1.0, 0.9);
   }),
   "Glass 1": on(({ add, base, upper, glow }) => {
     base(0.1, 0.14, 0.8, 0.66, 0.26, STEEL);
