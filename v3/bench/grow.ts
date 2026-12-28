@@ -4,6 +4,7 @@ import {
   type Business,
   type City,
   type Density,
+  layers,
   report,
   type RuleChanges,
   step,
@@ -27,6 +28,8 @@ export interface Job {
   taxes?: Taxes;
   /** Stops after so many blocks of weeks, settled or not, where that is enough to see. */
   blocks?: number;
+  /** Gives the traffic too. */
+  traffic?: boolean;
   /** A saved city to start from. */
   text?: string;
 }
@@ -40,6 +43,8 @@ export interface Row {
   weeks: number;
   /** Every number of `report`, by its path, as the average of the last weeks. */
   numbers: Record<string, number>;
+  /** How full each tile of road is at the end, if the job asks for it. */
+  traffic?: number[];
 }
 
 /** The rules of every test city, unless others are tried. The table in the plans was made with this tax. */
@@ -138,6 +143,10 @@ export function grow(job: Job): Row {
     settled: calm >= CALM,
     weeks: blocks * each * LOOKS,
     numbers,
+    // More digits would only make a saved result bigger.
+    ...(job.traffic && {
+      traffic: Array.from(layers(city).traffic!, (n) => Math.round(n * 1000) / 1000),
+    }),
   };
 }
 

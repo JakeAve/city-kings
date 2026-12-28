@@ -53,6 +53,59 @@ function byId(rows: readonly Row[]) {
   return groups;
 }
 
+/** From 1 for the same traffic everywhere to 0 for no likeness. */
+export function likeness(a: readonly number[], b: readonly number[]): number {
+  const [x, y] = [mean(a), mean(b)];
+  const sum = (of: (n: number) => number) => a.reduce((all, _, n) => all + of(n), 0);
+  const both = sum((n) => (a[n]! - x) * (b[n]! - y));
+  return both / Math.sqrt(sum((n) => (a[n]! - x) ** 2) * sum((n) => (b[n]! - y) ** 2));
+}
+
+/** What two ways of counting have to agree on. A `part` is compared in percent of itself, and the others in points. */
+const AGREE: (Column & { part?: true })[] = [
+  { title: "people", of: (numbers) => numbers.people!, part: true },
+  { title: "jobs", of: (numbers) => numbers.jobs!, part: true },
+  { title: "$/month", of: (numbers) => numbers["budget.net"]!, part: true },
+  { title: "jobless", of: (numbers) => 100 * numbers.jobless! },
+  { title: "shopless", of: (numbers) => 100 * numbers.shopless! },
+  { title: "jobless on foot", of: (numbers) => 100 * numbers["withoutCar.jobless"]! },
+  { title: "shopless on foot", of: (numbers) => 100 * numbers["withoutCar.shopless"]! },
+  { title: "commute", of: (numbers) => numbers["commute.half"]! },
+  {
+    title: "riders",
+    of: (numbers) =>
+      100 * (numbers["riders.train"]! + numbers["riders.bus"]! + numbers["riders.ferry"]!),
+  },
+];
+
+/**
+ * How far each number is from the one of `before`, and after the slash how far apart two averages of so many seeds are by
+ * dice alone, one time in three farther. With "!" it is more than dice do. Traffic is compared street by street.
+ */
+export function agreement(rows: readonly Row[], before: readonly Row[]): string {
+  const old = byId(before);
+  const lines = [["", ...AGREE.map(({ title }) => title), "traffic alike / dice"]];
+  for (const [id, now] of byId(rows)) {
+    const was = old.get(id);
+    if (!was) continue;
+    const cells = AGREE.map(({ of, part }) => {
+      const [a, b] = [now, was].map((all) => all.map((row) => of(row.numbers))) as [
+        number[],
+        number[],
+      ];
+      const { by, sure } = compare(a, b);
+      const unit = part ? 100 / Math.abs(mean(b)) : 1;
+      const dice = say(unit * Math.sqrt(2 * doubt(b)), 1);
+      return `${by > 0 ? "+" : ""}${say(unit * by, 1)}${part ? "%" : ""} / ${dice}${sure ? " !" : ""}`;
+    });
+    const alike = (of: (n: number) => Row) =>
+      say(mean(was.map((row, n) => likeness(row.traffic!, of(n).traffic!))), 3);
+    const dice = alike((n) => was[(n + 1) % was.length]!);
+    lines.push([now[0]!.name, ...cells, `${alike((n) => now[n]!)} / ${dice}`]);
+  }
+  return inColumns(lines);
+}
+
 /**
  * One line for each city, as averages over its seeds. With `before`, a cell also says what changed: "~" is less than
  * chance, "?" can't be known. `show` adds more numbers of `report` by their path, such as "riders.train".
@@ -94,6 +147,10 @@ export function table(
     const note = restless ? `, ${restless} not settled` : "";
     lines.push([now[0]!.name, ...cells, count(now) + changed + note]);
   }
+  return inColumns(lines);
+}
+
+function inColumns(lines: string[][]): string {
   const widths = lines[0]!.map((_, n) => Math.max(...lines.map((line) => line[n]!.length)));
   const text = (line: string[]) =>
     `| ${line.map((cell, n) => (n ? cell.padStart(widths[n]!) : cell.padEnd(widths[n]!))).join(" | ")} |`;
