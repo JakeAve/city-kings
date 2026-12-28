@@ -254,47 +254,46 @@ test("running out of money is seen coming, and a city in debt can pay it back an
 
 test("lots that say they are growing do grow, and the others say what is missing with its number", () => {
   // Far more homes than jobs, so that most of them wait for work.
-  const city = newCity({
-    name: "Test",
-    seed: 2,
-    map: "empty",
-    funds: 1e6,
-    rules: { ...QUICK, ...SLOW },
-  });
-  build(city, [
+  const rules = { ...QUICK, ...SLOW };
+  const roads: Action[] = [
     { do: "road", kind: "road", from: [20, 40], to: [90, 40] },
     { do: "road", kind: "dirt", from: [40, 30], to: [40, 50] },
     { do: "zone", use: "homes", density: "medium", from: [20, 37], to: [70, 43] },
     { do: "zone", use: "works", density: "light", from: [71, 37], to: [76, 43] },
     { do: "zone", use: "shops", density: "light", from: [77, 37], to: [90, 43] },
-  ]);
-  // Early, because it settles within a few weeks.
-  weeks(city, 2);
+  ];
   const isLot = (use: number) => use === Use.Homes || use === Use.Shops || use === Use.Works;
-  const lots = [...city.use.keys()].filter((i) => isLot(city.use[i]!));
   // When one opens, its neighbors can lack what it took. So it is the street that grows.
-  let [said, asked, grew] = [0, 0, 0];
+  let [said, asked, grew, all] = [0, 0, 0, 0];
   const texts = new Set<string>();
-  for (let round = 0; round < 6; round++) {
-    const growing = new Map<number, number>();
-    for (const i of lots) {
-      const { needs } = explain(city, i).lot!;
-      if (needs.startsWith("It has all")) growing.set(i, city.level[i]!);
-      else texts.add(needs);
+  // Only a few streets grow in one city, so chance decides much there.
+  for (let seed = 1; seed <= 6; seed++) {
+    const city = build(newCity({ name: "Test", seed, map: "empty", funds: 1e6, rules }), roads);
+    // Early, because it settles within a few weeks.
+    weeks(city, 2);
+    const lots = [...city.use.keys()].filter((i) => isLot(city.use[i]!));
+    all += 6 * lots.length;
+    for (let round = 0; round < 6; round++) {
+      const growing = new Map<number, number>();
+      for (const i of lots) {
+        const { needs } = explain(city, i).lot!;
+        if (needs.startsWith("It has all")) growing.set(i, city.level[i]!);
+        else texts.add(needs);
+      }
+      const streets = new Set([...growing.keys()].map((i) => explain(city, i).lot!.street));
+      const ups = new Set<number>();
+      for (let week = 0; week < 6; week++) {
+        step(city);
+        for (const [i, level] of growing)
+          if (city.level[i]! > level) ups.add(explain(city, i).lot!.street);
+      }
+      said += growing.size;
+      asked += streets.size;
+      grew += ups.size;
     }
-    const streets = new Set([...growing.keys()].map((i) => explain(city, i).lot!.street));
-    const ups = new Set<number>();
-    for (let week = 0; week < 6; week++) {
-      step(city);
-      for (const [i, level] of growing)
-        if (city.level[i]! > level) ups.add(explain(city, i).lot!.street);
-    }
-    said += growing.size;
-    asked += streets.size;
-    grew += ups.size;
   }
   expect(said).toBeGreaterThan(20);
-  expect(said / (6 * lots.length)).toBeLessThan(0.1);
+  expect(said / all).toBeLessThan(0.1);
   expect(grew / asked).toBeGreaterThan(0.7);
   expect(
     [...texts].some((text) => /^Level \d needs \d+ open jobs within 40 minutes/.test(text)),

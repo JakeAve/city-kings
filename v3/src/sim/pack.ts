@@ -6,7 +6,7 @@ import { KINDS, noTrips, type Trips } from "./trips";
 import { forget, rulesOf } from "./world";
 
 /** Goes up whenever older files can't be read any more. There are no migrations. */
-export const FORMAT = "city-kings-3/9";
+export const FORMAT = "city-kings-3/10";
 
 const BYTES = [
   "ground",
@@ -38,6 +38,7 @@ const PLAIN = [
   "prices",
   "buildings",
   "ferries",
+  "counting",
 ] as const;
 
 function toText(bytes: Uint8Array): string {

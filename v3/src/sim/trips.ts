@@ -27,6 +27,7 @@ import {
   travelTime,
 } from "./network";
 import { isRoad, isStreet, pairs, waysOut } from "./roads";
+import { byStretch, waysOf } from "./stretches";
 import type { Layout } from "./world";
 
 /** People who live on a lot, or jobs on it. Whole numbers, also under changed rules. */
@@ -362,9 +363,17 @@ export function sendAll(
 ) {
   const { rounds, enough } = rules.trips;
   const few = people * enough.part * Math.min(1, people / enough.people);
-  for (let round = 0; round < rounds; round++)
-    if (stream(net, rules, look, goers, sign) <= few) return;
+  const ways = waysOf(net);
+  const all = net.stretches ? byStretch(net, look, goers, sign) : { look, goers };
+  streams.calls++;
+  for (let round = 0; round < rounds; round++) {
+    streams.rounds++;
+    if (stream(ways, rules, all.look, all.goers, sign) <= few) break;
+  }
+  if ("share" in all) all.share();
 }
+/** How often people were sent out since the page or script began, for the bench. The game never reads it. */
+export const streams = { calls: 0, rounds: 0 };
 
 /** On a map with this many streets people look for work one week and for Shops the next, because searching it is slow. */
 export const takesTurns = ({ trips }: Rules, { net }: Layout) =>

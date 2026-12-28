@@ -1,5 +1,6 @@
 import type { Rules } from "../balance";
 import { HEIGHT, SIZE, WIDTH } from "./city";
+import type { Stretches } from "./stretches";
 
 /** Every tile has one node on each layer: the node of tile `i` is `layer * SIZE + i`, so what is saved stays right when the network changes. */
 export const Layer = {
@@ -43,10 +44,9 @@ export const timeOf = (seconds: number) => Math.round((seconds * MINUTE) / 60);
 /** The same for seconds that grow with distance. */
 export const travelTime = (rules: Rules, seconds: number) => timeOf(seconds * rules.trips.slower);
 
-/** What people can go through. Only nodes with links have a place in it, one after the other: about one in twenty. */
-export interface Network {
-  /** The place of each node, or -1, and the node at each place. */
-  placeOf: Int32Array;
+/** What people stream over: the places of a network, or its stretches in a big city. See `stretches.ts`. */
+export interface Ways {
+  /** The node at each place. */
   nodeAt: Int32Array;
   /** The links of place `n` are at `first[n]` up to `first[n + 1]`. Each is two numbers: where it leads, and the time that takes, with `CAR`. */
   first: Int32Array;
@@ -55,23 +55,38 @@ export interface Network {
   ridesTo: Int32Array;
   /** All places on foot, which is where homes and jobs are. */
   feet: Int32Array;
-  /** On a street by car: its place on foot, or -1, and the time to park. On foot: the place by car, or -1. */
+  /**
+   * On a street by car: its place on foot, or -1, and the time to park. On foot: the place by car, or -1. A long stretch
+   * has more than one place on foot: from each `nextFoot` gives the next one, or -1.
+   */
   foot: Int32Array;
+  nextFoot: Int32Array;
   car: Int32Array;
   parking: Uint16Array;
   /** What people can ride without changing, by its number, or -1. See `lines.ts`. */
   line: Int32Array;
   /** All places with a line. */
   rides: Int32Array;
-  /** Time to cross each place when empty, and now. */
-  time: Uint16Array;
+  /** Time to cross each place now. */
   now: Uint16Array;
+  /** How much of that people save on average who begin or end there. 0 for one tile, and near half for a long stretch. */
+  slack: Uint16Array;
+  mostSlack: number;
+}
+/** What people can go through. Only nodes with links have a place in it, one after the other: about one in twenty. */
+export interface Network extends Ways {
+  /** The place of each node, or -1. */
+  placeOf: Int32Array;
+  /** Time to cross each place when empty. */
+  time: Uint16Array;
   /** People a day: how many it has room for, and how many come. */
   room: Float32Array;
   load: Float32Array;
   jam: Rules["trips"]["jam"];
   /** A number that is another one when anything about the ways has changed. */
   mark: number;
+  /** Only where people stream over stretches. */
+  stretches?: Stretches;
 }
 /** The time a link takes, and this bit if it needs a car. */
 export const CAR = 1 << 16;
@@ -185,12 +200,15 @@ export function buildNetwork(
     ridesTo,
     feet: Int32Array.from(nodeAt.keys()).filter((n) => layerOf(nodeAt[n]!) === Layer.Foot),
     foot,
+    nextFoot: new Int32Array(size).fill(NONE),
     car,
     parking,
     line,
     rides: Int32Array.from(line.keys()).filter((n) => line[n]! >= 0),
     time,
     now: time.slice(),
+    slack: new Uint16Array(size),
+    mostSlack: 0,
     room,
     load: new Float32Array(size),
     jam,
@@ -217,15 +235,22 @@ export function slowDown({ now, time, load, room, jam, nodeAt, placeOf, rides }:
   }
 }
 
-/** The same network, where each link between two nodes takes this much longer. */
+/** The same network, where each link between two nodes takes this much longer, but never less than no time. */
 export function withLonger(net: Network, more: (a: number, b: number) => number): Network {
-  const { nodeAt, first } = net;
-  const links = net.links.slice();
+  const longer = <Net extends Ways>(net: Net): Net => ({ ...net, links: longerLinks(net, more) });
+  const { stretches } = net;
+  return {
+    ...longer(net),
+    ...(stretches && { stretches: { ...stretches, ways: longer(stretches.ways) } }),
+  };
+}
+function longerLinks({ nodeAt, first, links: from }: Ways, more: (a: number, b: number) => number) {
+  const links = from.slice();
   nodeAt.forEach((at, n) => {
     for (let e = first[n]!; e < first[n + 1]!; e += 2)
-      links[e + 1]! += more(at, nodeAt[links[e]!]!);
+      links[e + 1] = Math.max(0, links[e + 1]! + more(at, nodeAt[links[e]!]!));
   });
-  return { ...net, links };
+  return links;
 }
 /** The nodes that people can go to from this one. */
 export function nextNodes({ placeOf, nodeAt, first, links }: Network, at: number): number[] {

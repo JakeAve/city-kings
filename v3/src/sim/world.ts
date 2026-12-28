@@ -22,6 +22,7 @@ import {
   type Traffic,
   type Trips,
 } from "./trips";
+import { stretchesOf } from "./stretches";
 import { type Scenery, sceneryOf } from "./value";
 import { waterGridOf } from "./water";
 
@@ -82,6 +83,8 @@ export function layoutOf(city: City): Layout {
   linkTransit(city, rules, links);
   const lines = findLines(links.rides);
   const net = buildNetwork(links, rules.trips.jam, lines);
+  const minutes = rules.counting.stretch[city.counting - 1]!;
+  if (minutes) net.stretches = stretchesOf(net, minutes);
   const sites = sitesOf(city, rules);
   const layout: Layout = {
     streets,
@@ -111,6 +114,12 @@ export function lifeOf(city: City): Life {
   const businesses = runBusinesses(city, world.rules, layout, traffic, surroundings);
   const around = { traffic, businesses, surroundings };
   return (world.life = { ...around, harvests: harvestsOf(city, world.rules, layout, around) });
+}
+
+/** How many places the network of a city has, and over how many of them people stream. */
+export function placesOf(city: City): { all: number; streamed: number } {
+  const { nodeAt, stretches } = layoutOf(city).net;
+  return { all: nodeAt.length, streamed: stretches?.tiles.length ?? nodeAt.length };
 }
 
 /** Say this after changing the map, or only the people. */

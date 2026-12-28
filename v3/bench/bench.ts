@@ -8,6 +8,7 @@ const HELP = `Grows every kind of city on the real rules and prints how each one
   ... save=now.json, and later against=now.json    the same with a file
   ... city=my-city.city3                           a city saved from the page. It keeps its own taxes
   ... density=light, taxes=7/9/13/9/9              the same cities on other land, or with taxes for low/middle/high/Shops/Works
+  ... counting=alike counting.from=0/0/1e9         do two ways of counting agree? How far each number is off, beside other dice
   ... show=riders.train,heldBack.jobs              more numbers of report()`;
 
 // @ts-expect-error The repo has no types for Node, which only scripts need.
@@ -24,13 +25,23 @@ import { DENSITIES, type Density, RULES, type Taxes, unpack, withChanges } from 
 import { CITIES } from "./cities";
 import { onAllCores } from "./cores";
 import { type Job, type Row, type Tries, withTries } from "./grow";
-import { table } from "./table";
+import { agreement, table } from "./table";
 
 interface Saved {
   seeds: number;
   rows: Row[];
 }
-const OPTIONS = ["cities", "seeds", "against", "save", "city", "show", "density", "taxes"];
+const OPTIONS = [
+  "cities",
+  "seeds",
+  "against",
+  "save",
+  "city",
+  "show",
+  "density",
+  "taxes",
+  "counting",
+];
 const list = (text: string | undefined) => [...new Set(text?.split(",").filter(Boolean))];
 
 function read(args: readonly string[]) {
@@ -64,9 +75,11 @@ function read(args: readonly string[]) {
   const rates = taxes?.split("/").map(Number);
   if (rates && (rates.length !== 5 || !rates.every((n) => n >= 0 && n <= RULES.money.mostTax)))
     throw new Error("taxes has five numbers, such as 7/9/13/9/9");
+  if (options.counting && options.counting !== "alike") throw new Error("Write counting=alike");
   const [low, middle, high, shops, works] = rates ?? [];
   const choices = {
     ...(density && { density: density as Density }),
+    ...(options.counting && { traffic: true }),
     ...(rates && { taxes: { low, middle, high, shops, works } as Taxes }),
   };
   return { options, choices, cities, seeds, tries: tries.filter((one) => Object.keys(one).length) };
@@ -157,11 +170,19 @@ async function main() {
   if (unknown) throw new Error(`report() has no number ${unknown}`);
   console.log(`\n${saved ? "Your files" : "The rules as they are"}, ${seeds} seeds`);
   console.log(table(normal, { before: saved?.rows, show }));
+  if (saved) {
+    const same = normal.filter(({ id, seed, hash }) =>
+      saved.rows.some((row) => row.id === id && row.seed === seed && row.hash === hash),
+    );
+    console.log(`\n${same.length} of ${normal.length} cities are the same to the last byte`);
+  }
+  if (saved && options.counting) console.log(`\n${agreement(normal, saved.rows)}`);
   tries.forEach((each, n) => {
     const name = Object.entries(each).map(([path, value]) => `${path} = ${String(value)}`);
     console.log(`\n${name.join(", ")}`);
     const own = rows.slice((n + 1) * size, (n + 2) * size);
     console.log(table(own, { before: normal, show }));
+    if (options.counting) console.log(`\n${agreement(own, normal)}`);
   });
   if (saved || tries.length)
     console.log(

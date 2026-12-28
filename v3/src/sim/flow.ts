@@ -1,5 +1,6 @@
 import type { Rules } from "../balance";
-import { CAR, FAR, MINUTE, type Network, type Ride, rideAt, tileOf } from "./network";
+import { CAR, FAR, MINUTE, type Network, type Ride, rideAt, tileOf, type Ways } from "./network";
+import { mostBy, waysOf } from "./stretches";
 
 // People stream over the network toward places with room, all of them at once. One search from all places together gives
 // each place its time to the nearest and the ways that lead closer. People divide over those, and take room as they pass it.
@@ -75,16 +76,19 @@ let head: Int32Array = new Int32Array(0);
 let felt: Float32Array = new Float32Array(0);
 /** The part of the people at each place who use one kind of ride. */
 let uses: Float32Array = new Float32Array(0);
+/** People who begin their way at each place. */
+let begins: Float32Array = new Float32Array(0);
 /** People at each place who have paid a fare on this way. */
 let paid: Float32Array = new Float32Array(0);
 
-function begin({ nodeAt, links }: Network) {
+function begin({ nodeAt, links }: Ways) {
   const size = nodeAt.length;
   if (best.length < size) {
     const floats = () => new Float32Array(size);
     [best, real] = [new Uint16Array(size), new Uint16Array(size)];
     [worth, finds, takes, here, stops] = [floats(), floats(), floats(), floats(), floats()];
     [stay, drives, felt, uses, paid] = [floats(), floats(), floats(), floats(), floats()];
+    begins = floats();
     [order, ways] = [new Int32Array(size), new Int32Array(size + 1)];
   }
   const most = links.length + 2 * size;
@@ -110,7 +114,7 @@ function sharpen({ sharp, nobody }: Rules["trips"]) {
  * where the last search on foot ended. It fills `order` from `from` and gives its new length, and with `room` the ways too.
  */
 function search(
-  net: Network,
+  net: Ways,
   open: Float32Array,
   least: number,
   limit: number,
@@ -119,9 +123,8 @@ function search(
   /** Longer than the longest time anybody feels. */
   farthest: number,
   isSplit: boolean,
-  now = net.now,
 ): number {
-  const { first, links, ridesTo, feet, foot, parking } = net;
+  const { first, links, ridesTo, feet, foot, nextFoot, parking, now, slack } = net;
   if (head.length <= farthest) head = new Int32Array(farthest + 1);
   head.fill(-1, 0, farthest + 1);
   let [size, count] = [0, from];
@@ -132,7 +135,6 @@ function search(
       const f = feet[k]!;
       const c = net.car[f]!;
       if (c < 0) continue;
-      best[c] = FAR;
       let time = FAR;
       let truly = 0;
       if (open[f]! >= least) time = Math.round(felt[f]!);
@@ -143,9 +145,10 @@ function search(
         time = on;
         truly = real[ride]! + links[e + 1]!;
       }
-      const leaves = parking[c]! + now[c]!;
+      const leaves = parking[c]! + now[c]! - slack[c]!;
       if (time === FAR || truly + leaves > limit) continue;
       time += leaves;
+      if (time >= best[c]!) continue;
       best[c] = time;
       real[c] = truly + leaves;
       queued[size] = c;
@@ -159,9 +162,10 @@ function search(
     for (let k = 0; k < feet.length; k++) {
       const f = feet[k]!;
       if (open[f]! < least) continue;
-      const time = Math.round(felt[f]!);
+      const leaves = now[f]! - slack[f]!;
+      const time = Math.round(felt[f]!) + leaves;
       best[f] = time;
-      real[f] = 0;
+      real[f] = leaves;
       queued[size] = f;
       following[size] = head[time]!;
       head[time] = size++;
@@ -179,25 +183,26 @@ function search(
       let onward = 0;
       if (isSplit) {
         ways[count] = way;
-        const f = isByCar ? foot[at]! : at;
-        const leaves = isByCar ? now[at]! + parking[at]! : 0;
+        const leaves = now[at]! - slack[at]! + (isByCar ? parking[at]! : 0);
         stops[at] = 0;
         worth[at] = 0;
-        if (f >= 0 && open[f]! >= least) {
+        let feetHere = 0;
+        for (let f = isByCar ? foot[at]! : at; f >= 0; f = isByCar ? nextFoot[f]! : -1) {
+          feetHere++;
+          if (open[f]! < least) continue;
           const longer = Math.max(0, Math.round(felt[f]!) + leaves - time);
-          if (longer < length) {
-            stops[at] = longer ? Math.sqrt(odds[longer]!) : 1;
-            worth[at] = open[f]! * odds[longer]!;
-          }
+          if (longer >= length) continue;
+          stops[at] = Math.max(stops[at]!, longer ? Math.sqrt(odds[longer]!) : 1);
+          worth[at]! += open[f]! * odds[longer]!;
         }
-        if (isByCar && f >= 0)
+        for (let f = isByCar ? foot[at]! : -1; f >= 0; f = nextFoot[f]!)
           for (let e = first[f]!, end = ridesTo[f]!; e < end; e += 2) {
             const ride = links[e]!;
             if (best[ride] === FAR) continue;
             const takes = links[e + 1]! + leaves;
             const longer = best[ride]! + takes - time;
             if (longer < 0 || longer >= length) continue;
-            const much = odds[longer]! * worth[ride]!;
+            const much = (odds[longer]! * worth[ride]!) / feetHere;
             if (!(much > 0)) continue;
             wayTo[way] = ride;
             part[way] = much;
@@ -226,7 +231,7 @@ function search(
         }
         const takes = cost + now[other]!;
         const arrives = time + takes;
-        if (arrives >= best[other]! || truly + takes > limit) continue;
+        if (arrives >= best[other]! || truly + takes - slack[other]! > limit) continue;
         best[other] = arrives;
         real[other] = truly + takes;
         queued[size] = other;
@@ -255,22 +260,27 @@ export function timesTo(
   hasCar: boolean,
   now = net.now,
 ): Uint16Array {
-  begin(net);
+  const seen = waysOf(net, now);
+  const { feet, car, parking, slack } = seen;
+  const farthest = limit + seen.mostSlack;
+  begin(seen);
   felt.fill(0);
   ways[0] = 0;
-  search(net, open, least, limit, false, 0, limit, false, now);
-  if (hasCar) {
-    search(net, open, least, limit, true, 0, limit, false, now);
-    for (const f of net.feet) {
-      const c = net.car[f]!;
-      if (c >= 0 && best[c]! < FAR)
-        best[f] = Math.min(
-          best[f]!,
-          best[c]! + net.parking[c]! <= limit ? best[c]! + net.parking[c]! : FAR,
-        );
-    }
+  const target = net.stretches ? mostBy(net.stretches, open) : open;
+  search(seen, target, least, limit, false, 0, farthest, false);
+  if (hasCar) search(seen, target, least, limit, true, 0, farthest, false);
+  for (const f of feet) {
+    if (best[f]! < FAR) best[f]! -= slack[f]!;
+    const c = car[f]!;
+    if (!hasCar || c < 0 || best[c] === FAR) continue;
+    const byCar = best[c]! - slack[c]! + parking[c]!;
+    if (byCar <= limit) best[f] = Math.min(best[f]!, byCar);
   }
-  return best.slice(0, net.nodeAt.length);
+  if (!net.stretches) return best.slice(0, net.nodeAt.length);
+  const { of } = net.stretches;
+  const times = new Uint16Array(of.length);
+  for (let n = 0; n < of.length; n++) times[n] = best[of[n]!]!;
+  return times;
 }
 
 /**
@@ -278,7 +288,7 @@ export function timesTo(
  * others go on looking in the next round. It gives how many people found one. With `sign` -1 people give places up instead, and are taken off their way.
  */
 export function stream(
-  net: Network,
+  net: Ways,
   rules: Rules,
   look: Look,
   goers: Goers,
@@ -287,7 +297,7 @@ export function stream(
   let placed = 0;
   const { room, size, onFoot, byCar, midway, limit, full } = look;
   const { detour } = rules.trips;
-  const { feet, foot, car, parking, line, nodeAt } = net;
+  const { feet, foot, nextFoot, car, parking, line, nodeAt, now, slack } = net;
   begin(net);
   sharpen(rules.trips);
   const most = Math.round(detour * MINUTE);
@@ -305,16 +315,23 @@ export function stream(
       const people = here[at]!;
       stay[at] = 0;
       if (!(people > 0)) continue;
-      const f = n < afoot ? at : foot[at]!;
+      const isAfoot = n < afoot;
       let left = people;
-      if (stops[at]! > 0 && room[f]! > 0) {
+      let open = 0;
+      if (stops[at]! > 0)
+        for (let f = isAfoot ? at : foot[at]!; f >= 0; f = isAfoot ? -1 : nextFoot[f]!)
+          open += room[f]!;
+      if (open > 0) {
         // Those who come to an end here take all there is.
-        const taken = Math.min(ways[n] === ways[n + 1] ? people : people * stops[at]!, room[f]!);
-        room[f]! -= taken;
-        placed += taken;
-        goers.taken[f]! += sign * taken;
-        stay[at] = taken / people;
-        left -= taken;
+        const some = ways[n] === ways[n + 1] ? people : people * stops[at]!;
+        for (let f = isAfoot ? at : foot[at]!; f >= 0; f = isAfoot ? -1 : nextFoot[f]!) {
+          const taken = Math.min(some * (room[f]! / open), room[f]!);
+          room[f]! -= taken;
+          placed += taken;
+          goers.taken[f]! += sign * taken;
+          left -= taken;
+        }
+        stay[at] = (people - left) / people;
       }
       if (left > 0)
         for (let w = ways[n]!, end = ways[n + 1]!; w < end; w++)
@@ -326,7 +343,7 @@ export function stream(
     for (let n = 0; n < count; n++) {
       const at = order[n]!;
       let found = stay[at]!;
-      let time = n < afoot ? 0 : found * (net.now[at]! + parking[at]!);
+      let time = found * (now[at]! - slack[at]! + (n < afoot ? 0 : parking[at]!));
       const on = 1 - found;
       if (on > 0)
         for (let w = ways[n]!, end = ways[n + 1]!; w < end; w++) {
@@ -356,11 +373,16 @@ export function stream(
   /** Only those who find something are on the way. */
   const go = (count: number) => {
     paid.fill(0, 0, nodeAt.length);
+    begins.set(here.subarray(0, nodeAt.length));
     for (let n = count - 1; n >= 0; n--) {
       const at = order[n]!;
       const people = here[at]!;
       if (!(people > 0)) continue;
-      load[at] = Math.max(0, load[at]! + sign * people);
+      // Who begins or ends on a stretch passes only a part of it.
+      const some = slack[at]
+        ? (slack[at]! / now[at]!) * (begins[at]! + (stay[at]! * people) / finds[at]!)
+        : 0;
+      load[at] = Math.max(0, load[at]! + sign * (people - some));
       const on = ((1 - stay[at]!) * people) / finds[at]!;
       const mine = line[at]!;
       const hasPaid = Math.min(1, paid[at]! / people);
@@ -387,7 +409,7 @@ export function stream(
   };
   const clear = () => here.fill(0, 0, nodeAt.length);
 
-  const farthest = limit + most;
+  const farthest = limit + most + net.mostSlack;
   ways[0] = 0;
   let afoot = search(net, room, Number.MIN_VALUE, limit, false, 0, farthest, true);
   clear();
@@ -416,7 +438,7 @@ export function stream(
       const found = onFoot[f]! * Math.min(1, finds[f]!);
       onFoot[f]! -= found;
       goers.onFoot[f]! += sign * found;
-      goers.time[f]! += sign * found * takes[f]!;
+      goers.time[f]! += sign * found * (takes[f]! - slack[f]!);
       here[f] = found;
     }
     go(afoot);
@@ -429,7 +451,7 @@ export function stream(
     const f = feet[k]!;
     if (!(byCar[f]! > 0)) continue;
     const c = car[f]!;
-    const canDrive = c >= 0 && best[c]! < FAR && real[c]! + parking[c]! <= limit;
+    const canDrive = c >= 0 && best[c]! < FAR && real[c]! - slack[c]! + parking[c]! <= limit;
     const canWalk = best[f]! < FAR;
     if (!canDrive && !canWalk) {
       drives[f] = -1;
@@ -437,7 +459,7 @@ export function stream(
     }
     let driving = canDrive ? 1 : 0;
     if (canDrive && canWalk) {
-      const longer = best[f]! - best[c]! - parking[c]!;
+      const longer = best[f]! - slack[f]! - (best[c]! - slack[c]!) - parking[c]!;
       const other = odds[Math.abs(longer)] ?? 0;
       driving = longer >= 0 ? 1 / (1 + other) : other / (1 + other);
     }
@@ -462,11 +484,11 @@ export function stream(
     const walking = drives[f]! < 1 ? byCar[f]! * (1 - drives[f]!) * Math.min(1, finds[f]!) : 0;
     if (driving > 0) {
       here[c]! += driving;
-      goers.time[f]! += sign * driving * (takes[c]! + parking[c]!);
+      goers.time[f]! += sign * driving * (takes[c]! - slack[c]! + parking[c]!);
     }
     if (walking > 0) {
       here[f]! += walking;
-      goers.time[f]! += sign * walking * takes[f]!;
+      goers.time[f]! += sign * walking * (takes[f]! - slack[f]!);
     }
     byCar[f]! -= driving + walking;
     goers.byCar[f]! += sign * (driving + walking);
