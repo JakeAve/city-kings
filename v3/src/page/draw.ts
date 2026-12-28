@@ -56,6 +56,10 @@ const [NONE, MOST]: Color[] = [
 const NOTHING: Color = [150, 160, 165];
 /** Pixels a tile, from which letters fit. */
 const LETTERS_FROM = 14;
+/** Below this, tracks and stops are too small to see, and far too many to draw. */
+const MARKS_FROM = 2;
+/** Pixels a side, from which a building gets an edge. */
+const EDGE_FROM = 4;
 
 export interface View {
   /** Screen pixels a tile. */
@@ -93,26 +97,45 @@ function colorOf(city: Shown, i: number): Color {
 /** The highest value of a layer, or 1 for shares. */
 export const topOf = (layer: Float32Array) => layer.reduce((most, n) => (n > most ? n : most), 1);
 
-function heatOf(city: Shown, i: number, value: number, top: number): Color {
-  if (!(value > 0) && city.ground[i] === Ground.Water) return WATER;
-  if (Number.isNaN(value)) return NOTHING;
-  return mix(NONE!, MOST!, Math.min(1, Math.max(0, value / top)));
-}
+/** The four bytes of a pixel as one number. */
+const pixel = ([red, green, blue]: Color) =>
+  new Uint32Array(Uint8ClampedArray.of(red, green, blue, 255).buffer)[0]!;
+const SHADES = 255;
+const HEAT = Uint32Array.from({ length: SHADES + 1 }, (_, n) =>
+  pixel(mix(NONE!, MOST!, n / SHADES)),
+);
+const [WATER_PIXEL, NOTHING_PIXEL] = [pixel(WATER), pixel(NOTHING)];
 
-const small = () => new OffscreenCanvas(WIDTH, HEIGHT);
+function heatOf(city: Shown, i: number, value: number, top: number): number {
+  if (!(value > 0) && city.ground[i] === Ground.Water) return WATER_PIXEL;
+  if (Number.isNaN(value)) return NOTHING_PIXEL;
+  return HEAT[Math.round(SHADES * Math.min(1, Math.max(0, value / top)))]!;
+}
 
 /** One pixel a tile: the city, or one layer of it. */
 export function paint(city: Shown, layer: Float32Array | null): OffscreenCanvas {
-  const canvas = small();
+  const canvas = new OffscreenCanvas(WIDTH, HEIGHT);
   const image = new ImageData(WIDTH, HEIGHT);
-  const { data } = image;
-  const top = layer ? topOf(layer) : 1;
-  for (let i = 0; i < SIZE; i++) {
-    const [red, green, blue] = layer ? heatOf(city, i, layer[i]!, top) : colorOf(city, i);
-    data[i * 4] = red;
-    data[i * 4 + 1] = green;
-    data[i * 4 + 2] = blue;
-    data[i * 4 + 3] = 255;
+  const pixels = new Uint32Array(image.data.buffer);
+  if (layer) {
+    const top = topOf(layer);
+    for (let i = 0; i < SIZE; i++) pixels[i] = heatOf(city, i, layer[i]!, top);
+  } else {
+    // A big map has a million tiles, but they have only some hundred colors.
+    const { ground, use, kind, level, heritage, office } = city;
+    const known = new Map<number, number>();
+    let [last, color] = [-1, 0];
+    for (let i = 0; i < SIZE; i++) {
+      const size = heritage[i]! || level[i]!;
+      const looks =
+        (size << 12) | (use[i]! << 8) | (kind[i]! << 4) | (office[i]! << 1) | ground[i]!;
+      if (looks !== last) {
+        last = looks;
+        color = known.get(looks) ?? pixel(colorOf(city, i));
+        known.set(looks, color);
+      }
+      pixels[i] = color;
+    }
   }
   canvas.getContext("2d")!.putImageData(image, 0, 0);
   return canvas;
@@ -143,10 +166,12 @@ export function draw(
   const right = Math.min(WIDTH, Math.ceil((canvas.clientWidth - view.x) / zoom));
   const top = Math.max(0, Math.floor(-view.y / zoom));
   const bottom = Math.min(HEIGHT, Math.ceil((canvas.clientHeight - view.y) / zoom));
+  const isSeen = (x: number, y: number, across: number, down: number) =>
+    x < right && y < bottom && x + across > left && y + down > top;
   on.textAlign = "center";
   on.textBaseline = "middle";
   on.font = `${Math.min(14, zoom * 0.6)}px sans-serif`;
-  for (let y = top; y < bottom; y++)
+  for (let y = zoom < MARKS_FROM ? bottom : top; y < bottom; y++)
     for (let x = left; x < right; x++) {
       const i = y * WIDTH + x;
       const [a, b] = [x * zoom, y * zoom];
@@ -194,7 +219,9 @@ export function draw(
   on.strokeStyle = on.fillStyle = "#000";
   const { buildings } = withChanges(city.rules);
   for (const { type, x, y } of city.buildings) {
-    const side = buildings[type].size * zoom;
+    const { size } = buildings[type];
+    const side = size * zoom;
+    if (side < EDGE_FROM || !isSeen(x, y, size, size)) continue;
     on.strokeRect(x * zoom, y * zoom, side, side);
     if (side <= 30) continue;
     const name = words(type).split(" ");
@@ -206,6 +233,7 @@ export function draw(
   }
   // What stands on an airport, seaport or farm.
   for (const { name, x, y, across, down } of parts) {
+    if (Math.max(across, down) * zoom < EDGE_FROM || !isSeen(x, y, across, down)) continue;
     on.strokeRect(x * zoom, y * zoom, across * zoom, down * zoom);
     if (across * zoom > 30)
       on.fillText(name, (x + across / 2) * zoom, (y + down / 2) * zoom, across * zoom);

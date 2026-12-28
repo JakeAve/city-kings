@@ -4,12 +4,14 @@
     type Action,
     type At,
     type BuildingType,
+    builtPart,
     HEIGHT,
     inside,
     type Quote,
     tileAt,
     type Tool,
     WIDTH,
+    wholeMap,
     withChanges,
     xOf,
     yOf,
@@ -36,14 +38,35 @@
     ondone: (answer: Quote, action: Action) => void;
   } = $props();
 
-  const [SMALLEST, BIGGEST] = [2, 48];
+  const BIGGEST = 48;
+  /** A big map can be made smaller than this, until all of it is on the screen. */
+  const SMALLEST = 2;
+  /** The first look at a city is not closer than this, and has so many tiles around it. */
+  const [CLOSE, MARGIN] = [7, 6];
   /** A pointer that moved less than this many pixels was a click. */
   const CLICK = 4;
 
   let canvas: HTMLCanvasElement;
   let width = $state(0);
   let height = $state(0);
-  let view: View = $state.raw({ zoom: 7, x: 0, y: 0 });
+  let view: View = $state.raw({ zoom: CLOSE, x: 0, y: 0 });
+  const smallest = $derived(Math.min(SMALLEST, width / WIDTH, height / HEIGHT));
+
+  // Once, when the size of the page is known: the city is in the middle, or all of an empty map.
+  let isPlaced = false;
+  $effect(() => {
+    if (isPlaced || !width || !height) return;
+    isPlaced = true;
+    const [built] = untrack(() => builtPart(game.city, MARGIN));
+    const { x, y, right, bottom } = built ?? wholeMap()[0]!;
+    const fits = Math.min(width / (right - x), height / (bottom - y));
+    const zoom = Math.min(CLOSE, Math.max(smallest, fits));
+    view = {
+      zoom,
+      x: (width - (x + right) * zoom) / 2,
+      y: (height - (y + bottom) * zoom) / 2,
+    };
+  });
   /** The tile under the pointer, and where a drag began. */
   let at: At | null = $state.raw(null);
   let from: At | null = $state.raw(null);
@@ -166,7 +189,7 @@
 
   /** Bigger or smaller, around a point of the screen. */
   function zoomBy(factor: number, x: number, y: number) {
-    const zoom = Math.min(BIGGEST, Math.max(SMALLEST, view.zoom * factor));
+    const zoom = Math.min(BIGGEST, Math.max(smallest, view.zoom * factor));
     const share = zoom / view.zoom;
     view = { zoom, x: x - (x - view.x) * share, y: y - (y - view.y) * share };
   }

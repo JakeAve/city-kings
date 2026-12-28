@@ -1,4 +1,4 @@
-import { type City, type MapSize, SIZE, sizeProblem } from "./city";
+import { type City, type MapSize, SIZE, sizeProblem, useMap } from "./city";
 import { AT_STREETS, GOERS, ON_THE_WAY } from "./flow";
 import { layerOf, Layer, rideAt } from "./network";
 import { newCity } from "./new";
@@ -42,13 +42,29 @@ const PLAIN = [
   "counting",
 ] as const;
 
+// Newer browsers do both much faster by themselves.
+type Fast = { toBase64?(): string };
+type FastType = { fromBase64?(text: string): Uint8Array<ArrayBuffer> };
+
 function toText(bytes: Uint8Array): string {
+  const fast = bytes as Fast;
+  if (fast.toBase64) return fast.toBase64();
   let text = "";
   for (let i = 0; i < bytes.length; i += 0x8000)
     text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(text);
 }
-const toBytes = (text: string) => Uint8Array.from(atob(text), (each) => each.charCodeAt(0));
+function toBytes(text: string): Uint8Array<ArrayBuffer> {
+  const fast = Uint8Array as FastType;
+  if (fast.fromBase64) return fast.fromBase64(text);
+  const plain = atob(text);
+  const bytes = new Uint8Array(plain.length);
+  for (let i = 0; i < bytes.length; i++) bytes[i] = plain.charCodeAt(i);
+  return bytes;
+}
+/** What is 0 on the whole map takes nothing. */
+const tilesToText = (tiles: Uint8Array) => (tiles.some(Boolean) ? toText(tiles) : "");
+const toTiles = (text: string) => (text ? toBytes(text) : new Uint8Array(SIZE));
 
 /** Numbers go in as they are, and nodes as steps, which are small. Empty lists, as of ferries in a city without, take nothing. */
 const floats = (all: Float32Array) =>
@@ -119,6 +135,7 @@ function checkNumbers(value: unknown, name: string) {
 
 /** The city as the text of a file. Throws, with the reason, if a number in it is broken. */
 export function pack(city: City): string {
+  useMap(city);
   const body: Record<string, unknown> = {};
   for (const key of PLAIN) {
     body[key] = city[key as keyof City];
@@ -126,11 +143,11 @@ export function pack(city: City): string {
   }
   // The other arrays hold bytes, which are always whole numbers.
   if (!city.value.every(Number.isFinite)) throw broken("value");
-  for (const key of BYTES) body[key] = toText(city[key]);
+  for (const key of BYTES) body[key] = tilesToText(city[key]);
   body.value = toText(new Uint8Array(city.value.buffer));
   body.trips = packTrips(city.trips);
   if (city.turns) {
-    body.turns = { ...city.turns, waits: toText(city.turns.waits) };
+    body.turns = { ...city.turns, waits: tilesToText(city.turns.waits) };
     checkNumbers(body.turns, "turns");
   }
   return JSON.stringify({ format: FORMAT, checksum: checksum(JSON.stringify(body)), city: body });
@@ -156,11 +173,11 @@ export function unpack(text: string): City {
   if (problem) throw new Error(problem);
   const city = newCity({ name: "", seed: 0, map: "empty", size });
   for (const key of PLAIN) Object.assign(city, { [key]: body[key] });
-  for (const key of BYTES) city[key] = toBytes(body[key] as string);
+  for (const key of BYTES) city[key] = toTiles(body[key] as string);
   city.value = new Float32Array(toBytes(body.value as string).buffer);
   city.trips = unpackTrips(body.trips as ReturnType<typeof packTrips>);
   const turns = body.turns as (Omit<Turns, "waits"> & { waits: string }) | undefined;
-  if (turns) city.turns = { ...turns, waits: toBytes(turns.waits) };
+  if (turns) city.turns = { ...turns, waits: toTiles(turns.waits) };
   const arrays = [
     ...BYTES.map((key) => city[key]),
     city.value,

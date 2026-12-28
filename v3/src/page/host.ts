@@ -6,7 +6,9 @@ import {
   type Explain,
   explain,
   heldBack,
-  layers,
+  layer,
+  LAYER_NAMES,
+  type LayerName,
   opened,
   pack,
   type Part,
@@ -29,6 +31,11 @@ import type { Reason } from "./words";
 const TURN = 12;
 /** The numbers of a big city take a while to add up. So a city that can't keep up shows them this often. */
 const SHOW_EVERY = 500;
+/**
+ * Numbers that take long would keep the player's next action waiting. So after an action weeks and numbers wait as long as
+ * the last numbers took, but never longer than this.
+ */
+const MOST_QUIET = 1000;
 /** For each moment that takes, at least so many go to weeks first, at any speed. */
 const WEEKS_FIRST = 3;
 /** A city that can't keep up runs as fast as it goes, and never owes more weeks than this for later. */
@@ -67,7 +74,7 @@ const shownOf = (city: City) =>
 /** A question that stays: it is answered at once, and again whenever the numbers are new. */
 export type Look =
   | { see: "tile"; tile: number }
-  | { see: "layer"; name: string }
+  | { see: "layer"; name: LayerName }
   | { see: "waits"; reason: Reason }
   | { see: "opened"; side: Side; line: BudgetLine }
   | { see: "quote"; action: Action };
@@ -89,7 +96,7 @@ function answerTo(city: City, look: Look): Seen[keyof Seen] {
     case "tile":
       return explain(city, look.tile);
     case "layer":
-      return layers(city)[look.name]!;
+      return layer(city, look.name);
     case "waits":
       return heldBack(city, look.reason);
     case "opened":
@@ -154,6 +161,10 @@ export class Host {
   #isOld = false;
   #showAt = 0;
   #isDrawn = true;
+  /** When the page last got the map, how long the last numbers took, and until when an action keeps all else waiting. */
+  #mapAt = 0;
+  #took = 0;
+  #quietUntil = 0;
   #looks = new Map<number, { mark: number; look: Look; isNew: boolean }>();
 
   constructor(post: (message: FromHost) => void) {
@@ -204,7 +215,7 @@ export class Host {
     if (message.do === "open") {
       this.#city = unpack(message.text);
       this.#show();
-      return Object.keys(layers(this.#city));
+      return LAYER_NAMES;
     }
     const city = this.#city!;
     if (message.do === "pack") {
@@ -216,11 +227,16 @@ export class Host {
       this.#changes++;
       this.#isOld = true;
       this.#showAt = 0;
+      this.#quietUntil = performance.now() + Math.min(MOST_QUIET, this.#took);
       // The player sees at once what was built. The numbers of a big city follow.
       this.#tellPassed();
-      this.#post({ is: "shown", city: shownOf(city) });
+      this.#showMap();
     }
     return answer;
+  }
+  #showMap() {
+    this.#post({ is: "shown", city: shownOf(this.#city!) });
+    this.#mapAt = performance.now();
   }
   #tellPassed() {
     this.#post({ is: "passed", owed: this.#owed, changes: this.#changes });
@@ -240,8 +256,9 @@ export class Host {
     }
     this.#last = now;
     const look = [...this.#looks].find(([, { isNew }]) => isNew);
-    const isRunning = !this.#isAsleep && this.#owed >= 1;
-    const mayShow = now >= this.#showAt || (!this.#speed && !isRunning);
+    const isQuiet = now < this.#quietUntil;
+    const isRunning = !this.#isAsleep && this.#owed >= 1 && !isQuiet;
+    const mayShow = !isQuiet && (now >= this.#showAt || (!this.#speed && !isRunning));
     try {
       if (look) {
         this.#post({ is: "answer", answer: this.#answer(look[0]) });
@@ -258,6 +275,7 @@ export class Host {
   }
   /** Until the next week, or until old numbers may be shown. `drawn` and every other message wake it earlier. */
   #rest(now: number) {
+    if (now < this.#quietUntil) return this.#workIn(this.#quietUntil - now);
     if (this.#isAsleep) return;
     const waits: number[] = [];
     if (this.#isOld && this.#isDrawn) waits.push(this.#showAt - now);
@@ -273,6 +291,8 @@ export class Host {
       this.#isOld = true;
     } while (this.#owed >= 1 && performance.now() < end);
     this.#tellPassed();
+    // The date and the buildings go on while the numbers of a big city are still old.
+    if (performance.now() >= this.#mapAt + SHOW_EVERY) this.#showMap();
   }
 
   #answer(id: number): Answer {
@@ -293,8 +313,9 @@ export class Host {
     };
     this.#post({ is: "shown", city: shownOf(city), numbers });
     this.#isDrawn = false;
-    const shown = performance.now();
+    const shown = (this.#mapAt = performance.now());
+    this.#took = shown - start;
     const isBehind = this.#owed >= 1;
-    this.#showAt = shown + Math.max(isBehind ? SHOW_EVERY : 0, (shown - start) * WEEKS_FIRST);
+    this.#showAt = shown + Math.max(isBehind ? SHOW_EVERY : 0, this.#took * WEEKS_FIRST);
   }
 }

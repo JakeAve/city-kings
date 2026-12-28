@@ -109,6 +109,40 @@ test("a question is answered at once and with all new numbers, until another tak
   expect(numbers().at(-1)!.answers).toEqual([]);
 });
 
+test("while the player builds in a big city, weeks and numbers wait, and the map doesn't", () => {
+  const { said, send, wait, numbers } = start(3000);
+  wait(5);
+  send({ do: "drawn" });
+  const { length } = numbers();
+  const build = (x: number) => {
+    send({ do: "act", id: x, action: { do: "road", kind: "dirt", from: [x, 0], to: [x, 0] } });
+    expect(said.at(-1)).toMatchObject({ is: "reply", id: x, value: { ok: true } });
+  };
+  send({ do: "run", speed: 1 });
+  for (let x = 1; x <= 5; x++) {
+    build(x);
+    wait(600);
+  }
+  expect(numbers()).toHaveLength(length);
+  expect(said.findLast(({ is }) => is === "passed")).toMatchObject({ changes: 5 });
+  wait(600);
+  expect(numbers()).toHaveLength(length + 1);
+});
+
+test("the date goes on while the numbers of a big city are still old", () => {
+  const { said, send, wait, numbers } = start(10_000);
+  wait(5);
+  send({ do: "drawn" });
+  const { length } = numbers();
+  send({ do: "run", speed: 4 });
+  wait(4000);
+  expect(numbers()).toHaveLength(length);
+  const weeks = said.flatMap((each) => (each.is === "shown" ? [each.city.week] : []));
+  expect(weeks.at(-1)).toBeGreaterThan(10);
+  // Not with every week, because the page has to draw it.
+  expect(weeks.length).toBeLessThan(12);
+});
+
 test("a throw stops the clock and says why", () => {
   const { said, send, wait } = start();
   send({ do: "run", speed: 4 });

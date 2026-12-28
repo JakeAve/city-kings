@@ -12,7 +12,7 @@ export const wholeMap = (): Area[] => [{ x: 0, y: 0, right: WIDTH, bottom: HEIGH
  * The part of the map where something is built, with what is within so many tiles of it. No field of the city is felt outside.
  * ponytail: one box around everything, so two towns in far corners make it the whole map. One box a district would be tighter.
  */
-export function builtPart({ use }: City, by: number): Area[] {
+export function builtPart({ use }: Pick<City, "use">, by: number): Area[] {
   let [x, y, right, bottom] = [WIDTH, HEIGHT, 0, 0];
   for (let row = 0, i = 0; row < HEIGHT; row++)
     for (let column = 0; column < WIDTH; column++, i++) {

@@ -1,5 +1,13 @@
 import { untrack } from "svelte";
-import { type Action, type Part, type Quote, type Report, useMap, WEEKS_A_MONTH } from "../sim";
+import {
+  type Action,
+  type LayerName,
+  type Part,
+  type Quote,
+  type Report,
+  useMap,
+  WEEKS_A_MONTH,
+} from "../sim";
 import { addCity, download, type Folder, mayWrite, type OpenCity, reason } from "../save/store";
 import type { Answer, Asked, FromHost, Look, Packed, Seen, Shown, ToHost } from "./host";
 import { type Join, joinWorker, type Link } from "./link";
@@ -9,6 +17,8 @@ export const WEEKS_A_YEAR = WEEKS_A_MONTH * 12;
 export const SPEEDS = [0, 1, 4, 16, 64];
 
 const SAVE_EVERY = 5_000;
+/** The file of a big city is large, and writing it all the time would wear out a disk. So after each save it rests: ms a letter. */
+const SAVE_REST = 1 / 1000;
 /** More changes than were ever saved: the city is dirty until a save says otherwise. */
 const NOTHING = -1;
 
@@ -19,7 +29,7 @@ export class Game {
   now: Report = $state.raw(null!);
   /** What stands on airports, seaports and farms. */
   parts: Part[] = $state.raw([]);
-  layers: string[] = [];
+  layers: LayerName[] = [];
   speed = $state(0);
   /** Weeks still to pass, such as after "Grow a year". */
   owed = $state(0);
@@ -41,6 +51,8 @@ export class Game {
   /** Saves and closing wait for each other here, so that only one uses the file. */
   #line: Promise<unknown> = Promise.resolve();
   #timer: ReturnType<typeof setInterval> | undefined;
+  /** Until then the city isn't saved by itself. */
+  #restUntil = 0;
 
   #link: Link;
   /** Set when the host is gone, so that nobody waits for it. */
@@ -73,14 +85,16 @@ export class Game {
     let game: Game | null = null;
     try {
       game = new Game(folder, open, join);
-      game.layers = await game.#ask<string[]>({ do: "open", text });
+      game.layers = await game.#ask<LayerName[]>({ do: "open", text });
     } catch (error) {
       if (game) game.#link.end();
       await open?.close();
       throw error;
     }
     if (isNew) game.#written = NOTHING;
-    game.#timer = setInterval(() => void game.save(), SAVE_EVERY);
+    game.#timer = setInterval(() => {
+      if (performance.now() >= game.#restUntil) void game.save();
+    }, SAVE_EVERY);
     return game;
   }
 
@@ -237,6 +251,7 @@ export class Game {
       if (!packed) return;
       this.#changes = Math.max(this.#changes, packed.changes);
       await use(packed.text);
+      this.#restUntil = performance.now() + packed.text.length * SAVE_REST;
       // Whatever changed since it was packed is new again.
       this.#written = packed.changes;
       this.savedAt = new Date();
