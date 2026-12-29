@@ -59,6 +59,11 @@ function homePutsUp(
     fun: fun * 100 * life.businesses.boost.homes,
   };
 }
+/** An empty lot goes by the open ones on its street, or it would open and then find the tax too high. */
+const isBusyKnown = (city: City, layout: Layout, life: Life, i: number) =>
+  city.level[i]! > 0 ||
+  life.traffic[city.use[i] === Use.Shops ? "countersAt" : "lotJobsAt"][layout.streets.door[i]!]! >
+    0;
 function firmPutsUp(city: City, rules: Rules, layout: Layout, life: Life, i: number) {
   const { base, safe, busy, trade } = rules.income.firmPutsUp;
   const door = layout.streets.door[i]!;
@@ -68,13 +73,11 @@ function firmPutsUp(city: City, rules: Rules, layout: Layout, life: Life, i: num
     isShops && !city.office[i]
       ? Math.min(staffed, life.traffic.shoppers[door]! + life.businesses.visitors[i]!)
       : staffed;
-  // An empty lot goes by the open ones on its street, or it would open and then find the tax too high.
-  const isKnown = city.level[i] || life.traffic[isShops ? "countersAt" : "lotJobsAt"][door];
   return {
     base,
     taste: taste(city, rules, i),
     safe: safe * Math.max(-1, 1 - life.surroundings.crime[i]! / rules.income.at.crime),
-    busy: busy * (isKnown ? Math.min(1, full) : rules.income.unknown),
+    busy: busy * (isBusyKnown(city, layout, life, i) ? Math.min(1, full) : rules.income.unknown),
     trade: trade * 100 * life.businesses.boost[isShops ? "shops" : "works"],
   };
 }
@@ -86,6 +89,33 @@ function homeAt(...[city, rules, layout, life, i]: Lot) {
 /** The sum for whoever is on this lot now. */
 export const putUpOf = (...lot: Lot): PutUp =>
   lot[0].use[lot[4]] === Use.Homes ? homeAt(...lot) : firmPutsUp(...lot);
+/**
+ * How many points each part of the sum can still rise for whoever is on this lot now, the most first. Without what
+ * nobody can change, and what an empty lot can't know yet.
+ */
+export function risesOf(...lot: Lot): { part: string; by: number }[] {
+  const [city, rules, layout, life, i] = lot;
+  const { putUp, firmPutsUp: firm } = rules.income;
+  const { stadium, runway, pier } = rules.business;
+  const most = (use: "homes" | "shops" | "works") =>
+    100 * (stadium.boost[use] + runway.boost[use] + pier.boost[use]);
+  const now = putUpOf(...lot);
+  let best: PutUp;
+  if (city.use[i] === Use.Homes) {
+    const { safe, green, near, shops, calm } = putUp[incomeOf(city, i)];
+    best = { safe, green, calm, fun: putUp.fun * most("homes") };
+    if (city.level[i]) Object.assign(best, { near, shops });
+  } else {
+    best = {
+      safe: firm.safe,
+      trade: firm.trade * most(city.use[i] === Use.Shops ? "shops" : "works"),
+    };
+    if (isBusyKnown(city, layout, life, i)) best.busy = firm.busy;
+  }
+  return Object.entries(best)
+    .map(([part, points]) => ({ part, by: points - now[part]! }))
+    .sort((a, b) => b.by - a.by);
+}
 export const rateOf = (city: City, i: number) =>
   city.taxes[
     city.use[i] === Use.Homes ? incomeOf(city, i) : city.use[i] === Use.Shops ? "shops" : "works"
