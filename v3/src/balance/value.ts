@@ -18,7 +18,7 @@ export const value = {
     reach: 5,
     each: 0.17,
     most: 25,
-    works: { light: 0, medium: 0.3, heavy: 1 },
+    works: { ultralight: 0, light: 0, medium: 0.3, heavy: 1 },
     /** Traffic counts as one for this many people a day, up to `mostRoad`. */
     traffic: 6_000,
     mostRoad: 1.5,

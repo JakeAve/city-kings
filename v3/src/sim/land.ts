@@ -51,6 +51,7 @@ export function planLots(
 ): Plan {
   const all = area(from, to);
   if (!all) return refuse("That is off the map");
+  if (level === "ultralight" && use !== "homes") return refuse("Ultralight land is only for homes");
   const becomes = LOT[use];
   const kind = level ? DENSITIES.indexOf(level) + 1 : 0;
   // A building too big for a lower density stays as it is.

@@ -28,27 +28,13 @@ import {
 } from "./network";
 import { isRoad, isStreet, pairs, waysOut } from "./roads";
 import { byStretch, waysOf } from "./stretches";
+import { headsAt, wholeAt } from "./levels";
 import type { Due } from "./turns";
 import type { Layout } from "./world";
 
 /** People who live on a lot, or jobs on it. Whole numbers, also under changed rules. */
-export const sizeOf = (city: City, rules: Rules, i: number) => Math.round(holdsAt(city, rules, i));
-function holdsAt(city: City, rules: Rules, i: number): number {
-  const { holds } = rules.land;
-  const level = city.level[i]!;
-  switch (city.use[i]) {
-    case Use.Homes:
-      return holds.homes[level]!;
-    case Use.Shops:
-      return holds.shops[level]!;
-    case Use.Works:
-      return holds.works[level]!;
-    case Use.Farm:
-      return holds.farm[level]!;
-    default:
-      return 0;
-  }
-}
+export const sizeOf = (city: City, rules: Rules, i: number) =>
+  headsAt(city, rules, i, city.level[i]!);
 
 /** People walk along streets, and park where their drive ends. Homes and jobs are on the foot layer. */
 export function linkFeet(city: City, rules: Rules, links: Links) {
@@ -78,7 +64,7 @@ export function linkFeet(city: City, rules: Rules, links: Links) {
 
 /** People of a home without a car. Whole people, so that sums don't depend on their order. */
 export const withoutCar = (city: City, rules: Rules, i: number, people: number) =>
-  Math.round(people * rules.trips.noCar[incomeOf(city, i)]);
+  wholeAt(city, i, people * rules.trips.noCar[incomeOf(city, i)], 3);
 
 export const KINDS = ["work", "shop"] as const;
 export type Kind = (typeof KINDS)[number];

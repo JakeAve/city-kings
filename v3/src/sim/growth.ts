@@ -1,7 +1,8 @@
 import type { Rules } from "../balance";
-import { type City, density, roll, SIZE, Use } from "./city";
+import { type City, density, hash, roll, SIZE, Use } from "./city";
 import { farm } from "./farms";
 import { limitOf, rateOf } from "./income";
+import { headsAt, levelDown, levelUp, topOf } from "./levels";
 import { type Shares, type Supply, supplyOf } from "./grid";
 import { jobsFor, newDrivers, shoppersNear, type Waiting, wouldCome } from "./nearby";
 import { FAR, footOf } from "./network";
@@ -36,7 +37,7 @@ export type Need =
   /** Works need a stadium, runway or pier for their biggest size. */
   | "boost"
   | "fire"
-  | "pavedRoad"
+  | "betterRoad"
   /** Too many people here find no work, new ones would find none, or Shops and Works find no workers. */
   | "jobless"
   | "jobs"
@@ -78,10 +79,6 @@ export function totalsOf(city: City, rules: Rules, layout: Layout, life: Life): 
   totals.farm = sums[Use.Farm]!;
   return totals;
 }
-
-/** The highest level of a lot. */
-const topOf = (city: City, { land }: Rules, i: number) =>
-  city.heritage[i] || land[density(city, i)].top;
 
 /** Land value with the boost of businesses. Works don't care about land value. */
 function scoreOf(
@@ -144,14 +141,16 @@ function checksAs(
     isShort?: boolean,
   ]
 ): Check[] {
-  const { growth, land } = rules;
+  const { growth } = rules;
   const { traffic, businesses, surroundings } = life;
   const use = city.use[i]! as Lot;
   const [level, door] = [city.level[i]!, layout.streets.door[i]!];
-  const next = level + 1;
+  const next = levelUp(city, rules, i);
   const kept = city.heritage[i]!;
   const top = topOf(city, rules, i);
   const checks: Check[] = [];
+  /** The people or jobs that come with the next level. */
+  const more = headsAt(city, rules, i, next) - headsAt(city, rules, i, level);
   let isDone = false;
   const add = (need: Need, has: number, needs: number, ok: boolean) => {
     checks.push({ need, has, needs, ok });
@@ -169,17 +168,16 @@ function checksAs(
     growth.needs[isOffice ? "offices" : LOT[use]][next]!,
   );
   if (next >= growth.fireFrom) atLeast("fire", surroundings.cover.fire[i]!, growth.fireCover);
-  if (next >= growth.pavedFrom) atLeast("pavedRoad", layout.streets.paved[i]!, 1);
+  atLeast("betterRoad", layout.streets.best[i]!, roadFor(city, rules, i, next));
   if (isDone) return checks;
 
   const jobs = totals.shops + totals.works;
   if (use === Use.Homes) {
     below("jobless", traffic.jobless[i]!, growth.joblessGrow);
     if (isDone) return checks;
-    const holds = land.holds.homes;
     if (isQuick) atLeast("jobs", isJobNear(layout, traffic, door) ? 1 : 0, 1);
     else {
-      const { has, needs } = jobsFor(city, rules, layout, traffic, i, holds[next]! - holds[level]!);
+      const { has, needs } = jobsFor(city, rules, layout, traffic, i, more);
       atLeast("jobs", has, needs);
     }
     const all = jobs + totals.farm + totals.otherJobs;
@@ -189,9 +187,7 @@ function checksAs(
     const open = traffic.lotJobsAt[door]!;
     const { workersGrow, workersLeave } = growth;
     // With the jobs of a lot that opens, enough of all jobs on its street are still taken, or it would soon close again.
-    const toOpen = open
-      ? Math.min(workersGrow, workersLeave * (1 + land.holds[LOT[use]][1]! / open))
-      : workersLeave;
+    const toOpen = open ? Math.min(workersGrow, workersLeave * (1 + more / open)) : workersLeave;
     if (level || traffic.jobsAt[door])
       atLeast(
         "workers",
@@ -201,14 +197,12 @@ function checksAs(
     // That the few jobs of a bus stop are taken doesn't say that anybody would come to work in a Shop.
     if (!level && !open && !isQuick) {
       // An empty lot opens where it would last. The first on its street asks who would come, which is slow.
-      const holds = land.holds[LOT[use]][1]!;
-      const enough = growth.workersGrow * holds;
+      const enough = growth.workersGrow * more;
       const come = wouldCome(rules, layout, traffic, door, enough, waiting);
-      atLeast("workers", come / holds, growth.workersGrow);
+      atLeast("workers", come / more, growth.workersGrow);
     }
     if (isDone) return checks;
     if (use === Use.Shops && !isOffice) {
-      const more = land.holds.shops[next]! - land.holds.shops[level]!;
       atLeast(
         "shoppers",
         shoppersNear(rules, layout, traffic, door, more, waiting) + businesses.visitors[i]!,
@@ -222,9 +216,9 @@ function checksAs(
     ["power", supplyOf(layout.power, totals.power, i)],
     ["water", supplyOf(layout.water, totals.water, i)],
   ] as const) {
-    const more = rules[need].uses[next]! - rules[need].uses[level]!;
+    const extra = rules[need].uses[next]! - rules[need].uses[level]!;
     // Also when the next level uses no more: a lot without power or water never grows.
-    if (rules[need].uses[next]) atLeast(need, makes - uses, more);
+    if (rules[need].uses[next]) atLeast(need, makes - uses, extra);
   }
   return checks;
 }
@@ -242,9 +236,24 @@ export function missingFor(...lot: LotAt): Need[] {
   return missing.some((need) => need !== "power" && need !== "water") ? missing : failed(false);
 }
 
+/** The kind of street a lot needs for this level, from 1. */
+function roadFor(city: City, { growth }: Rules, i: number, level: number): number {
+  const needs = growth.roadFor[level]!;
+  const isSpread = level === 1 && needs === 1 && density(city, i) !== "ultralight";
+  // Along a dirt road there are fewer houses.
+  return isSpread && hash(city.seed, i, 4) >= growth.onDirt ? 2 : needs;
+}
+
 /** Everything is fine, or only jobs are missing. */
 const wantsToCome = (checks: Check[]) =>
   checks.every(({ ok, need }) => ok || need === "jobs" || need === "demand");
+
+/** The people or jobs that come when a lot grows, or none at its highest level. */
+function moreOn(city: City, rules: Rules, i: number): number {
+  const next = levelUp(city, rules, i);
+  if (next > topOf(city, rules, i)) return 0;
+  return headsAt(city, rules, i, next) - headsAt(city, rules, i, city.level[i]!);
+}
 
 /**
  * The people who would move in, or into a bigger home, if there were jobs. Or a town would wait for jobs, and they for it.
@@ -259,7 +268,6 @@ function waitingForJobs(
 ): Waiting {
   const { net, streets } = layout;
   const all = new Float32Array(net.nodeAt.length);
-  const { homes } = rules.land.holds;
   const toMany = farFromJobs(rules, layout, life.traffic);
   for (const i of streets.inRows) {
     if (city.use[i] !== Use.Homes) continue;
@@ -271,9 +279,8 @@ function waitingForJobs(
       const putsUp = limitOf(city, rules, layout, life, i);
       if (!wantsToCome(checksFor(city, rules, layout, life, totals, i, putsUp, true))) continue;
     }
-    const level = city.level[i]!;
     // Since its last turn it may have grown as far as it can.
-    all[at]! += (homes[level + 1] ?? homes[level]!) - homes[level]!;
+    all[at]! += moreOn(city, rules, i);
   }
   return all;
 }
@@ -316,7 +323,6 @@ function isInTrouble(
 export function grow(city: City, rules: Rules, layout: Layout, life: Life, due?: Due) {
   const putsUp = (i: number) => limitOf(city, rules, layout, life, i);
   const totals = totalsOf(city, rules, layout, life);
-  const { holds } = rules.land;
   const { turns } = city;
   farm(city, rules, layout, life, turns);
   // What happens never depends on who asked before.
@@ -332,15 +338,14 @@ export function grow(city: City, rules: Rules, layout: Layout, life: Life, due?:
   const isFirst = (i: number, level: number) =>
     !level && !life.traffic.lotJobsAt[layout.streets.door[i]!];
   const doorOf = (i: number) => footOf(layout.net, layout.streets.door[i]!);
-  const moreAt = (i: number, use: Lot) =>
-    holds[LOT[use]][city.level[i]! + 1]! - holds[LOT[use]][city.level[i]!]!;
+  const moreAt = (i: number) => moreOn(city, rules, i);
   const addHome = (i: number) => {
     homes.push(i);
-    drivers[doorOf(i)]! += newDrivers(city, rules, i, moreAt(i, Use.Homes));
+    drivers[doorOf(i)]! += newDrivers(city, rules, i, moreAt(i));
   };
   const addFirst = (i: number, isOffice: boolean) => {
     firsts.push({ i, isOffice });
-    jobs[doorOf(i)]! += moreAt(i, city.use[i] as Lot);
+    jobs[doorOf(i)]! += moreAt(i);
   };
   const change = (i: number, level: number) => {
     city.level[i] = level;
@@ -355,7 +360,7 @@ export function grow(city: City, rules: Rules, layout: Layout, life: Life, due?:
   // Homes that were told to grow count as if they had, or too many would be.
   if (turns)
     for (let i = 0; i < SIZE; i++)
-      if (isTold(i) && city.use[i] === Use.Homes) totals.homes += moreAt(i, Use.Homes);
+      if (isTold(i) && city.use[i] === Use.Homes) totals.homes += moreAt(i);
   const chance = (each: number, weeks: number) => 1 - (1 - each) ** weeks;
   for (const i of due?.lots ?? layout.streets.lots) {
     const [use, level] = [city.use[i], city.level[i]!];
@@ -376,7 +381,7 @@ export function grow(city: City, rules: Rules, layout: Layout, life: Life, due?:
       turns.waits[i] = canGrow && use === Use.Homes && wantsToCome(look()) ? Waits.ForJobs : 0;
     // Chance comes first, because it leaves few lots to look at, and looking is slow.
     if ((roll(city) < toGrow || wasTold) && canGrow && look().every(({ ok }) => ok)) {
-      const more = moreAt(i, use);
+      const more = moreAt(i);
       if (use === Use.Homes) {
         addHome(i);
         if (wasTold) continue;
@@ -389,18 +394,19 @@ export function grow(city: City, rules: Rules, layout: Layout, life: Life, due?:
         }
         city.office[i] = all.isOffice ? 1 : 0;
       }
-      if (use !== Use.Homes) change(i, level + 1);
+      const next = levelUp(city, rules, i);
+      if (use !== Use.Homes) change(i, next);
       totals[LOT[use]] += more;
       for (const need of ["power", "water"] as const)
         supplyOf(layout[need], totals[need], i).uses +=
-          rules[need].uses[level + 1]! - rules[need].uses[level]!;
+          rules[need].uses[next]! - rules[need].uses[level]!;
     } else if (
       level &&
       roll(city) < toShrink &&
       isInTrouble(city, rules, layout, life, totals, i, putsUp(i))
     ) {
-      change(i, level - 1);
-      if (level === 1) city.office[i] = 0;
+      change(i, levelDown(city, rules, i));
+      if (!city.level[i]) city.office[i] = 0;
     }
   }
   if (turns && due) {
@@ -427,7 +433,7 @@ export function grow(city: City, rules: Rules, layout: Layout, life: Life, due?:
       const part = come[doorOf(i)]!;
       // Where a few come to each of many, one of them may still do well.
       if (part < rules.growth.workersGrow && roll(city) >= part ** 2) continue;
-      change(i, 1);
+      change(i, levelUp(city, rules, i));
       city.office[i] = isOffice ? 1 : 0;
     }
   }
@@ -435,5 +441,6 @@ export function grow(city: City, rules: Rules, layout: Layout, life: Life, due?:
   const hired = hire(rules, layout, life.traffic, drivers);
   // Some may find none, and the fewer do, the fewer homes grow.
   const enough = 1 - rules.growth.joblessGrow;
-  for (const i of homes) if (roll(city) < hired[doorOf(i)]! / enough) change(i, city.level[i]! + 1);
+  for (const i of homes)
+    if (roll(city) < hired[doorOf(i)]! / enough) change(i, levelUp(city, rules, i));
 }

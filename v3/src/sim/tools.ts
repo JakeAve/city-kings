@@ -1,6 +1,6 @@
 import { RULES } from "../balance";
 import type { Action } from "./act";
-import { type At, type BuildingType, DENSITIES, ROAD_KINDS } from "./city";
+import { type At, type BuildingType, BY_DENSITY, ROAD_KINDS } from "./city";
 
 /** Something a player can do on the map, one for each button. */
 export interface Tool {
@@ -20,11 +20,13 @@ export const TOOLS: Tool[] = [
     action: (from, to) => ({ do: "road", kind, from, to }),
   })),
   ...ZONES.flatMap((use) =>
-    DENSITIES.map((density): Tool => ({
-      name: `${use}: ${density}`,
-      drag: "area",
-      action: (from, to) => ({ do: "zone", use, density, from, to }),
-    })),
+    BY_DENSITY.filter((density) => use === "homes" || density !== "ultralight").map(
+      (density): Tool => ({
+        name: `${use}: ${density}`,
+        drag: "area",
+        action: (from, to) => ({ do: "zone", use, density, from, to }),
+      }),
+    ),
   ),
   ...(["farm", "park", "airport", "seaport"] as const).map((name): Tool => ({
     name,

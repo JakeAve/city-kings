@@ -1,8 +1,9 @@
 import type { Rules } from "../balance";
-import { around, type City, DENSITIES, density, SIZE, Use, xOf, yOf } from "./city";
+import { around, BY_DENSITY, type City, density, SIZE, Use, xOf, yOf } from "./city";
 import { spread } from "./fields";
 import type { Explain } from "./explain";
 import type { Check, Need } from "./growth";
+import { levelUp } from "./levels";
 import { sizeOf, type Traffic, type WorkProblem } from "./trips";
 
 // Rounded so that a number that isn't enough never looks enough.
@@ -72,7 +73,7 @@ export function nextSize(
   aboutTax: string | null,
 ): string {
   const { growth, roads, trips, land } = rules;
-  const next = city.level[i]! + 1;
+  const next = levelUp(city, rules, i);
   const isHome = city.use[i] === Use.Homes;
   const supply = (kind: "power" | "water") => (has: number, needs: number) => {
     const more = needs > 0 ? `${needs} more ${kind}` : kind;
@@ -91,7 +92,10 @@ export function nextSize(
       return `a boost of ${share(over(needs), up)} from airports and seaports, and it is ${share(over(has))}`;
     },
     fire: (has, needs) => `fire cover of ${share(needs)}, and it is ${share(has)}`,
-    pavedRoad: () => `a road better than dirt within ${roads.reach} tiles`,
+    betterRoad: (_, needs) =>
+      needs > 2
+        ? `a plain road or better within ${roads.reach} tiles`
+        : `an unpainted road or better within ${roads.reach} tiles, because a dirt road has room for fewer houses`,
     jobless: (has, needs) =>
       `fewer than ${share(needs)} of its people without a job, and it is ${share(has, up)}`,
     jobs: (has, needs) =>
@@ -115,7 +119,7 @@ export function nextSize(
   if (failed.need === "heritage") return "It is a heritage site, so it keeps its size";
   if (failed.need === "density") {
     const name = density(city, i);
-    const better = DENSITIES[DENSITIES.indexOf(name) + 1];
+    const better = BY_DENSITY[BY_DENSITY.indexOf(name) + 1];
     const more = better ? `. On ${better} land it could reach level ${land[better].top}` : "";
     return `It is as big as ${name} land allows${more}`;
   }

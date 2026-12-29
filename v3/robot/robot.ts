@@ -546,7 +546,7 @@ export function robot(seat: Seat, habits: Habits): (now: Report) => Outcome {
     businesses(now);
     if (habits.widens) widen(now);
     if (habits.buses) addBus(now);
-    if (habits.road === "dirt" && (now.heldBack.pavedRoad ?? 0) > LOUD) repave();
+    if (habits.road === "dirt" && (now.heldBack.betterRoad ?? 0) > LOUD) repave();
     leaveTown();
     let outcome: Outcome = "nothing wanted";
     isShort = false;

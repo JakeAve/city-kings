@@ -43,21 +43,28 @@ export interface Budget {
 
 /** The tax a lot pays, in dollars a year. */
 export function taxFrom(city: City, rules: Rules, layout: Layout, life: Life, i: number): number {
-  const { pays } = rules.money;
+  const { pays, land } = rules.money;
   const { taxes } = city;
   const { boost } = life.businesses;
   const door = layout.streets.door[i]!;
   if (door < 0) return 0;
   const thousands = sizeOf(city, rules, i) / 1000;
-  const filled = thousands * life.traffic.staffed[door]!;
+  const staffed = life.traffic.staffed[door]!;
+  const filled = thousands * staffed;
+  const isUsed = city.level[i]! > 0 ? 1 : 0;
   const income = incomeOf(city, i);
   switch (city.use[i]) {
     case Use.Homes:
-      return thousands * pays[income] * taxes[income];
-    case Use.Shops:
-      return filled * pays[city.office[i] ? "offices" : "shops"] * taxes.shops * (1 + boost.shops);
+      return (thousands * pays[income] + isUsed * land[income]) * taxes[income];
+    case Use.Shops: {
+      const kind = city.office[i] ? "offices" : "shops";
+      const all = filled * pays[kind] + isUsed * staffed * land[kind];
+      return all * taxes.shops * (1 + boost.shops);
+    }
     case Use.Works:
-      return filled * pays.works * taxes.works * (1 + boost.works);
+      return (
+        (filled * pays.works + isUsed * staffed * land.works) * taxes.works * (1 + boost.works)
+      );
     case Use.Farm:
       return filled * pays.farm * taxes.works * (1 + boost.works) * life.harvests.share[i]!;
     default:

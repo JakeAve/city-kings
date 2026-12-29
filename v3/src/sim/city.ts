@@ -29,7 +29,10 @@ export function sizeProblem({ width, height }: MapSize): string | null {
 
 // Kinds are saved as their place in these lists. In `City.kind` 0 means none, so there they are one higher.
 export const ROAD_KINDS = ["dirt", "unpainted", "road", "avenue", "highway"] as const;
-export const DENSITIES = ["light", "medium", "heavy"] as const;
+/** In the order of their numbers in a file. */
+export const DENSITIES = ["light", "medium", "heavy", "ultralight"] as const;
+/** From few people to many. */
+export const BY_DENSITY = ["ultralight", "light", "medium", "heavy"] as const;
 export const INCOMES = ["low", "middle", "high"] as const;
 export type RoadKind = (typeof ROAD_KINDS)[number];
 export type Density = (typeof DENSITIES)[number];

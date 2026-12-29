@@ -96,7 +96,7 @@ const REASONS: Partial<Record<Reason, string>> = {
   landValue: "Land value is too low",
   boost: "Too little boost from airports and seaports",
   fire: "Too little fire cover",
-  pavedRoad: "No paved road near",
+  betterRoad: "It needs a better road",
   jobless: "Too many people without a job",
   jobs: "Too few open jobs in reach",
   workers: "Too few workers",

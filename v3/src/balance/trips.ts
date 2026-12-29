@@ -42,7 +42,16 @@ export const trips = {
   /** A tile on foot along the streets. */
   walk: 150,
   /** Parking takes `base`, and a second more for each `crowd` of Shops and Works close together. */
-  parking: { base: 20, most: 280, crowd: 1.75, reach: 5, light: 0.3, medium: 1, heavy: 2 },
+  parking: {
+    base: 20,
+    most: 280,
+    crowd: 1.75,
+    reach: 5,
+    ultralight: 0,
+    light: 0.3,
+    medium: 1,
+    heavy: 2,
+  },
   /** A road slows above this part of its room, by `slope` for each time its room, up to `most` times. */
   jam: { from: 0.5, slope: 2, most: 6 },
 };

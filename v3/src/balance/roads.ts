@@ -3,8 +3,8 @@
  * a bridge of this kind crosses, in tiles, and 120 is the whole map.
  */
 export const roads = {
-  dirt: { time: 60, room: 1_300, price: 3, upkeep: 0.15, longest: 4 },
-  unpainted: { time: 40, room: 2_700, price: 6, upkeep: 0.3, longest: 6 },
+  dirt: { time: 60, room: 1_300, price: 3, upkeep: 0.1, longest: 4 },
+  unpainted: { time: 40, room: 2_700, price: 6, upkeep: 0.2, longest: 6 },
   road: { time: 30, room: 4_000, price: 10, upkeep: 0.5, longest: 10 },
   avenue: { time: 20, room: 9_000, price: 25, upkeep: 1.25, longest: 16 },
   highway: { time: 10, room: 20_000, price: 60, upkeep: 3, longest: 120 },
