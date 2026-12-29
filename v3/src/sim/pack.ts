@@ -17,6 +17,7 @@ const BYTES = [
   "heritage",
   "income",
   "natural",
+  "hardship",
   "office",
   "track",
   "powerLine",
@@ -173,7 +174,8 @@ export function unpack(text: string): City {
   if (problem) throw new Error(problem);
   const city = newCity({ name: "", seed: 0, map: "empty", size });
   for (const key of PLAIN) Object.assign(city, { [key]: body[key] });
-  for (const key of BYTES) city[key] = toTiles(body[key] as string);
+  // Files from before `hardship` don't have it, and nobody lacked anything then.
+  for (const key of BYTES) if (key in body) city[key] = toTiles(body[key] as string);
   city.value = new Float32Array(toBytes(body.value as string).buffer);
   city.trips = unpackTrips(body.trips as ReturnType<typeof packTrips>);
   const turns = body.turns as (Omit<Turns, "waits"> & { waits: string }) | undefined;

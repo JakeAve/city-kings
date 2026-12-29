@@ -8,9 +8,9 @@ import { sizeOf } from "./trips";
 import { touch } from "./turns";
 
 /** Bytes that describe one thing together, so they come back together. */
-const SURFACE = ["use", "kind", "level", "income", "natural", "office"];
+const SURFACE = ["use", "kind", "level", "income", "natural", "hardship", "office"];
 /** These change by themselves every week. Everything else is as the last action left it. */
-const DRIFTS = ["level", "income", "natural", "office"];
+const DRIFTS = ["level", "income", "natural", "hardship", "office"];
 
 /** Tiles of one of the city's arrays. */
 interface Patch {

@@ -55,7 +55,11 @@ export function taxFrom(city: City, rules: Rules, layout: Layout, life: Life, i:
   const income = incomeOf(city, i);
   switch (city.use[i]) {
     case Use.Homes:
-      return (thousands * pays[income] + isUsed * land[income]) * taxes[income];
+      // Who has no work has nothing to pay from.
+      return (
+        (thousands * (1 - life.traffic.jobless[i]!) * pays[income] + isUsed * land[income]) *
+        taxes[income]
+      );
     case Use.Shops: {
       const kind = city.office[i] ? "offices" : "shops";
       const all = filled * pays[kind] + isUsed * staffed * land[kind];

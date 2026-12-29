@@ -72,7 +72,7 @@ const LABELS: Record<string, string> = {
   dry: "Lots without water",
   waiting: "Lots that wait only for this",
   idle: "Made for nobody",
-  putsUp: "Highest tax they accept, %",
+  desire: "Desire to build, 0 to 1",
   valueParts: "Land value moves toward this sum",
   next: "Checks for the next level",
   short: "No room for another",
@@ -92,7 +92,7 @@ export type Reason = Parameters<typeof heldBack>[1];
 const REASONS: Partial<Record<Reason, string>> = {
   density: "As big as their density allows",
   heritage: "Heritage sites keep their size",
-  tax: "The tax is too high",
+  desire: "Too little desire to build",
   landValue: "Land value is too low",
   boost: "Too little boost from airports and seaports",
   fire: "Too little fire cover",

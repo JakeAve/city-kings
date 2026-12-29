@@ -25,6 +25,13 @@ export const value = {
   },
   /** Quiet homes: this much more with nobody around, nothing at `crowd` levels around it or at `pollution` points. */
   quiet: { most: 20, crowd: 1_600, pollution: 10 },
+  /**
+   * A busy place can be as good as a quiet one: up to `most` of it with this many levels of Shops around, everything
+   * green and no crime.
+   */
+  prestige: { most: 1, shops: 600 },
+  /** Lots within reach count as neighbors. */
+  neighbors: { reach: 3 },
   highway: { reach: 2, points: -10 },
   dirtRoad: -8,
   /** Points for the way to work: `best` less a point a minute, down to `worst`, and less for people without a job. */

@@ -4,6 +4,7 @@ import { type Cover, coverOf } from "./cover";
 import { crimeOf } from "./crime";
 import { each, spread, wider } from "./fields";
 import { plotOf } from "./land";
+import { topOf } from "./levels";
 import { loadAt } from "./network";
 import type { Traffic } from "./trips";
 import type { Due } from "./turns";
@@ -17,7 +18,15 @@ export interface Surroundings {
   /** Points of land value that pollution takes. */
   pollution: Float32Array;
   cover: Cover;
+  /** How far the lots around are built, from 0 to 1. */
+  neighbors: Float32Array;
   crime: Float32Array;
+}
+
+/** How much crime a home brings after so many weeks without power, water or work, from 0 to 1. */
+function troubleOf({ income }: Rules, weeks: number): number {
+  const [from, to] = income.hardship.crime as [number, number];
+  return Math.max(0, Math.min(1, (weeks - from) / (to - from)));
 }
 
 /** With `due` it is only worked out where that says. */
@@ -53,6 +62,26 @@ export function surroundingsOf(
   const crowd = spread(levels, crowdRule.reach, areas);
   const near = spread(dirty, dirt.reach, dirtyAreas);
   const cover = coverOf(city, rules, layout, areas);
+  const { reach } = rules.value.neighbors;
+  const isLot = (i: number) =>
+    door[i]! >= 0 && city.use[i]! >= Use.Homes && city.use[i]! <= Use.Works;
+  const wide = wider(areas, reach);
+  const lots = spread(
+    each(wide, (i) => (isLot(i) ? 1 : 0)),
+    reach,
+    areas,
+  );
+  const built = spread(
+    each(wide, (i) => (isLot(i) ? city.level[i]! / topOf(city, rules, i) : 0)),
+    reach,
+    areas,
+  );
+  const { troubleReach } = rules.crime;
+  const trouble = spread(
+    each(wider(areas, troubleReach), (i) => troubleOf(rules, city.hardship[i]!)),
+    troubleReach,
+    areas,
+  );
   return {
     crowd,
     shops: spread(shopLevels, shopsAround.reach, areas),
@@ -60,6 +89,7 @@ export function surroundingsOf(
       near[i] ? dirt.most * (1 - Math.exp((-near[i]! * dirt.each) / dirt.most)) : 0,
     ),
     cover,
-    crime: crimeOf(rules, crowd, traffic.jobless, cover.police, areas, !due),
+    neighbors: each(areas, (i) => (lots[i] ? Math.min(1, built[i]! / lots[i]!) : 0)),
+    crime: crimeOf(rules, crowd, traffic.jobless, trouble, cover.police, areas, !due),
   };
 }

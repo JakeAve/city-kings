@@ -35,18 +35,26 @@ export function sceneryOf(city: City, rules: Rules, built: Area[]): Scenery {
   };
 }
 
-/** How quiet a place is, from 0 to 1. Crowds, pollution and highways end it. */
+/**
+ * How good a place is to live in style, from 0 to 1: because it is quiet, or because it is busy, green and safe with many
+ * Shops. Pollution and highways end both.
+ */
 export function quietOf(
   rules: Rules,
   layout: Layout,
   life: Pick<Life, "surroundings">,
   i: number,
 ): number {
-  const { quiet } = rules.value;
-  const { crowd, pollution } = life.surroundings;
+  const { quiet, prestige } = rules.value;
+  const { crowd, pollution, shops, crime } = life.surroundings;
   if (layout.scenery.highways[i]) return 0;
+  const { parks, water } = greenOf(rules, layout, i);
+  const green = Math.min(1, (parks + water) / rules.income.at.green);
+  const safe = Math.max(0, 1 - crime[i]! / rules.income.at.crime);
+  const liked = (prestige.most * (Math.min(1, shops[i]! / prestige.shops) + green) * safe) / 2;
   return (
-    Math.max(0, 1 - crowd[i]! / quiet.crowd) * Math.max(0, 1 - pollution[i]! / quiet.pollution)
+    Math.max(0, 1 - crowd[i]! / quiet.crowd, liked) *
+    Math.max(0, 1 - pollution[i]! / quiet.pollution)
   );
 }
 

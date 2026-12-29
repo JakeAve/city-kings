@@ -168,7 +168,7 @@ test("a big stadium is cheaper for each fan, and costs a town more than a small 
   expect(buildings.stadium1.upkeep).toBeLessThan(buildings.stadium2.upkeep);
 });
 
-test("a stadium lets people put up with more tax, and fills Shops near it", () => {
+test("a stadium makes people want to live here more, and fills Shops near it", () => {
   const start = () => {
     const city = land();
     act(city, { do: "zone", use: "homes", density: "light", from: [10, 41], to: [30, 42] });
@@ -179,9 +179,9 @@ test("a stadium lets people put up with more tax, and fills Shops near it", () =
   };
   const [without, city] = [start(), start()];
   act(city, { do: "build", type: "stadium1", at: [35, 41] });
-  const fun = (each: City) => explain(each, tileAt(12, 41)).lot!.putsUp.fun!;
+  const fun = (each: City) => explain(each, tileAt(12, 41)).lot!.desire!.parts.fun!;
   expect(fun(without)).toBe(0);
-  expect(fun(city)).toBeGreaterThan(0.5);
+  expect(fun(city)).toBeGreaterThan(0.05);
   const busy = (each: City, x: number) => lifeOf(each).businesses.visitors[tileAt(x, 41)]!;
   expect(busy(city, 33)).toBeGreaterThan(0);
   expect(busy(city, 58)).toBe(0);

@@ -1,6 +1,6 @@
 import { expect, test } from "vite-plus/test";
 import { checksFor, isLot, missingFor, totalsOf } from "./growth";
-import { limitOf } from "./income";
+import { desireAt } from "./income";
 import { act, type Action, heldBack, newCity, report, step } from "./index";
 import { layoutOf, lifeOf, rulesOf } from "./world";
 
@@ -30,7 +30,7 @@ test("what the report says first of a lot is the first thing in the whole list",
       if (!isLot(use)) return;
       let first = "noStreet";
       if (layout.streets.door[i]! >= 0) {
-        const limit = limitOf(city, rules, layout, life, i);
+        const limit = desireAt(city, rules, layout, life, i);
         const lot = [city, rules, layout, life, totals, i, limit] as const;
         const failed = (isQuick: boolean) =>
           checksFor(...lot, isQuick).flatMap(({ ok, need }) => (ok ? [] : [need]));
@@ -50,5 +50,5 @@ test("what the report says first of a lot is the first thing in the whole list",
     for (const [reason, lots] of Object.entries(counts))
       expect(heldBack(city, reason as "growing").reduce((sum, n) => sum + n, 0)).toBe(lots);
   }
-  expect([...seen]).toEqual(expect.arrayContaining(["noStreet", "water", "jobs", "landValue"]));
+  expect([...seen]).toEqual(expect.arrayContaining(["noStreet", "water", "jobs", "betterRoad"]));
 });

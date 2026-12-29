@@ -21,13 +21,13 @@ import {
   yOf,
 } from "./city";
 import { type Check, checksFor, isLot, totalsOf } from "./growth";
-import { putUpOf, rateOf, risesOf, type PutUp } from "./income";
+import { type Desire, desireOf, risesOf, totalOf } from "./income";
 import { buildingAt } from "./land";
 import { type Harvest, percentOf } from "./farms";
 import { type RideInfo, rideOn } from "./lines";
 import { jobsIn, RUNS } from "./business";
 import { type Books, booksOf, dollarsAt, taxFrom } from "./money";
-import { nextSize, shoplessWords, taxWords } from "./needs";
+import { nextSize, shoplessWords, desireWords } from "./needs";
 import { loadAt, roomAt } from "./network";
 import { POWER, powerFrom } from "./power";
 import { count, floodFrom, parkReach, tilesOf } from "./sites";
@@ -147,9 +147,10 @@ export interface Explain {
     landValue: number;
     /** The points land value moves toward. */
     valueParts: ValueParts;
-    /** The highest tax rate they put up with, as a sum, and the rate now. */
-    putsUp: PutUp;
-    tax: number;
+    /** How much they want to build here: a sum, and the part that the tax leaves. */
+    desire: Desire | null;
+    /** Weeks a home went without power, water or work. */
+    weeksWithout: number;
     /** What its next level needs, and the first thing that is missing as a sentence. */
     next: Check[];
     needs: string;
@@ -273,11 +274,12 @@ export function explain(city: City, tile: number): Explain {
 
   const street = layout.streets.door[tile]!;
   const isHome = use === Use.Homes;
-  const putsUp = use === Use.Farm ? {} : putUpOf(city, rules, layout, life, tile);
-  const limit = Object.values(putsUp).reduce((sum, n) => sum + n, 0);
+  const desire = use === Use.Farm ? null : desireOf(city, rules, layout, life, tile);
   const canGrow = isLot(use) && street >= 0;
-  const next = canGrow ? checksFor(city, rules, layout, life, totals, tile, limit) : [];
-  const isTaxed = next.find(({ ok }) => !ok)?.need === "tax";
+  const next = canGrow
+    ? checksFor(city, rules, layout, life, totals, tile, desire ? totalOf(desire) : 0)
+    : [];
+  const isUnwanted = next.find(({ ok }) => !ok)?.need === "desire";
   const problem =
     isHome && street >= 0 ? workProblemOf(city, rules, layout, traffic, street) : null;
   const lacksShoppers =
@@ -294,9 +296,7 @@ export function explain(city: City, tile: number): Explain {
           problem,
           !traffic.lotJobsAt[street],
           { power: power?.lack.why, water: water?.lack.why },
-          isTaxed
-            ? taxWords(answer.is, putsUp.taste!, risesOf(city, rules, layout, life, tile))
-            : null,
+          isUnwanted ? desireWords(answer.is, risesOf(city, rules, layout, life, tile)) : null,
         );
   answer.lot = {
     density: use === Use.Farm ? null : density(city, tile),
@@ -308,8 +308,8 @@ export function explain(city: City, tile: number): Explain {
     street,
     landValue: city.value[tile]!,
     valueParts: valueParts(city, rules, layout, life, tile),
-    putsUp,
-    tax: rateOf(city, tile),
+    desire,
+    weeksWithout: city.hardship[tile]!,
     next,
     needs: shopless ? `${needs}. ${shopless}` : needs,
     crime: surroundings.crime[tile]!,

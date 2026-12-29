@@ -441,7 +441,7 @@ export function robot(seat: Seat, habits: Habits): (now: Report) => Outcome {
   function setTaxes(now: Report) {
     if (month % LOOK_AT_TAXES || now.people < SETTLED) return;
     const lots = Object.values(now.heldBack).reduce((sum, n) => sum + n, 0);
-    const share = (now.heldBack.tax ?? 0) / Math.max(1, lots);
+    const share = (now.heldBack.desire ?? 0) / Math.max(1, lots);
     const next = share < TAX_UP ? taxStep + 1 : share > TAX_DOWN ? taxStep - 1 : taxStep;
     const step = Math.max(-habits.taxSteps, Math.min(habits.taxSteps, next));
     if (step === taxStep) return;
