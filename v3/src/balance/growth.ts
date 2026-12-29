@@ -3,7 +3,7 @@ export const growth = {
   needs: {
     shops: [0, 10, 30, 60, 80, 95],
     /** A lot on Shops land that opens where shoppers are missing. */
-    offices: [0, 100, 125, 150, 165, 180],
+    offices: [0, 100, 105, 115, 140, 170],
     works: [0, 15, 45, 65, 75, 85],
   },
   worksScore: 80,
