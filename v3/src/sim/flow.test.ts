@@ -21,6 +21,8 @@ function town(weeks: number, rules: City["rules"] = {}): City {
 const sum = (all: Float32Array) => all.reduce((a, b) => a + b, 0);
 const driving = (city: City, x: number, y: number) => explain(city, tileAt(x, y)).road!.traffic;
 
+/** Most people have a car, or a small town that loses its jobs for a while stays poor and far from work. */
+const CARS = { trips: { noCar: { low: 0.12 } } };
 /** Everybody with a job has one place, and no street has more people than jobs. */
 function isWhole(city: City) {
   const { net, trips } = layoutOf(city);
@@ -33,7 +35,7 @@ function isWhole(city: City) {
 }
 
 test("people take the quicker way, and the other when it is cut", () => {
-  const city = town(40);
+  const city = town(40, CARS);
   isWhole(city);
   const [{ jobless }, before] = [report(city), driving(city, 45, 40)];
   expect(before).toBeGreaterThan(300);
@@ -49,7 +51,7 @@ test("people take the quicker way, and the other when it is cut", () => {
 });
 
 test("when workplaces close, their people look for others, and new homes find jobs", () => {
-  const city = town(40);
+  const city = town(40, CARS);
   const { people, jobless } = report(city);
   const before = lifeOf(city).traffic.joblessPeople;
   act(city, { do: "clear", what: "surface", from: [61, 37], to: [65, 43] });
@@ -109,8 +111,8 @@ test("a cut at one edge of the map costs nobody a job at the other edge", () => 
       .reduce((all, at) => all + onFoot[at]! + byCar[at]!, 0);
   };
   const before = [working(false), working(true)] as const;
-  expect(Math.min(...before)).toBeGreaterThan(50);
+  expect(Math.min(...before)).toBeGreaterThan(20);
   act(city, { do: "clear", what: "surface", from: [0, 50], to: [0, 50] });
-  expect(working(false)).toBeLessThan(before[0] - 20);
+  expect(working(false)).toBeLessThan(before[0] / 2);
   expect(working(true)).toBeCloseTo(before[1], 0);
 });

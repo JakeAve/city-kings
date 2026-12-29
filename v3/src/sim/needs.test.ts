@@ -31,7 +31,16 @@ test("tax: low incomes mind it last and then at once, high ones little until it 
 
 test("a park raises the desire for a home", () => {
   const lot: LotKind = ["homes", "medium"];
-  const city = build("Test", (pen) => pen.grid(20, 20, 3, 3, () => lot), 1, QUICK);
+  const city = build(
+    "Test",
+    (pen) => {
+      pen.grid(20, 20, 3, 3, () => lot);
+      // Without power only low incomes come, and they do not ask for parks.
+      pen.put("gas", 42, 20);
+    },
+    1,
+    QUICK,
+  );
   act(city, { do: "taxes", rates: { low: 9, middle: 9, high: 9 } });
   for (let week = 0; week < 5; week++) step(city);
   const i = city.use.findIndex(
@@ -42,8 +51,10 @@ test("a park raises the desire for a home", () => {
   for (const at of [
     [x - 1, y],
     [x + 1, y],
-  ] as const)
+  ] as const) {
+    act(city, { do: "clear", what: "surface", from: [...at], to: [...at] });
     act(city, { do: "park", from: [...at], to: [...at] });
+  }
   const rise = explain(city, i).lot!.desire!.parts.green! - before.desire!.parts.green!;
   expect(rise).toBeGreaterThan(0);
 });

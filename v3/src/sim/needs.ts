@@ -71,6 +71,8 @@ export function nextSize(
   aboutDesire: string | null,
 ): string {
   const { growth, roads, trips, land } = rules;
+  // Also a farm without a street, which has no density.
+  if (!checks.length) return `It needs a street within ${roads.reach} tiles`;
   const next = levelUp(city, rules, i);
   const isHome = city.use[i] === Use.Homes;
   const supply = (kind: "power" | "water") => (has: number, needs: number) => {
@@ -112,7 +114,6 @@ export function nextSize(
     water: supply("water"),
   };
   const failed = checks.find((check) => !check.ok);
-  if (!checks.length) return `It needs a street within ${roads.reach} tiles`;
   if (!failed) return `It has all it needs for level ${next}`;
   if (failed.need === "heritage") return "It is a heritage site, so it keeps its size";
   if (failed.need === "density") {

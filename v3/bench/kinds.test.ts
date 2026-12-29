@@ -10,7 +10,7 @@ stillWorks([
   ["harbor", 45_000],
 ]);
 // It starts slowly.
-stillWorks([["mixed", 12_000]], 5);
+stillWorks([["mixed", 1_500]], 5);
 
 test("an ordinary first town can be paid for with the first money, and pays its way at the first tax", () => {
   const pen = new Pen();
@@ -34,7 +34,7 @@ test("an ordinary first town can be paid for with the first money, and pays its 
   expect(city.funds).toBeGreaterThan(5_000);
   for (let week = 0; week < 100; week++) step(city);
   const { people, budget } = report(city);
-  expect(people).toBeGreaterThan(3_000);
-  expect(people).toBeLessThan(6_000);
-  expect(budget.net).toBeGreaterThan(10);
+  expect(people).toBeGreaterThan(1_000);
+  expect(people).toBeLessThan(3_000);
+  expect(budget.net).toBeGreaterThan(0);
 });

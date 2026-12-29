@@ -263,6 +263,7 @@ test("lots that say they are growing do grow, and the others say what is missing
     { do: "zone", use: "homes", density: "medium", from: [20, 37], to: [70, 43] },
     { do: "zone", use: "works", density: "light", from: [71, 37], to: [76, 43] },
     { do: "zone", use: "shops", density: "light", from: [77, 37], to: [90, 43] },
+    { do: "build", type: "gas", at: [92, 38] },
   ];
   const isLot = (use: number) => use === Use.Homes || use === Use.Shops || use === Use.Works;
   // When one opens, its neighbors can lack what it took. So it is the street that grows.

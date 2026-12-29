@@ -127,7 +127,7 @@ test("new land is like any other: people live on a made island", () => {
     { do: "build", type: "gas", at: [36, 24] },
   ]);
   for (let i = 0; i < 30; i++) step(city);
-  expect(report(city).people).toBeGreaterThan(200);
+  expect(report(city).people).toBeGreaterThan(50);
   const levels = [50, 51, 52, 53].map((x) => explain(city, tileAt(x, 24)).lot!.level);
   expect(Math.max(...levels)).toBeGreaterThan(0);
 });

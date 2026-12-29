@@ -205,7 +205,7 @@ test("what was in use for a year gives its full price back, newest first", () =>
 
 test("undoing marked land takes the buildings and their people away with it", () => {
   const city = town();
-  act(city, { do: "zone", use: "homes", density: "medium", from: [52, 31], to: [54, 36] });
+  act(city, { do: "zone", use: "homes", density: "light", from: [52, 31], to: [54, 36] });
   pass(city, 12);
   const homes = tileAt(54, 36);
   const { undoes, price } = quote(city, UNDO);

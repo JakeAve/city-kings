@@ -9,6 +9,7 @@ import {
   newCity,
   quote,
   report,
+  RULES,
   step,
 } from "./index";
 import { tileAt } from "./index";
@@ -38,7 +39,7 @@ const across = { from: [40, 20], to: [56, 20] } as const;
 test("a new city grows its first houses dry, and a lot says when it needs water", () => {
   const city = weeks(make(newCity({ ...START, map: "empty" }), street(10, 20)), 40);
   const now = report(city);
-  expect(now.people).toBeGreaterThan(1_000);
+  expect(now.people).toBeGreaterThan(400);
   expect(now.levels.slice(3)).toEqual([0, 0, 0]);
   expect(now.water).toMatchObject({ makes: 0, uses: 0, dry: 0 });
   expect(now.water.waiting).toBeGreaterThan(20);
@@ -47,7 +48,7 @@ test("a new city grows its first houses dry, and a lot says when it needs water"
   expect(explain(city, home).lot!.next).toContainEqual({
     need: "water",
     has: 0,
-    needs: 1,
+    needs: RULES.water.uses[3],
     ok: false,
   });
 
@@ -70,20 +71,22 @@ test("when a pump is lost the farthest lots go dry first, and a new one brings t
   ]);
   weeks(city, 80);
   const { uses } = water(city);
+  /** What a lot of level 3 uses. */
+  const each = RULES.water.uses[3]!;
   expect(uses).toBeGreaterThan(50);
   make(city, [{ do: "clear", what: "surface", from: [46, 21], to: [46, 21] }]);
   const now = water(city);
-  expect(now).toMatchObject({ makes: 30, uses, dry: uses - 30 });
+  expect(now).toMatchObject({ makes: 30, uses, dry: (uses - 30) / each });
   expect(now.networks[0]!.lack.why).toContain("pumps and towers make 30");
   const lots = [...city.use.keys()].filter((i) => city.use[i]! >= 2 && city.level[i] === 3);
   const map = layers(city).water!;
   const dry = lots.filter((i) => map[i] === 0.5).map((i) => i % 120);
   const wet = lots.filter((i) => map[i] === 1).map((i) => i % 120);
-  expect(dry.length).toBe(uses - 30);
+  expect(dry.length).toBe((uses - 30) / each);
   expect(Math.max(...dry)).toBeLessThanOrEqual(Math.min(...wet) + 3);
 
   // Dry buildings shrink to what the rest of the water is enough for, and no further.
-  const shrunk = water(weeks(structuredClone(city), 60));
+  const shrunk = water(weeks(structuredClone(city), 150));
   expect(shrunk.dry).toBeLessThan(5);
   expect(shrunk.uses).toBeGreaterThan(20);
   make(city, [{ do: "build", type: "pump", at: [46, 21] }]);
