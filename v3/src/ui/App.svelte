@@ -74,6 +74,9 @@
       const picked = await pickFolder();
       await rememberFolder(picked);
       folder = picked;
+      // Never the cities of the folder before under this one's name.
+      cities = [];
+      isOpen = false;
       await list();
     });
   const allow = () =>

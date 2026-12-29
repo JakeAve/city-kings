@@ -58,6 +58,8 @@
   function key(event: KeyboardEvent) {
     const isUndo = (event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey;
     if (!isUndo || event.key.toLowerCase() !== "z") return;
+    // What a dialog covers is left alone.
+    if (document.querySelector("dialog:modal")) return;
     // A box has its own undo.
     if ((event.target as Element).closest?.("input, textarea, select")) return;
     event.preventDefault();
@@ -168,7 +170,7 @@
     <button
       class="button square"
       aria-label="Undo"
-      title="{seen.undo.now ? costs(seen.undo.now) : ''}. Cmd+Z or Ctrl+Z"
+      title="{seen.undo.now ? `${costs(seen.undo.now)}. ` : ''}Cmd+Z or Ctrl+Z"
       onclick={undo}
     >
       <Icon name="undo" />
