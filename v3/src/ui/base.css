@@ -1,0 +1,183 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  font-variant-numeric: tabular-nums;
+}
+h1,
+h2,
+h3 {
+  margin: 0;
+  line-height: var(--leading-tight);
+}
+h1,
+h2 {
+  font-size: var(--text-lg);
+  text-transform: uppercase;
+}
+h3 {
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+p {
+  margin: 0;
+}
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.button,
+.zoom button,
+dialog button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--size-button);
+  min-width: var(--size-button);
+  padding: 0 var(--space-4);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  font-weight: var(--weight-bold);
+  cursor: pointer;
+}
+.button.primary,
+.button[aria-pressed="true"] {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+.button.square {
+  flex: none;
+  padding: 0;
+  width: var(--size-button);
+}
+.button:disabled,
+dialog button:disabled {
+  opacity: var(--opacity-disabled);
+  cursor: default;
+}
+
+.panel {
+  background: var(--color-surface);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+  padding: var(--space-3);
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  color: var(--color-text-muted);
+}
+.field input,
+.field select,
+dialog input {
+  width: 100%;
+  min-height: var(--size-button);
+  padding: 0 var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-size: var(--text-base);
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.between {
+  justify-content: space-between;
+}
+.col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+.muted {
+  color: var(--color-text-muted);
+}
+.problem {
+  color: var(--color-danger);
+  font-weight: var(--weight-bold);
+}
+.lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.lines > li,
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: var(--size-button);
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+/* The flat map and the fare question are shared with the developer page, which styles them its own way. */
+.map {
+  position: absolute;
+  inset: 0;
+}
+.map canvas {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+/* At the left, clear of the tray of tools and the sheets at the bottom. */
+.zoom {
+  position: absolute;
+  left: var(--space-2);
+  top: var(--top-controls);
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+}
+@media (min-width: 60rem) {
+  .zoom {
+    left: calc(var(--width-rail) + var(--space-4));
+  }
+}
+dialog {
+  max-width: var(--width-panel);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text);
+  padding: var(--space-4);
+}
+dialog::backdrop {
+  background: var(--color-shade);
+}
+dialog p,
+dialog h2 {
+  margin-bottom: var(--space-3);
+}

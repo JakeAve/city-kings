@@ -21,15 +21,13 @@
   import Tree from "./Tree.svelte";
   import {
     dollars,
-    fareWords,
+    costs,
     LEGENDS,
     number,
     outlook,
     type Reason,
     reasonWords,
-    signed,
     tileWords,
-    undoWords,
     words,
   } from "./words";
 
@@ -80,16 +78,6 @@
     return `Year ${year}, month ${month}, week ${(city.week % WEEKS_A_MONTH) + 1}`;
   });
   const reach = $derived(withChanges(city.rules).roads.reach);
-  const costs = ({ ok, price, upkeep, why, fits, net, serves, riders, asks, undoes }: Quote) => {
-    if (ok && riders) return fareWords(riders);
-    if (ok && net !== undefined)
-      return `The city then has ${signed(net)} a month, before anybody moves`;
-    const now = price < 0 ? `${dollars(-price)} back` : `${dollars(price)} now`;
-    const main = ok || asks ? `${now}, ${signed(upkeep)} upkeep a month` : why;
-    const near =
-      serves && `In reach of ${number(serves.people)} people and ${number(serves.jobs)} jobs`;
-    return [undoes && undoWords(undoes), main, fits, near].filter(Boolean).join(". ");
-  };
   /** What waits until the player has chosen the fare. */
   let waiting: Action | null = $state.raw(null);
   async function chooseFare(fare: Action | null) {

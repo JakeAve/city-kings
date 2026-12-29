@@ -89,7 +89,8 @@ Merging to `main` publishes the site. A deploy replaces the whole site, so each 
 A pull request and the pre-push hook run only the apps that changed. A change outside `v1/`, `v2/` and `v3/` runs all of
 them.
 
-Version 3 is a beta, and unstable.
+Version 3 is a beta, and unstable. Its page is the game's screens, in `v3/src/ui`. The plain page for developers, with every
+number of a city, is at [`/v3/dev.html`](https://jakeave.github.io/city-kings/v3/dev.html).
 
 ## Credits
 
