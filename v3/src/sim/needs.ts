@@ -1,6 +1,7 @@
 import type { Rules } from "../balance";
 import { around, type City, DENSITIES, density, SIZE, Use, xOf, yOf } from "./city";
 import { spread } from "./fields";
+import type { Explain } from "./explain";
 import type { Check, Need } from "./growth";
 import { sizeOf, type Traffic, type WorkProblem } from "./trips";
 
@@ -17,7 +18,46 @@ const FAR_JOBS: Record<WorkProblem, string> = {
   streetsFull: "full streets are in the way",
 };
 
-/** One sentence on what a lot needs for its next size, with the number. */
+const RISES: Record<string, string | Partial<Record<Explain["is"], string>>> = {
+  safe: "less crime",
+  green: "more parks or water nearby",
+  calm: "a quieter place",
+  near: "a shorter way to work",
+  shops: "more Shops in reach",
+  fun: "stadiums",
+  busy: { shops: "more workers and shoppers", offices: "more workers", works: "more workers" },
+  trade: {
+    shops: "airports, seaports and stadiums",
+    offices: "airports, seaports and stadiums",
+    works: "airports and seaports",
+  },
+};
+/** How many ways to raise the tax limit the note names. */
+const MOST_RISES = 3;
+
+/** Why this lot stands less tax than others, and what would raise that, or null if there is nothing to say. */
+export function taxWords(
+  is: Explain["is"],
+  taste: number,
+  rises: readonly { part: string; by: number }[],
+): string | null {
+  const said: string[] = [];
+  if (Number(down(-taste)) > 0)
+    said.push(`That is ${down(-taste)} lower than on an average lot, because people differ`);
+  const ways = rises
+    .filter(({ by }) => Number(down(by)) > 0)
+    .slice(0, MOST_RISES)
+    .map(({ part, by }) => {
+      const words = RISES[part]!;
+      return `${down(by)} with ${typeof words === "string" ? words : words[is]}`;
+    });
+  const last = ways.pop();
+  if (last)
+    said.push(`It would rise by up to ${ways.length ? `${ways.join(", ")} and ` : ""}${last}`);
+  return said.length ? said.join(". ") : null;
+}
+
+/** What a lot needs for its next size, with the number. */
 export function nextSize(
   city: City,
   rules: Rules,
@@ -28,6 +68,8 @@ export function nextSize(
   isFirst: boolean,
   /** Why this place has too little power or water. */
   lacks: { power?: string | null; water?: string | null },
+  /** Why its tax limit is what it is. */
+  aboutTax: string | null,
 ): string {
   const { growth, roads, trips, land } = rules;
   const next = city.level[i]! + 1;
@@ -41,7 +83,8 @@ export function nextSize(
     Exclude<Need, "density" | "heritage">,
     (has: number, needs: number) => string
   > = {
-    tax: (has, needs) => `a tax under ${down(needs)}%, and it is ${up(has)}%`,
+    tax: (has, needs) =>
+      `a tax under ${down(needs)}%, and it is ${up(has)}%${aboutTax ? `. ${aboutTax}` : ""}`,
     landValue: (has, needs) => `a land value of ${up(needs)}, and it is ${down(has)}`,
     boost: (has, needs) => {
       const over = (score: number) => Math.max(0, score / growth.worksScore - 1);
