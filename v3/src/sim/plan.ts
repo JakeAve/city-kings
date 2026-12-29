@@ -79,5 +79,6 @@ export function wipe(city: City, i: number) {
   city.income[i] = 0;
   city.natural[i] = 0;
   city.hardship[i] = 0;
+  city.outage[i] = 0;
   city.office[i] = 0;
 }

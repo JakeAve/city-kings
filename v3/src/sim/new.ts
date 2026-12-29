@@ -41,6 +41,7 @@ export function newCity({ name, seed, map, size = MAP, funds, rules = {} }: NewC
     income: new Uint8Array(SIZE),
     natural: new Uint8Array(SIZE),
     hardship: new Uint8Array(SIZE),
+    outage: new Uint8Array(SIZE),
     office: new Uint8Array(SIZE),
     value: new Float32Array(SIZE),
     track: new Uint8Array(SIZE),

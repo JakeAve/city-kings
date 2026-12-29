@@ -150,13 +150,33 @@ export function risesOf(...lot: Lot): { part: string; by: number }[] {
   ].sort((a, b) => b.by - a.by);
 }
 
-/** The income that fits this land value. People already there stay until it is well past a line. */
-function fitting(rules: Rules, value: number, was: number): number {
-  const { low, high, margin } = rules.income.lines;
-  if (!was) return value < low ? 1 : value > high ? 3 : 2;
-  if (was === 2) return value < low - margin ? 1 : value > high + margin ? 3 : 2;
-  if (was === 1) return value > low + margin ? 2 : 1;
-  return value < high - margin ? 2 : 3;
+export type Troubles = Record<keyof Rules["income"]["poor"]["parts"], number>;
+/** What makes a home one for low incomes: parts of 1, each as far as it is true here. */
+export function troublesAt(...[city, rules, layout, life, i]: Lot): Troubles {
+  const { parts, from } = rules.income.poor;
+  const { crime, pollution } = life.surroundings;
+  const { parks, water } = greenOf(rules, layout, i);
+  const part = (name: keyof Troubles, has: number) => {
+    const [none, all] = from[name] as [number, number];
+    return parts[name] * between0And1((has - none) / (all - none));
+  };
+  return {
+    utilities: part("utilities", city.outage[i]!),
+    crime: part("crime", crime[i]!),
+    jobs: part("jobs", life.traffic.jobless[i]!),
+    pollution: part("pollution", pollution[i]!),
+    parks: part("parks", parks + water),
+  };
+}
+
+/** The income that fits this place, from 1. Those who are there stay until it is well past a line. */
+function fitting(rules: Rules, value: number, troubles: Troubles, was: number): number {
+  const { lines, poor } = rules.income;
+  const { utilities, crime, jobs, pollution, parks } = troubles;
+  const sum = utilities + crime + jobs + pollution + parks;
+  if (sum >= poor.at - (was === 1 ? poor.margin : 0)) return 1;
+  const past = was === 3 ? -lines.margin : was ? lines.margin : 0;
+  return value > lines.high + past ? 3 : 2;
 }
 
 /**
@@ -164,19 +184,15 @@ function fitting(rules: Rules, value: number, was: number): number {
  * weeks since the last one.
  */
 export function settle(city: City, rules: Rules, layout: Layout, life: Life, due?: Due) {
-  const { accepts, hardship } = rules.income;
+  const { accepts } = rules.income;
   for (const i of due?.lots ?? layout.streets.inRows) {
     const weeks = due ? due.weeks[due.districts.of[i]!]! : 1;
     const speed = 1 - (1 - rules.value.speed) ** weeks;
     const parts = valueParts(city, rules, layout, life, i);
     city.value[i]! += (valueOf(rules, parts) - city.value[i]!) * speed;
     if (city.use[i] !== Use.Homes) continue;
-    let income = (city.natural[i] = fitting(rules, city.value[i]!, city.natural[i]!));
-    const lacking = city.hardship[i]!;
-    income = Math.min(
-      income,
-      lacking >= hardship.falls[1]! ? 1 : lacking >= hardship.falls[0]! ? 2 : 3,
-    );
+    const troubles = troublesAt(city, rules, layout, life, i);
+    let income = (city.natural[i] = fitting(rules, city.value[i]!, troubles, city.natural[i]!));
     // Where a place gives people too little, or the tax is too high for them, those of the income below come instead.
     if (income > 1) {
       const gets = comforts(city, rules, layout, life, i, parts);

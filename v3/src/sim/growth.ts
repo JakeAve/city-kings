@@ -227,6 +227,17 @@ function checksAs(
   return checks;
 }
 
+/**
+ * Whether power and water come to an empty lot, as far as its first building needs them. A source that has none left still
+ * counts, or homes would open without and take it from taller ones.
+ */
+const isSupplied = (city: City, rules: Rules, layout: Layout, totals: Totals, i: number) =>
+  (["power", "water"] as const).every(
+    (need) =>
+      !rules[need].uses[levelUp(city, rules, i)] ||
+      supplyOf(layout[need], totals[need], i).makes > 0,
+  );
+
 /** What a lot still needs for its next level. The first thing is enough, unless it is power or water. Nothing when it grows. */
 export function missingFor(...lot: LotAt): Need[] {
   // Written out, because every lot asks and more lists for each would be slow.
@@ -389,12 +400,16 @@ export function grow(city: City, rules: Rules, layout: Layout, life: Life, due?:
       (checks ??= checksFor(city, rules, layout, life, totals, i, desire(i), true));
     const canGrow = level < topOf(city, rules, i);
     if (use === Use.Homes) {
+      const isDark = totals.power.dark[i]! > 0 || totals.water.dark[i]! > 0;
       const isLacking =
-        level > 0 &&
-        (totals.power.dark[i]! > 0 ||
-          totals.water.dark[i]! > 0 ||
-          life.traffic.jobless[i]! > rules.growth.joblessLeave);
+        level > 0 && (isDark || life.traffic.jobless[i]! > rules.growth.joblessLeave);
       const weeks = due ? due.weeks[at]! : 1;
+      const { outage, poor } = rules.income;
+      const full = poor.from.utilities[1]!;
+      const points = city.outage[i]! + weeks * (isDark ? outage.without : -outage.with);
+      // An empty lot without any source is as bad as one that was without for long.
+      if (level) city.outage[i] = Math.max(0, Math.min(full, points));
+      else city.outage[i] = isSupplied(city, rules, layout, totals, i) ? 0 : full;
       const now = city.hardship[i]! + (isLacking ? weeks : -weeks * rules.income.hardship.mends);
       city.hardship[i] = level ? Math.max(0, Math.min(MOST_WEEKS, now)) : 0;
     }

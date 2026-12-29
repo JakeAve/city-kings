@@ -3,8 +3,30 @@
  * what a place gives, times what the tax leaves of it. A low desire means slower and smaller, and never nothing at all.
  */
 export const income = {
-  /** Low under the first land value, high over the second. A home moves only when it is `margin` past a line. */
-  lines: { low: 88, high: 120, margin: 7 },
+  /** High over this land value. A home moves only when it is `margin` past the line. */
+  lines: { high: 120, margin: 7 },
+  /**
+   * What makes a place one for low incomes, as parts of 1. Each counts from nothing at the first number of `from` to all of
+   * its part at the second. Low incomes come when the sum is `at`, and others come back when it is `margin` less.
+   */
+  poor: {
+    parts: { utilities: 0.5, crime: 0.25, jobs: 0.125, pollution: 0.0625, parks: 0.0625 },
+    from: {
+      /** Points, see `outage`. */
+      utilities: [0, 24],
+      crime: [40, 100],
+      /** The part of the people without a job. */
+      jobs: [0.1, 0.5],
+      /** Points of land value that pollution takes. */
+      pollution: [4, 12],
+      /** Points of land value from parks and water. It counts for less of them. */
+      parks: [8, 0],
+    },
+    at: 0.35,
+    margin: 0.1,
+  },
+  /** Points a home gets for a week without power or water, and loses for a week with them. So now and then counts too. */
+  outage: { without: 2, with: 1 },
   /** People of an income only come if their desire is this high, and those who live there stay until it is `margin` less. */
   accepts: { from: 0.45, margin: 0.1 },
   /** `base`, and up to so much for each thing a place gives. `neighbors` is for well-built lots around it. `fun` is for each 1% a stadium adds. */
@@ -34,9 +56,8 @@ export const income = {
   /** What an empty lot is thought to get for the things nobody can know yet. */
   unknown: 0.5,
   /**
-   * Weeks without power, water or work. From the first of `falls` on nobody of high income stays, and from the second
-   * only low. Crime grows between the two of `crime`, and from `leaves` on people move out. With them back, the weeks go
-   * down `mends` times as fast.
+   * Weeks without power, water or work. Crime grows between the two of `crime`, and from `leaves` on people move out. With
+   * them back, the weeks go down `mends` times as fast.
    */
-  hardship: { falls: [12, 24], crime: [36, 60], leaves: 78, mends: 2 },
+  hardship: { crime: [36, 60], leaves: 78, mends: 2 },
 };

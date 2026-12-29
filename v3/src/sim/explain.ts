@@ -21,7 +21,7 @@ import {
   yOf,
 } from "./city";
 import { type Check, checksFor, isLot, totalsOf } from "./growth";
-import { type Desire, desireOf, risesOf, totalOf } from "./income";
+import { type Desire, desireOf, risesOf, totalOf, type Troubles, troublesAt } from "./income";
 import { buildingAt } from "./land";
 import { type Harvest, percentOf } from "./farms";
 import { type RideInfo, rideOn } from "./lines";
@@ -151,6 +151,9 @@ export interface Explain {
     desire: Desire | null;
     /** Weeks a home went without power, water or work. */
     weeksWithout: number;
+    /** What makes this a place for low incomes, as parts of 1, and whether they add up to that. Null if it is no home. */
+    troubles: Troubles | null;
+    isPoor: boolean;
     /** What its next level needs, and the first thing that is missing as a sentence. */
     next: Check[];
     needs: string;
@@ -310,6 +313,8 @@ export function explain(city: City, tile: number): Explain {
     valueParts: valueParts(city, rules, layout, life, tile),
     desire,
     weeksWithout: city.hardship[tile]!,
+    troubles: isHome && street >= 0 ? troublesAt(city, rules, layout, life, tile) : null,
+    isPoor: city.natural[tile] === 1,
     next,
     needs: shopless ? `${needs}. ${shopless}` : needs,
     crime: surroundings.crime[tile]!,
