@@ -65,6 +65,27 @@ function handles(
   });
 }
 
+/**
+ * Where cities are kept in a browser that can't pick a folder: a folder of its own storage, which the player never sees. Null
+ * if the browser can't write there either.
+ */
+export async function browserFolder(): Promise<Folder | null> {
+  try {
+    if (!("createWritable" in FileSystemFileHandle.prototype)) return null;
+    const root = await navigator.storage.getDirectory();
+    const ours = await root.getDirectoryHandle("city-kings", { create: true });
+    return await ours.getDirectoryHandle("3", { create: true });
+  } catch {
+    return null;
+  }
+}
+
+/** Gives the player a city that is kept, as a file. */
+export async function downloadFile(folder: Folder, file: string): Promise<void> {
+  const content = await (await folder.getFileHandle(file)).getFile();
+  download(file.slice(0, -ENDING.length), await content.text());
+}
+
 // ---- Cities
 
 export interface Listed {
