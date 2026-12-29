@@ -23,8 +23,11 @@ export const value = {
     traffic: 6_000,
     mostRoad: 1.5,
   },
-  /** Quiet homes: this much more with nobody around, nothing at `crowd` levels around it or at `pollution` points. */
-  quiet: { most: 20, crowd: 1_600, pollution: 10 },
+  /**
+   * Quiet homes: this much more with nobody around, nothing at `crowd` levels around it or at `pollution` points. `estate`
+   * is the same for a house on ultralight land, which has a big garden between it and the next one.
+   */
+  quiet: { most: 20, estate: 55, crowd: 1_600, pollution: 10 },
   /**
    * A busy place can be as good as a quiet one: up to `most` of it with this many levels of Shops around, everything
    * green and no crime.

@@ -82,7 +82,7 @@ export function valueParts(
   const { scenery, streets } = layout;
   const { surroundings, traffic } = life;
   const isHome = city.use[i] === Use.Homes;
-  const likesDirt = isHome && density(city, i) === "ultralight";
+  const isEstate = isHome && density(city, i) === "ultralight";
   const isLivedIn = isHome && city.level[i]! > 0;
   const door = streets.door[i]!;
   const { best, worst, jobless, empty } = value.commute;
@@ -96,8 +96,10 @@ export function valueParts(
     pollution: -surroundings.pollution[i]!,
     safety: safetyPoints(rules, surroundings.crime[i]!),
     highway: scenery.highways[i] ? value.highway.points : 0,
-    quiet: isHome ? value.quiet.most * quietOf(rules, layout, life, i) : 0,
-    dirtRoad: door >= 0 && roadKind(city, door) === "dirt" && !likesDirt ? value.dirtRoad : 0,
+    quiet: isHome
+      ? (isEstate ? value.quiet.estate : value.quiet.most) * quietOf(rules, layout, life, i)
+      : 0,
+    dirtRoad: door >= 0 && roadKind(city, door) === "dirt" && !isEstate ? value.dirtRoad : 0,
     commute: isLivedIn
       ? Math.max(worst, best - traffic.minutes[i]!) - traffic.jobless[i]! * jobless
       : isHome
