@@ -1,5 +1,7 @@
-import { type City, type MapSize, SIZE, sizeProblem, useMap } from "./city";
+import type { Rules } from "../balance";
+import { type City, type MapSize, SIZE, sizeProblem, Use, useMap } from "./city";
 import { AT_STREETS, GOERS, ON_THE_WAY } from "./flow";
+import { plotOf } from "./land";
 import { layerOf, Layer, rideAt } from "./network";
 import { newCity } from "./new";
 import { KINDS, noTrips, type Trips } from "./trips";
@@ -17,6 +19,8 @@ const BYTES = [
   "heritage",
   "income",
   "natural",
+  "hardship",
+  "outage",
   "office",
   "track",
   "powerLine",
@@ -115,6 +119,14 @@ function unpackTrips({ nodes: text, mark, news, kinds }: ReturnType<typeof packT
   return trips;
 }
 
+/** A building that got smaller since the file was written leaves free land around it. */
+function freeLeftovers(city: City, rules: Rules) {
+  const built = new Set(city.buildings.flatMap((each) => plotOf(rules, each)));
+  city.use.forEach((use, i) => {
+    if (use === Use.Building && !built.has(i)) city.use[i] = Use.Empty;
+  });
+}
+
 function checksum(text: string): number {
   let sum = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) sum = Math.imul(sum ^ text.charCodeAt(i), 0x01000193);
@@ -173,7 +185,8 @@ export function unpack(text: string): City {
   if (problem) throw new Error(problem);
   const city = newCity({ name: "", seed: 0, map: "empty", size });
   for (const key of PLAIN) Object.assign(city, { [key]: body[key] });
-  for (const key of BYTES) city[key] = toTiles(body[key] as string);
+  // Files from before `hardship` and `outage` don't have them, and nobody lacked anything then.
+  for (const key of BYTES) if (key in body) city[key] = toTiles(body[key] as string);
   city.value = new Float32Array(toBytes(body.value as string).buffer);
   city.trips = unpackTrips(body.trips as ReturnType<typeof packTrips>);
   const turns = body.turns as (Omit<Turns, "waits"> & { waits: string }) | undefined;
@@ -186,6 +199,6 @@ export function unpack(text: string): City {
   if (arrays.some(({ length }) => length !== SIZE)) throw new Error("This file is damaged");
   // The empty city it began as had the usual rules.
   forget(city);
-  rulesOf(city);
+  freeLeftovers(city, rulesOf(city));
   return city;
 }

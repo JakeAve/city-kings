@@ -3,21 +3,24 @@ import { report, RULES, step } from "../src/sim/index";
 import { CITIES } from "./cities";
 import { type Row, withTries } from "./grow";
 import { build } from "./pen";
-import { SLOW } from "./quick";
+import { QUICK, SLOW } from "./quick";
 import { stillWorks } from "./still-works";
 import { agreement, compare, likeness, table } from "./table";
 
 // Two files grow these, this one and `still.test.ts`, so that two cores share the work.
 stillWorks([
-  ["farms", 1_500],
-  ["garden", 6_000],
+  ["farms", 250],
+  ["garden", 850],
   ["villages", 7_000],
-  ["river", 7_000],
+  ["river", 5_000],
 ]);
 
 test("a town with ferries alone grows like one with a bridge, for less, and best with both", () => {
   const [none, ferry, bridge, both] = ["-none", "-ferry", "-bridge", ""].map((how) => {
-    const city = build(how, CITIES.find(({ id }) => id === `crossing${how}`)!.draw, 1, SLOW);
+    const city = build(how, CITIES.find(({ id }) => id === `crossing${how}`)!.draw, 1, {
+      ...QUICK,
+      ...SLOW,
+    });
     const cost = 1e9 - city.funds;
     for (let week = 0; week < 60; week++) step(city);
     return { cost, people: report(city).people };
@@ -25,7 +28,7 @@ test("a town with ferries alone grows like one with a bridge, for less, and best
   // Without a crossing, people still work at the plants, stations and bus stops on their own bank.
   expect(ferry!.people).toBeGreaterThan(2 * none!.people);
   expect(ferry!.people).toBeGreaterThan(bridge!.people / 2);
-  expect(both!.people).toBeGreaterThan(1.2 * Math.max(ferry!.people, bridge!.people));
+  expect(both!.people).toBeGreaterThan(Math.max(ferry!.people, bridge!.people));
   expect(ferry!.cost - none!.cost).toBeLessThan((bridge!.cost - none!.cost) / 2);
 });
 

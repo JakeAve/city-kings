@@ -17,11 +17,11 @@ const TOWN: Action[] = [
   { do: "build", type: "police1", at: [51, 34] },
   { do: "build", type: "stadium1", at: [54, 30] },
   { do: "bus", from: [10, 40], to: [100, 40] },
-  { do: "park", from: [66, 46], to: [72, 46] },
+  { do: "park", from: [60, 46], to: [66, 46] },
 ];
 const tileOn = (x: number, y: number) => y * 120 + x;
 /** The park is a beach, and the Works above make it dirty. */
-const LAKE = Array.from({ length: 7 * 3 }, (_, n) => tileOn(66 + (n % 7), 47 + Math.floor(n / 7)));
+const LAKE = Array.from({ length: 7 * 3 }, (_, n) => tileOn(60 + (n % 7), 47 + Math.floor(n / 7)));
 /** A line of 0 means that every city is over it. The town lies in four districts. */
 function town(level: 2 | 3, weeks: number): City {
   const rules = { counting: { from: level === 2 ? [0, 0, 1e9] : [0, 0, 0] } };

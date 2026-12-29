@@ -1,8 +1,9 @@
 import type { Rules } from "../balance";
-import { around, type City, DENSITIES, density, SIZE, Use, xOf, yOf } from "./city";
+import { around, BY_DENSITY, type City, density, SIZE, Use, xOf, yOf } from "./city";
 import { spread } from "./fields";
 import type { Explain } from "./explain";
 import type { Check, Need } from "./growth";
+import { levelUp } from "./levels";
 import { sizeOf, type Traffic, type WorkProblem } from "./trips";
 
 // Rounded so that a number that isn't enough never looks enough.
@@ -19,12 +20,14 @@ const FAR_JOBS: Record<WorkProblem, string> = {
 };
 
 const RISES: Record<string, string | Partial<Record<Explain["is"], string>>> = {
+  tax: "a lower tax",
   safe: "less crime",
   green: "more parks or water nearby",
-  calm: "a quieter place",
+  calm: "a quieter place, or one with many Shops, parks and little crime",
   near: "a shorter way to work",
   shops: "more Shops in reach",
   fun: "stadiums",
+  neighbors: "well-built lots around it",
   busy: { shops: "more workers and shoppers", offices: "more workers", works: "more workers" },
   trade: {
     shops: "airports, seaports and stadiums",
@@ -32,29 +35,25 @@ const RISES: Record<string, string | Partial<Record<Explain["is"], string>>> = {
     works: "airports and seaports",
   },
 };
-/** How many ways to raise the tax limit the note names. */
+/** How many ways to raise the desire the note names. */
 const MOST_RISES = 3;
 
-/** Why this lot stands less tax than others, and what would raise that, or null if there is nothing to say. */
-export function taxWords(
+/** What would raise the desire to build on a lot, or null if nothing would. */
+export function desireWords(
   is: Explain["is"],
-  taste: number,
   rises: readonly { part: string; by: number }[],
 ): string | null {
-  const said: string[] = [];
-  if (Number(down(-taste)) > 0)
-    said.push(`That is ${down(-taste)} lower than on an average lot, because people differ`);
   const ways = rises
-    .filter(({ by }) => Number(down(by)) > 0)
+    .filter(({ by }) => by >= 0.01)
     .slice(0, MOST_RISES)
     .map(({ part, by }) => {
       const words = RISES[part]!;
-      return `${down(by)} with ${typeof words === "string" ? words : words[is]}`;
+      return `${Math.floor(by * 100)} with ${typeof words === "string" ? words : words[is]}`;
     });
   const last = ways.pop();
-  if (last)
-    said.push(`It would rise by up to ${ways.length ? `${ways.join(", ")} and ` : ""}${last}`);
-  return said.length ? said.join(". ") : null;
+  return last
+    ? `It would rise by up to ${[...(ways.length ? [ways.join(", ")] : []), last].join(" and ")}`
+    : null;
 }
 
 /** What a lot needs for its next size, with the number. */
@@ -68,11 +67,13 @@ export function nextSize(
   isFirst: boolean,
   /** Why this place has too little power or water. */
   lacks: { power?: string | null; water?: string | null },
-  /** Why its tax limit is what it is. */
-  aboutTax: string | null,
+  /** What would raise its desire. */
+  aboutDesire: string | null,
 ): string {
   const { growth, roads, trips, land } = rules;
-  const next = city.level[i]! + 1;
+  // Also a farm without a street, which has no density.
+  if (!checks.length) return `It needs a street within ${roads.reach} tiles`;
+  const next = levelUp(city, rules, i);
   const isHome = city.use[i] === Use.Homes;
   const supply = (kind: "power" | "water") => (has: number, needs: number) => {
     const more = needs > 0 ? `${needs} more ${kind}` : kind;
@@ -83,15 +84,18 @@ export function nextSize(
     Exclude<Need, "density" | "heritage">,
     (has: number, needs: number) => string
   > = {
-    tax: (has, needs) =>
-      `a tax under ${down(needs)}%, and it is ${up(has)}%${aboutTax ? `. ${aboutTax}` : ""}`,
+    desire: (has, needs) =>
+      `a desire to build of ${Math.ceil(needs * 100 - 1e-6)}, and it is ${Math.floor(has * 100)}${aboutDesire ? `. ${aboutDesire}` : ""}`,
     landValue: (has, needs) => `a land value of ${up(needs)}, and it is ${down(has)}`,
     boost: (has, needs) => {
       const over = (score: number) => Math.max(0, score / growth.worksScore - 1);
       return `a boost of ${share(over(needs), up)} from airports and seaports, and it is ${share(over(has))}`;
     },
     fire: (has, needs) => `fire cover of ${share(needs)}, and it is ${share(has)}`,
-    pavedRoad: () => `a road better than dirt within ${roads.reach} tiles`,
+    betterRoad: (_, needs) =>
+      needs > 2
+        ? `a plain road or better within ${roads.reach} tiles`
+        : `an unpainted road or better within ${roads.reach} tiles, because a dirt road has room for fewer houses`,
     jobless: (has, needs) =>
       `fewer than ${share(needs)} of its people without a job, and it is ${share(has, up)}`,
     jobs: (has, needs) =>
@@ -110,12 +114,11 @@ export function nextSize(
     water: supply("water"),
   };
   const failed = checks.find((check) => !check.ok);
-  if (!checks.length) return `It needs a street within ${roads.reach} tiles`;
   if (!failed) return `It has all it needs for level ${next}`;
   if (failed.need === "heritage") return "It is a heritage site, so it keeps its size";
   if (failed.need === "density") {
     const name = density(city, i);
-    const better = DENSITIES[DENSITIES.indexOf(name) + 1];
+    const better = BY_DENSITY[BY_DENSITY.indexOf(name) + 1];
     const more = better ? `. On ${better} land it could reach level ${land[better].top}` : "";
     return `It is as big as ${name} land allows${more}`;
   }

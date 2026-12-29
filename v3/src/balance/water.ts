@@ -1,7 +1,7 @@
 export const water = {
   makes: { pump: 300, tower: 100 },
   /** What a lot uses, by level. */
-  uses: [0, 0, 0, 1, 1, 1],
+  uses: [0, 0, 0, 0.5, 1, 1],
   /** A pump or tower feeds paved roads within this many tiles, and a street brings it as far. */
   reach: 3,
   /**

@@ -6,7 +6,7 @@ import type { Station } from "./cover";
 import { percentOf } from "./farms";
 import { isLot, type Need, missingFor, totalsOf } from "./growth";
 import { type HeritageSite, heritageSites } from "./heritage";
-import { limitOf } from "./income";
+import { desireAt } from "./income";
 import { type BusyStop, busiestOf, type Line, linesOf } from "./lines";
 import { type Budget, budgetOf } from "./money";
 import { reportPower } from "./power";
@@ -32,8 +32,8 @@ export interface Report {
 
   people: number;
   incomes: Record<Income, number>;
-  /** The highest tax rate people put up with, on average. */
-  putsUp: Record<Income, number>;
+  /** How much people want to build, from 0 to 1, on average. */
+  desire: Record<Income, number>;
   jobs: number;
   /** Jobs that are taken: on lots, for the city, in stadiums, airports and seaports, and beyond the map. */
   filled: Record<Workplace, number>;
@@ -109,7 +109,7 @@ export function report(city: City): Report {
   const totals = totalsOf(city, rules, layout, life);
   const budget = budgetOf(city, rules, layout, life, inRows);
   const incomes = { low: 0, middle: 0, high: 0 };
-  const putsUp = { low: 0, middle: 0, high: 0 };
+  const desire = { low: 0, middle: 0, high: 0 };
   const filled = { shops: 0, offices: 0, works: 0, farms: 0, city: 0, businesses: 0, beyondMap: 0 };
   const heldBack: Report["heldBack"] = {};
   const noWork = Object.fromEntries(WORK_PROBLEMS.map((name) => [name, 0])) as Report["noWork"];
@@ -137,8 +137,8 @@ export function report(city: City): Report {
       filled.farms += working;
       continue;
     }
-    const limit = limitOf(city, rules, layout, life, i);
-    const missing = missingFor(city, rules, layout, life, totals, i, limit);
+    const wish = desireAt(city, rules, layout, life, i);
+    const missing = missingFor(city, rules, layout, life, totals, i, wish);
     const first = missing[0] ?? "growing";
     if (missing.every((need) => need === first) && (first === "power" || first === "water"))
       waiting[first].push(i);
@@ -153,7 +153,7 @@ export function report(city: City): Report {
     else if (size) {
       const income = incomeOf(city, i);
       incomes[income] += size;
-      putsUp[income] += limit * size;
+      desire[income] += wish * size;
       levels[city.level[i]!]! += size;
       landValue += city.value[i]! * size;
       crime += surroundings.crime[i]! * size;
@@ -162,7 +162,7 @@ export function report(city: City): Report {
     }
   }
   for (const income of ["low", "middle", "high"] as const)
-    putsUp[income] /= Math.max(1, incomes[income]);
+    desire[income] /= Math.max(1, incomes[income]);
 
   const working = Object.values(filled).reduce((sum, n) => sum + n, 0);
   const worksAt = Object.fromEntries(
@@ -189,7 +189,7 @@ export function report(city: City): Report {
     monthsLeft: budget.net < 0 ? Math.max(0, (city.funds + city.monthSoFar) / -budget.net) : null,
     people: traffic.people,
     incomes,
-    putsUp,
+    desire,
     jobs: traffic.jobs,
     filled,
     worksAt,

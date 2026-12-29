@@ -4,7 +4,7 @@ export const power = {
   waste: { most: 400, peopleEach: 100 },
   biogas: { most: 120, farmsEach: 4 },
   /** What a lot uses, by level. */
-  uses: [0, 0, 1, 1, 2, 2],
+  uses: [0, 0, 0.25, 0.5, 1, 2],
   /** A plant feeds paved roads and power lines within this many tiles, and a street brings it as far. */
   reach: 3,
   /** Dollars a tile, and a year. Over water it is this many times as much. */

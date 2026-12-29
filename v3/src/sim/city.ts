@@ -29,7 +29,10 @@ export function sizeProblem({ width, height }: MapSize): string | null {
 
 // Kinds are saved as their place in these lists. In `City.kind` 0 means none, so there they are one higher.
 export const ROAD_KINDS = ["dirt", "unpainted", "road", "avenue", "highway"] as const;
-export const DENSITIES = ["light", "medium", "heavy"] as const;
+/** In the order of their numbers in a file. */
+export const DENSITIES = ["light", "medium", "heavy", "ultralight"] as const;
+/** From few people to many. */
+export const BY_DENSITY = ["ultralight", "light", "medium", "heavy"] as const;
 export const INCOMES = ["low", "middle", "high"] as const;
 export type RoadKind = (typeof ROAD_KINDS)[number];
 export type Density = (typeof DENSITIES)[number];
@@ -128,9 +131,13 @@ export interface City {
   level: Uint8Array;
   /** The level a heritage site keeps for good, or 0. Its `level` still says how much of it is in use. */
   heritage: Uint8Array;
-  /** Who lives in a home, from 1, and who would by land value alone. */
+  /** Who lives in a home, from 1, and who would if every tax were fine. */
   income: Uint8Array;
   natural: Uint8Array;
+  /** Weeks a home went without power, water or work. */
+  hardship: Uint8Array;
+  /** Points for weeks without power or water: see `outage` in the rules. */
+  outage: Uint8Array;
   /** 1 where an open lot on Shops land is an office. An empty lot has no kind until it opens: see `growth.ts`. */
   office: Uint8Array;
   value: Float32Array;

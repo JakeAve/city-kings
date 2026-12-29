@@ -33,8 +33,8 @@ const [PLANT_SHARE, PLANT_AHEAD] = [0.6, 700] as const;
 const WORTH_SAVING = 2;
 /** Taxes go up a point while they hold back fewer lots than the first, and down while they hold back more than the second. */
 const [TAX_UP, TAX_DOWN] = [0.12, 0.25] as const;
-/** Stations: from this many people, one more for so many blocks of homes that none reaches, or where one serves too many. */
-const [STATIONS_FROM, BLOCKS_UNREACHED, OVERFULL] = [2_500, 8, 1.4] as const;
+/** Stations: from this many people, one more for so many blocks of homes that none reaches, or half of them, or where one serves too many. */
+const [STATIONS_FROM, BLOCKS_UNREACHED, OVERFULL] = [800, 8, 1.4] as const;
 /** A station goes into a block for services only if that is this near to where it is needed, in blocks. */
 const NEAR = 2;
 /** What the city must still earn a month after paying for something new. */
@@ -401,7 +401,9 @@ export function robot(seat: Seat, habits: Habits): (now: Report) => Outcome {
         kind === "fire" ? (now.heldBack.fire ?? 0) > LOUD : now.crime > rules.crime.even;
       if (!habits[kind] || !isAsked) continue;
       const mine = now.stations.filter(({ building }) => building.type.startsWith(kind));
-      const upkeep = rules.buildings[`${kind}2`].upkeep / 12;
+      const type =
+        now.people < rules.cover[`${kind}1`].serves ? (`${kind}1` as const) : (`${kind}2` as const);
+      const upkeep = rules.buildings[type].upkeep / 12;
       if (now.budget.net < upkeep + STILL_EARNS) continue;
       const homes = [...used].filter(([, use]) => use === "homes").map(([block]) => block);
       const unreached = homes.filter((block) => {
@@ -410,20 +412,21 @@ export function robot(seat: Seat, habits: Habits): (now: Report) => Outcome {
           ({ building, reach }) => Math.hypot(building.x - x, building.y - y) < reach,
         );
       });
+      const isUnreached =
+        unreached.length > 0 && unreached.length >= Math.min(BLOCKS_UNREACHED, homes.length / 2);
       const full = mine.filter(({ people, serves }) => people > serves * OVERFULL);
       // Those that share people were built for this, so all of them together have to be too full.
       const isFull =
         full.length > 0 && now.people > mine.reduce((sum, each) => sum + each.serves, 0) * OVERFULL;
-      if (unreached.length < BLOCKS_UNREACHED && !isFull) continue;
+      if (!isUnreached && !isFull) continue;
       const crowded = full.sort((a, b) => b.people - a.people)[0]?.building;
-      const goal =
-        unreached.length >= BLOCKS_UNREACHED
-          ? {
-              x: unreached.reduce((sum, b) => sum + b.x, 0) / unreached.length,
-              y: unreached.reduce((sum, b) => sum + b.y, 0) / unreached.length,
-            }
-          : { x: (crowded!.x - EDGE) / BLOCK, y: (crowded!.y - EDGE) / BLOCK };
-      place(`${kind}2`, goal);
+      const goal = isUnreached
+        ? {
+            x: unreached.reduce((sum, b) => sum + b.x, 0) / unreached.length,
+            y: unreached.reduce((sum, b) => sum + b.y, 0) / unreached.length,
+          }
+        : { x: (crowded!.x - EDGE) / BLOCK, y: (crowded!.y - EDGE) / BLOCK };
+      place(type, goal);
     }
   }
 
@@ -441,7 +444,7 @@ export function robot(seat: Seat, habits: Habits): (now: Report) => Outcome {
   function setTaxes(now: Report) {
     if (month % LOOK_AT_TAXES || now.people < SETTLED) return;
     const lots = Object.values(now.heldBack).reduce((sum, n) => sum + n, 0);
-    const share = (now.heldBack.tax ?? 0) / Math.max(1, lots);
+    const share = (now.heldBack.desire ?? 0) / Math.max(1, lots);
     const next = share < TAX_UP ? taxStep + 1 : share > TAX_DOWN ? taxStep - 1 : taxStep;
     const step = Math.max(-habits.taxSteps, Math.min(habits.taxSteps, next));
     if (step === taxStep) return;
@@ -541,12 +544,12 @@ export function robot(seat: Seat, habits: Habits): (now: Report) => Outcome {
     if (!month) begin();
     if (now.people > bestPeople * GROWTH) [bestPeople, bestMonth] = [now.people, month];
     setTaxes(now);
-    if (now.people || habits.plansAhead) powerAndWater(now);
+    powerAndWater(now);
     stations(now);
     businesses(now);
     if (habits.widens) widen(now);
     if (habits.buses) addBus(now);
-    if (habits.road === "dirt" && (now.heldBack.pavedRoad ?? 0) > LOUD) repave();
+    if (habits.road === "dirt" && (now.heldBack.betterRoad ?? 0) > LOUD) repave();
     leaveTown();
     let outcome: Outcome = "nothing wanted";
     isShort = false;
@@ -569,7 +572,7 @@ export function robot(seat: Seat, habits: Habits): (now: Report) => Outcome {
   /** Dirt becomes a real street, a few at a time, once people ask for it. */
   function repave() {
     for (const { from, to } of lines) {
-      const action: Action = { do: "road", kind: "unpainted", from, to };
+      const action: Action = { do: "road", kind: "road", from, to };
       const quote = seat.quote(action);
       if (quote.ok && canPay(quote.price) && act(action))
         for (const tile of line(from, to).tiles) paved.add(tile);

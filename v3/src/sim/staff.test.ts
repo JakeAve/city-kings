@@ -11,6 +11,9 @@ import {
   RULES,
   tileAt,
   WIDTH,
+  Use,
+  unpack,
+  pack,
 } from "./index";
 import { tileWords } from "../page/words";
 
@@ -30,7 +33,7 @@ const build = (type: BuildingType, at: At): Action => ({ do: "build", type, at }
 test("what the city builds near a street has jobs, and undo takes them away", () => {
   const city = land(build("police1", [20, 41]));
   expect(jobs(city)).toBe(JOBS.police1);
-  expect(explain(city, tileAt(21, 42)).staff).toEqual({
+  expect(explain(city, tileAt(20, 41)).staff).toEqual({
     jobs: JOBS.police1,
     filled: 0,
     street: tileAt(19, 40),
@@ -100,4 +103,14 @@ test("the first Shop beside a police station still asks who would come to work t
   const { workersGrow, workersLeave } = RULES.growth;
   expect(asks(land(lot))).toEqual([workersGrow]);
   expect(asks(land(lot, build("police1", [20, 41])))).toEqual([workersLeave, workersGrow]);
+});
+
+test("a station that got smaller since the city was saved leaves free land around it", () => {
+  const city = land(build("police1", [20, 41]));
+  // As it was saved when it took 2 by 2 tiles.
+  const old = [tileAt(21, 41), tileAt(20, 42), tileAt(21, 42)];
+  for (const i of old) city.use[i] = Use.Building;
+  const opened = unpack(pack(city));
+  expect(old.map((i) => opened.use[i])).toEqual([Use.Empty, Use.Empty, Use.Empty]);
+  expect(opened.use[tileAt(20, 41)]).toBe(Use.Building);
 });

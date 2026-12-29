@@ -102,8 +102,10 @@ const everything = () => unpack(saved);
 test("every dollar of the budget belongs to one thing on the map, for a city with everything", () => {
   const city = everything();
   city.office[city.use.findIndex((use, i) => use === Use.Shops && city.level[i]! > 0)] = 1;
-  // In a town this small it is luck whether anybody is rich.
-  city.income[city.use.findIndex((use, i) => use === Use.Homes && city.level[i]! > 0)] = 3;
+  // In a town this small it is luck whether anybody is rich or poor.
+  const isHome = (use: number, i: number) => use === Use.Homes && city.level[i]! > 0;
+  city.income[city.use.findIndex(isHome)] = 3;
+  city.income[city.use.findLastIndex(isHome)] = 1;
   const { budget, fares } = report(city);
   // Worked out in other places than the budget, so a dollar without an owner shows up here.
   expect(sum(budget.costs)).toBeCloseTo(quoted, 6);
@@ -261,6 +263,7 @@ test("lots that say they are growing do grow, and the others say what is missing
     { do: "zone", use: "homes", density: "medium", from: [20, 37], to: [70, 43] },
     { do: "zone", use: "works", density: "light", from: [71, 37], to: [76, 43] },
     { do: "zone", use: "shops", density: "light", from: [77, 37], to: [90, 43] },
+    { do: "build", type: "gas", at: [92, 38] },
   ];
   const isLot = (use: number) => use === Use.Homes || use === Use.Shops || use === Use.Works;
   // When one opens, its neighbors can lack what it took. So it is the street that grows.

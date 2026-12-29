@@ -205,7 +205,7 @@ test("what was in use for a year gives its full price back, newest first", () =>
 
 test("undoing marked land takes the buildings and their people away with it", () => {
   const city = town();
-  act(city, { do: "zone", use: "homes", density: "medium", from: [52, 31], to: [54, 36] });
+  act(city, { do: "zone", use: "homes", density: "light", from: [52, 31], to: [54, 36] });
   pass(city, 12);
   const homes = tileAt(54, 36);
   const { undoes, price } = quote(city, UNDO);
@@ -263,12 +263,13 @@ test("undoing a higher density keeps the buildings, as big as the old one allows
 
 test("clearing for a while and undoing it saves no upkeep", () => {
   const [city, twin] = [town(8), town(8)];
-  for (const each of [city, twin]) act(each, { do: "build", type: "police3", at: [90, 70] });
+  // Nobody uses its power, so both cities stay alike.
+  for (const each of [city, twin]) act(each, { do: "build", type: "nuclear", at: [90, 70] });
   act(city, { do: "clear", what: "surface", from: [90, 70], to: [90, 70] });
   pass(city, 12);
   pass(twin, 12);
   // A quarter of a year.
-  expect(quote(city, UNDO).price).toBeCloseTo(RULES.buildings.police3.upkeep / 4);
+  expect(quote(city, UNDO).price).toBeCloseTo(RULES.buildings.nuclear.upkeep / 4);
   expect(act(city, UNDO).ok).toBe(true);
   expect(city.buildings).toEqual(twin.buildings);
   expect(city.funds).toBeCloseTo(twin.funds);

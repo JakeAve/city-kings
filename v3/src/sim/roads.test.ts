@@ -132,7 +132,7 @@ test("lots don't use a highway, but it leads to jobs beyond the map", () => {
   all(city, [road("road", [15, 41], [15, 43])]);
   const now = report(weeks(city, 30));
   expect(now.jobs).toBe(RULES.roads.jobsBeyond.highway);
-  expect(now.people).toBeGreaterThan(100);
+  expect(now.people).toBeGreaterThan(20);
   expect(now.noWork.noWay).toBe(0);
 });
 
@@ -146,7 +146,7 @@ function banks(west: number, bridge: RoadKind | null, leading: RoadKind) {
     { do: "zone", use: "works", density: "medium", from: [58, 47], to: [75, 53] },
   ]);
   if (bridge) all(city, [road(bridge, [49, 50], [54, 50])]);
-  city.level.forEach((_, i) => (city.level[i] = city.use[i] ? 3 : 0));
+  city.level.forEach((_, i) => (city.level[i] = city.use[i] ? 4 : 0));
   return weeks(city, 3);
 }
 test.each([

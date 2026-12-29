@@ -54,7 +54,7 @@ test("the level changes at the end of a month, and is the same from a file", () 
   const places = layoutOf(town()).net.nodeAt.length;
   const city = town({ counting: { from: [0, places + 10, 1e9] } });
   expect(weeks(city, 6).counting).toBe(1);
-  act(city, { do: "road", kind: "road", from: [70, 40], to: [70, 60] });
+  act(city, { do: "road", kind: "road", from: [60, 52], to: [60, 72] });
   let saved = unpack(pack(city));
   expect(weeks(city, 1).counting).toBe(1);
   expect(weeks(city, 1).counting).toBe(2);

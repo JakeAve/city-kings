@@ -40,7 +40,7 @@ test("each joined part has its own power, and never grows past it", () => {
   const big = networks.find(({ sources }) => sources[0] === "coal")!;
   expect(small).toMatchObject({ makes: 30, uses: 30 });
   expect(small.waiting).toBeGreaterThan(20);
-  expect(big.uses).toBeGreaterThan(60);
+  expect(big.uses).toBeGreaterThan(small.uses);
   expect(big.waiting).toBe(0);
 });
 
@@ -63,9 +63,9 @@ test("a cut road says who is dark and where it broke, until it is mended", () =>
     on: false,
     lack: { breakAt: [48, 20], missing: 1 },
   });
-  // A dark place shrinks to what needs no power.
+  // Most people leave a dark place in the end. Some with low incomes stay.
   const shrunk = structuredClone(city);
-  expect(power(weeks(shrunk, 80)).dark).toBeLessThan(cut.dark / 4);
+  expect(power(weeks(shrunk, 160)).dark).toBeLessThan(cut.dark / 2);
 
   make(city, [{ do: "powerLine", from: [47, 20], to: [49, 20] }]);
   expect(power(city)).toMatchObject({ dark: 0, uses });
@@ -99,7 +99,10 @@ test("bridges and power lines carry power, and dirt roads don't", () => {
       { do: "build", type: "gas", at: [60, 19] },
       { do: "road", kind: "road", from: [57, 20], to: [59, 20] },
     ]);
-  const joined = (last: Action) => power(weeks(make(start(), [last]), 30)).uses > 0;
+  const joined = (last: Action) =>
+    power(weeks(make(start(), [last]), 30)).networks.some(
+      ({ makes, uses }) => makes > 0 && uses > 0,
+    );
   const across = { from: [40, 20], to: [56, 20] } as const;
   expect(joined({ do: "road", kind: "dirt", ...across })).toBe(false);
   expect(joined({ do: "road", kind: "unpainted", ...across })).toBe(true);

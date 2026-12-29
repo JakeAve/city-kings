@@ -33,14 +33,14 @@ export interface Streets {
   inRows: Int32Array;
   /** The nearest street to each lot, or -1. On a farm it can be far away. */
   door: Int32Array;
-  /** 1 where a paved road is in reach. */
-  paved: Uint8Array;
+  /** The best kind of street in reach, from 1 for dirt. */
+  best: Uint8Array;
 }
 
 export function streetsOf(city: City, rules: Rules, farms: Site<"farm">[]): Streets {
   const lots: number[] = [];
   const door = new Int32Array(SIZE).fill(-1);
-  const paved = new Uint8Array(SIZE);
+  const best = new Uint8Array(SIZE);
   // Land without a field or farmhouse is no part of a farm.
   const isFarm = new Set(farms.flatMap(({ parts }) => parts.flatMap(tilesOf)));
   for (let i = 0; i < SIZE; i++) {
@@ -49,7 +49,7 @@ export function streetsOf(city: City, rules: Rules, farms: Site<"farm">[]): Stre
     let nearest = Infinity;
     around(i, rules.roads.reach, (tile, steps) => {
       if (!isStreet(city, tile)) return;
-      if (roadKind(city, tile) !== "dirt") paved[i] = 1;
+      best[i] = Math.max(best[i]!, city.kind[tile]!);
       if (steps < nearest) {
         nearest = steps;
         door[i] = tile;
@@ -74,7 +74,7 @@ export function streetsOf(city: City, rules: Rules, farms: Site<"farm">[]): Stre
   const turns = Float64Array.from(lots, (i) => Math.floor(hash(city.seed, i) * TURNS) * places + i);
   turns.sort();
   const inRows = Int32Array.from(lots).sort();
-  return { lots: Array.from(turns, (n) => n % places), inRows, door, paved };
+  return { lots: Array.from(turns, (n) => n % places), inRows, door, best };
 }
 /** So many turns times the largest map is still a whole number. */
 const TURNS = 2 ** 32;

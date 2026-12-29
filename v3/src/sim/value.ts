@@ -1,5 +1,5 @@
 import type { Rules } from "../balance";
-import { type City, isWater, roadKind, SIZE, Use } from "./city";
+import { type City, density, isWater, roadKind, SIZE, Use } from "./city";
 import { safetyPoints } from "./crime";
 import { type Area, spread, spreadFrom } from "./fields";
 import { groupsOf, parkReach } from "./sites";
@@ -35,18 +35,26 @@ export function sceneryOf(city: City, rules: Rules, built: Area[]): Scenery {
   };
 }
 
-/** How quiet a place is, from 0 to 1. Crowds, pollution and highways end it. */
+/**
+ * How good a place is to live in style, from 0 to 1: because it is quiet, or because it is busy, green and safe with many
+ * Shops. Pollution and highways end both.
+ */
 export function quietOf(
   rules: Rules,
   layout: Layout,
   life: Pick<Life, "surroundings">,
   i: number,
 ): number {
-  const { quiet } = rules.value;
-  const { crowd, pollution } = life.surroundings;
+  const { quiet, prestige } = rules.value;
+  const { crowd, pollution, shops, crime } = life.surroundings;
   if (layout.scenery.highways[i]) return 0;
+  const { parks, water } = greenOf(rules, layout, i);
+  const green = Math.min(1, (parks + water) / rules.income.at.green);
+  const safe = Math.max(0, 1 - crime[i]! / rules.income.at.crime);
+  const liked = (prestige.most * (Math.min(1, shops[i]! / prestige.shops) + green) * safe) / 2;
   return (
-    Math.max(0, 1 - crowd[i]! / quiet.crowd) * Math.max(0, 1 - pollution[i]! / quiet.pollution)
+    Math.max(0, 1 - crowd[i]! / quiet.crowd, liked) *
+    Math.max(0, 1 - pollution[i]! / quiet.pollution)
   );
 }
 
@@ -74,6 +82,7 @@ export function valueParts(
   const { scenery, streets } = layout;
   const { surroundings, traffic } = life;
   const isHome = city.use[i] === Use.Homes;
+  const likesDirt = isHome && density(city, i) === "ultralight";
   const isLivedIn = isHome && city.level[i]! > 0;
   const door = streets.door[i]!;
   const { best, worst, jobless, empty } = value.commute;
@@ -88,7 +97,7 @@ export function valueParts(
     safety: safetyPoints(rules, surroundings.crime[i]!),
     highway: scenery.highways[i] ? value.highway.points : 0,
     quiet: isHome ? value.quiet.most * quietOf(rules, layout, life, i) : 0,
-    dirtRoad: door >= 0 && roadKind(city, door) === "dirt" ? value.dirtRoad : 0,
+    dirtRoad: door >= 0 && roadKind(city, door) === "dirt" && !likesDirt ? value.dirtRoad : 0,
     commute: isLivedIn
       ? Math.max(worst, best - traffic.minutes[i]!) - traffic.jobless[i]! * jobless
       : isHome

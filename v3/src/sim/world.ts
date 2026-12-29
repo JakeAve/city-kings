@@ -83,9 +83,17 @@ function worldOf(city: City): World {
 export const rulesOf = (city: City): Rules => worldOf(city).rules;
 
 /** How far anything is felt. Parks and water only matter where something is built. */
-function farthest({ value, business, cover }: Rules) {
-  const { crowd, shopsAround, pollution } = value;
-  const all = [crowd, shopsAround, pollution, business.visitors, ...Object.values(cover)];
+function farthest({ value, business, cover, crime }: Rules) {
+  const { crowd, shopsAround, pollution, neighbors } = value;
+  const all = [
+    { reach: crime.troubleReach },
+    neighbors,
+    crowd,
+    shopsAround,
+    pollution,
+    business.visitors,
+    ...Object.values(cover),
+  ];
   return Math.ceil(Math.max(...all.map(({ reach }) => reach))) + 1;
 }
 

@@ -639,13 +639,13 @@ function compact(p: Pen) {
       if ((c + r) % 3 === 0) return shops("heavy");
       return (c + r * 2) % 7 === 2 ? works("medium") : homes("heavy");
     },
-    () => "unpainted",
+    () => "road",
   );
   p.track(34, 44, 86, 44, "subway", spread(39, 81, 7));
   p.track(60, 17, 60, 69, "subway", [22, 29, 36, 44, 50, 57, 64]);
   for (const y of [22, 36, 57]) p.bus(32, y, 88, y);
   for (const x of [39, 53, 74]) p.bus(x, 15, x, 71);
-  p.road(88, 43, 104, 43, "unpainted");
+  p.road(88, 43, 104, 43, "road");
   p.put("nuclear", 91, 45);
   put(p, { pump: inRow([34, 38, 42, 46], 11) });
   p.put("police3", 42, 30);
@@ -672,7 +672,7 @@ function downtown(p: Pen) {
       if ((c * 3 + r * 5) % 13 === 2) return PARK;
       return far === 4 && (c + r) % 4 === 0 ? shops("medium") : homes("medium");
     },
-    () => "unpainted",
+    () => "road",
   );
   const stops = [4, 11, 18, 25, 32, 38, 45, 52, 59, 66, 73];
   const [xs, ys] = [stops.map((n) => 24 + n), stops.map((n) => 8 + n)];

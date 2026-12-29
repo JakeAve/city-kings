@@ -1,8 +1,15 @@
-/** Lots of homes, Shops and Works by density. Levels: `holds[level]` people or jobs. */
+/** Lots of homes, Shops and Works by density. A lot opens at level `from`. Levels: `holds[level]` people or jobs. */
 export const land = {
-  light: { price: 5, top: 2 },
-  medium: { price: 11, top: 3 },
-  heavy: { price: 25, top: 5 },
+  /** For homes only: farmhouses up to mansions. */
+  ultralight: { price: 3, from: 1, top: 1 },
+  light: { price: 5, from: 1, top: 2 },
+  medium: { price: 11, from: 2, top: 4 },
+  heavy: { price: 25, from: 3, top: 5 },
+  /** The part of the people on a tile of light land, by income: a yard, or a big house on several tiles. */
+  roomy: {
+    ultralight: { low: 0.5, middle: 0.35, high: 0.2 },
+    light: { low: 1, middle: 0.5, high: 0.25 },
+  },
   farm: { price: 3, upkeep: 0 },
   park: { price: 10, upkeep: 0.5 },
   /** A building that is kept as it is, for each lot. Without it, marking a whole city would bring visitors for nothing. */
@@ -19,9 +26,10 @@ export const land = {
   dredge: 50,
   fill: 600,
   holds: {
-    homes: [0, 18, 36, 62, 89, 133],
-    shops: [0, 18, 36, 62, 89, 133],
-    works: [0, 18, 36, 53, 71, 107],
+    /** A house, a duplex, small flats, a mid-rise and a tower. */
+    homes: [0, 3, 6, 25, 60, 133],
+    shops: [0, 3, 6, 25, 60, 133],
+    works: [0, 4, 8, 25, 50, 107],
     farm: [0, 1],
   },
 };

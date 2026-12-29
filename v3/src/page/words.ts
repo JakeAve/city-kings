@@ -1,3 +1,4 @@
+import type { Troubles } from "../sim/income";
 import {
   endsOf,
   type Explain,
@@ -73,7 +74,7 @@ const LABELS: Record<string, string> = {
   dry: "Lots without water",
   waiting: "Lots that wait only for this",
   idle: "Made for nobody",
-  putsUp: "Highest tax they accept, %",
+  desire: "Desire to build, 0 to 1",
   valueParts: "Land value moves toward this sum",
   next: "Checks for the next level",
   short: "No room for another",
@@ -93,11 +94,11 @@ export type Reason = Parameters<typeof heldBack>[1];
 const REASONS: Partial<Record<Reason, string>> = {
   density: "As big as their density allows",
   heritage: "Heritage sites keep their size",
-  tax: "The tax is too high",
+  desire: "Too little desire to build",
   landValue: "Land value is too low",
   boost: "Too little boost from airports and seaports",
   fire: "Too little fire cover",
-  pavedRoad: "No paved road near",
+  betterRoad: "It needs a better road",
   jobless: "Too many people without a job",
   jobs: "Too few open jobs in reach",
   workers: "Too few workers",
@@ -223,6 +224,27 @@ export function line(value: unknown, name = ""): string | null {
   return name === "homes" ? value.map(place).join("; ") : value.map(number).join(", ");
 }
 
+const TROUBLES: Record<keyof Troubles, string> = {
+  utilities: "power or water that is missing or comes and goes",
+  crime: "high crime",
+  jobs: "few jobs",
+  pollution: "pollution",
+  parks: "no parks or water near",
+};
+/** Why people of low income live here, the most important first. */
+function lowWords(troubles: Troubles): string {
+  const found = (Object.entries(troubles) as [keyof Troubles, number][])
+    .filter(([, part]) => part >= 0.01)
+    .sort(([, a], [, b]) => b - a)
+    .map(([name, part]) => `${TROUBLES[name]} (${Math.round(part * 100)}%)`);
+  // The reasons are of today, and people move only once a week.
+  if (!found.length) return "Low income, but nothing here is bad any more, so others can move in";
+  return `Low income because of ${found.join(", ")}`;
+}
+/** The place is good enough for others. */
+const LOW_BY_WISH =
+  "Low income because the tax is too high for others, or they get too little here";
+
 /** The most important about a tile, in sentences: why it doesn't grow, and what doesn't work here. */
 export function tileWords(tile: Explain): string[] {
   const { lot, power, water, givesWater, site, staff } = tile;
@@ -230,6 +252,8 @@ export function tileWords(tile: Explain): string[] {
   if (lot) {
     const land = lot.density ? `, ${lot.density} density, level ${lot.level}` : "";
     said.push(`${words(tile.is)}${land}`, lot.needs);
+    if (lot.income === "low" && lot.troubles)
+      said.push(lot.isPoor ? lowWords(lot.troubles) : LOW_BY_WISH);
   }
   // A lot without a street has no power or water either, and that is no news.
   if (!lot || lot.street >= 0) {
