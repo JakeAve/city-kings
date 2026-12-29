@@ -1,5 +1,7 @@
-import { type City, type MapSize, SIZE, sizeProblem, useMap } from "./city";
+import type { Rules } from "../balance";
+import { type City, type MapSize, SIZE, sizeProblem, Use, useMap } from "./city";
 import { AT_STREETS, GOERS, ON_THE_WAY } from "./flow";
+import { plotOf } from "./land";
 import { layerOf, Layer, rideAt } from "./network";
 import { newCity } from "./new";
 import { KINDS, noTrips, type Trips } from "./trips";
@@ -116,6 +118,14 @@ function unpackTrips({ nodes: text, mark, news, kinds }: ReturnType<typeof packT
   return trips;
 }
 
+/** A building that got smaller since the file was written leaves free land around it. */
+function freeLeftovers(city: City, rules: Rules) {
+  const built = new Set(city.buildings.flatMap((each) => plotOf(rules, each)));
+  city.use.forEach((use, i) => {
+    if (use === Use.Building && !built.has(i)) city.use[i] = Use.Empty;
+  });
+}
+
 function checksum(text: string): number {
   let sum = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) sum = Math.imul(sum ^ text.charCodeAt(i), 0x01000193);
@@ -188,6 +198,6 @@ export function unpack(text: string): City {
   if (arrays.some(({ length }) => length !== SIZE)) throw new Error("This file is damaged");
   // The empty city it began as had the usual rules.
   forget(city);
-  rulesOf(city);
+  freeLeftovers(city, rulesOf(city));
   return city;
 }
