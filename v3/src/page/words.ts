@@ -237,6 +237,8 @@ function lowWords(troubles: Troubles): string {
     .filter(([, part]) => part >= 0.01)
     .sort(([, a], [, b]) => b - a)
     .map(([name, part]) => `${TROUBLES[name]} (${Math.round(part * 100)}%)`);
+  // The reasons are of today, and people move only once a week.
+  if (!found.length) return "Low income, but nothing here is bad any more, so others can move in";
   return `Low income because of ${found.join(", ")}`;
 }
 /** The place is good enough for others. */

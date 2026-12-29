@@ -392,7 +392,10 @@ export function grow(city: City, rules: Rules, layout: Layout, life: Life, due?:
       continue;
     }
     const at = due ? due.districts.of[i]! : 0;
-    const toGrow = due ? chance(rules.growth.grow, due.grows[at]!) : rules.growth.grow;
+    const toGrow = (part: number) => {
+      const each = rules.growth.grow * part;
+      return due ? chance(each, due.grows[at]!) : each;
+    };
     const toShrink = due ? chance(rules.growth.shrink, due.weeks[at]!) : rules.growth.shrink;
     const wasTold = turns ? (turns.waits[i]! & Waits.Grows) > 0 : false;
     let checks: Check[] | undefined;
@@ -418,9 +421,9 @@ export function grow(city: City, rules: Rules, layout: Layout, life: Life, due?:
     // Chance comes first, because it leaves few lots to look at, and looking is slow.
     const chances = roll(city) / tasteOf(city, rules, i);
     if (
-      (wasTold || chances < toGrow) &&
+      (wasTold || chances < toGrow(1)) &&
       canGrow &&
-      (wasTold || chances < toGrow * desire(i)) &&
+      (wasTold || chances < toGrow(desire(i))) &&
       look().every(({ ok }) => ok)
     ) {
       const more = moreAt(i);

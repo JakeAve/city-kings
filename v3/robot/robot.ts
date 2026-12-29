@@ -412,7 +412,8 @@ export function robot(seat: Seat, habits: Habits): (now: Report) => Outcome {
           ({ building, reach }) => Math.hypot(building.x - x, building.y - y) < reach,
         );
       });
-      const isUnreached = unreached.length >= Math.min(BLOCKS_UNREACHED, homes.length / 2);
+      const isUnreached =
+        unreached.length > 0 && unreached.length >= Math.min(BLOCKS_UNREACHED, homes.length / 2);
       const full = mine.filter(({ people, serves }) => people > serves * OVERFULL);
       // Those that share people were built for this, so all of them together have to be too full.
       const isFull =

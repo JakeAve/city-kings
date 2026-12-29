@@ -44,6 +44,7 @@ export const GROUPS: Group[] = [
     how: "Drag a box to mark land. The price is for each tile.",
     kinds: [
       zone("Homes", "homes"),
+      one("Homes, ultralight", "homes: ultralight"),
       zone("Shops", "shops"),
       zone("Works", "works"),
       one("Farm", "farm"),
