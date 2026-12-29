@@ -114,10 +114,15 @@ if (node.argv[1]?.endsWith("size.ts")) {
   for (const text of sizes.split(",")) {
     const [width, height] = text.split("x").map(Number) as [number, number];
     const city = wide({ width: Math.min(width, played), height: Math.min(height, played) });
+    const isCopied = width > played || height > played;
+    // In a map of copies the roads of most of them don't leave the map, so they have to live without jobs from beyond it.
+    const none = { dirt: 0, unpainted: 0, road: 0, avenue: 0, highway: 0 };
+    if (isCopied)
+      act(city, { do: "rules", changes: { ...city.rules, roads: { jobsBeyond: none } } });
     // A big city does in 8 weeks what a small one does in each.
     const [grown, measured] = [Number(weeks.split("=")[1]), 24];
     for (let week = 0; week < grown; week++) step(city);
-    const full = width > played || height > played ? mirrored(city, { width, height }) : city;
+    const full = isCopied ? mirrored(city, { width, height }) : city;
     measure(text, full, measured);
   }
 }
