@@ -37,8 +37,9 @@ test("homes without a Shop in reach stand out from other homes and from land wit
   // Empty Shops lots that lack shoppers say where they are, and no other lot does.
   const said = [...city.use.keys()]
     .filter((i) => city.use[i] === 3 && !city.level[i])
-    .map((i) => explain(city, i).lot!.needs)
-    .filter((needs) => needs.includes("shop"));
+    .map((i) => explain(city, i).lot!)
+    .filter(({ next }) => next.find(({ ok }) => !ok)?.need === "shoppers")
+    .map(({ needs }) => needs);
   expect(said.length).toBeGreaterThan(0);
   for (const needs of said)
     expect(needs).toMatch(/\. Most people without a Shop in reach live around (8\d|90), 8[12]$/);
