@@ -5,6 +5,7 @@ import {
   type At,
   type City,
   explain,
+  HEIGHT,
   newCity,
   quote,
   report,
@@ -151,11 +152,34 @@ test("a small station is enough for a town, and in a big city it thins more than
   for (const kind of ["police", "fire"] as const) {
     expect(share(3, `${kind}1`)).toBe(1);
     expect(share(24, `${kind}1`)).toBeLessThan(0.5);
-    const [small, large] = [RULES.buildings[`${kind}1`], RULES.buildings[`${kind}3`]];
-    expect(small.upkeep).toBeLessThan(large.upkeep);
-    expect(RULES.cover[`${kind}3`].serves / large.upkeep).toBeGreaterThan(
-      RULES.cover[`${kind}1`].serves / small.upkeep,
+    expect(share(24, `${kind}3`)).toBeGreaterThan(2 * share(24, `${kind}1`));
+  }
+  // Tall buildings go without a small one, and not without a large one.
+  expect(share(24, "fire1")).toBeLessThan(RULES.growth.fireCover);
+  expect(share(24, "fire3")).toBeGreaterThan(RULES.growth.fireCover);
+});
+test("police and fire stations are 1, 2 and 3 tiles a side, and a larger one reaches farther and is cheaper for each person", () => {
+  const { buildings, cover } = RULES;
+  for (const kind of ["police", "fire"] as const) {
+    const all = ([1, 2, 3] as const).map((n) => ({
+      ...buildings[`${kind}${n}`],
+      ...cover[`${kind}${n}`],
+    }));
+    expect(all.map(({ size }) => size)).toEqual([1, 2, 3]);
+    // Both kinds work alike.
+    expect(all.map(({ reach }) => reach)).toEqual(
+      ([1, 2, 3] as const).map((n) => cover[`police${n}`].reach),
     );
+    // Most of a big city: a large one in the middle of the map reaches both its long sides.
+    expect(all[2]!.reach).toBeGreaterThan(HEIGHT / 2);
+    for (const n of [1, 2]) {
+      const [smaller, larger] = [all[n - 1]!, all[n]!];
+      expect(larger.reach).toBeGreaterThan(smaller.reach);
+      expect(larger.price).toBeGreaterThan(smaller.price);
+      expect(larger.upkeep).toBeGreaterThan(smaller.upkeep);
+      expect(larger.upkeep / larger.serves).toBeLessThan(smaller.upkeep / smaller.serves);
+      expect(larger.price / larger.serves).toBeLessThan(smaller.price / smaller.serves);
+    }
   }
 });
 
