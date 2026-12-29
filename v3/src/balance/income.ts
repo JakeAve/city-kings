@@ -13,7 +13,7 @@ export const income = {
     parts: { utilities: 0.5, crime: 0.25, jobs: 0.125, pollution: 0.0625, parks: 0.0625 },
     from: {
       /** Points, see `outage`. */
-      utilities: [0, 24],
+      utilities: [0, 48],
       crime: [40, 100],
       /** The part of the people without a job. */
       jobs: [0.1, 0.5],
@@ -22,7 +22,7 @@ export const income = {
       /** Points of land value from parks and water. It counts for less of them. */
       parks: [8, 0],
     },
-    at: 0.35,
+    at: 0.25,
     margin: 0.1,
   },
   /** Points a home gets for a week without power or water, and loses for a week with them. So now and then counts too. */
