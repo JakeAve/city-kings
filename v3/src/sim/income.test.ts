@@ -49,3 +49,27 @@ test("a town with all it needs has no low incomes, a long power cut brings them,
   weeks(city, 40);
   expect(low(city)).toBeLessThan(0.1);
 });
+
+/** The part of the homes outside of town with high incomes. */
+function estate(density: "ultralight" | "light", isSafe = true) {
+  const city = town();
+  for (const action of [
+    // Jobs beyond the map.
+    { do: "road", kind: "road", from: [0, 40], to: [10, 40] },
+    { do: "road", kind: "road", from: [67, 40], to: [67, 70] },
+    { do: "zone", use: "homes", density, from: [64, 54], to: [70, 70] },
+    ...(isSafe ? [{ do: "build", type: "police2", at: [68, 51] }] : []),
+  ] as Parameters<typeof act>[1][])
+    expect(act(city, action).why ?? "").toBe("");
+  weeks(city, 60);
+  const homes = [...city.use.keys()].filter(
+    (i) => city.use[i] === Use.Homes && city.level[i] && i >= 54 * city.width,
+  );
+  expect(homes.length).toBeGreaterThan(50);
+  return homes.filter((i) => city.income[i] === 3).length / homes.length;
+}
+test("a safe estate outside of town is for high incomes, and neither light land nor crime is", () => {
+  expect(estate("ultralight")).toBeGreaterThan(0.6);
+  expect(estate("light")).toBeLessThan(0.3);
+  expect(estate("ultralight", false)).toBeLessThan(0.3);
+});

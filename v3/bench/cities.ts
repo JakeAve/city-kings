@@ -147,11 +147,10 @@ function houses(p: Pen, mixed: "nothing" | "shops" | "shops and works") {
   p.bus(3, 47, 115, 47);
 }
 function suburb(p: Pen, mixed: "nothing" | "shops and works") {
+  // Only the bus on the avenue: with one on every third street few people ride, and the town loses money.
   houses(p, mixed);
-  for (const y of [19, 40, 61]) p.bus(3, y, 73, y);
-  for (const x of [17, 38, 59]) p.bus(x, 12, x, 75);
 }
-/** The suburb with corner shops, fewer buses, and three roads to jobs beyond the map. */
+/** The suburb with corner shops, two more buses, and three roads to jobs beyond the map. */
 function commuter(p: Pen) {
   houses(p, "shops");
   for (const x of [17, 59]) p.bus(x, 12, x, 75);
@@ -772,7 +771,7 @@ export const CITIES: readonly Plan[] = [
   { id: "crossing-none", name: "... no crossing", draw: (p) => crossing(p, "none"), fails: true },
   { id: "crossing-ferry", name: "... ferries", draw: (p) => crossing(p, "ferry"), fails: true },
   { id: "crossing-bridge", name: "... bridge", draw: (p) => crossing(p, "bridge"), fails: true },
-  { id: "suburb", name: "Suburb of only houses", draw: (p) => suburb(p, "nothing"), fails: true },
+  { id: "suburb", name: "Suburb of only houses", draw: (p) => suburb(p, "nothing") },
   { id: "garden", name: "Garden town", draw: garden },
   { id: "villages", name: "Villages on a railway", draw: villages },
   { id: "river", name: "River town", draw: river },
