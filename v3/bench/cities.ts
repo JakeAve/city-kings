@@ -140,9 +140,9 @@ function houses(p: Pen, mixed: "nothing" | "shops" | "shops and works") {
     [53, 63],
   ] as const) {
     p.put("police1", x + 7, y - 7);
-    p.put("fire1", x + 10, y - 7);
   }
-  p.put("fire2", 103, 41);
+  p.put("fire2", 38, 43);
+  p.put("fire1", 103, 41);
   p.put("police2", 96, 41);
   p.bus(3, 47, 115, 47);
 }
@@ -271,9 +271,7 @@ function everyday(p: Pen) {
   p.put("fire2", 45, 29);
   p.put("police2", 63, 50);
   p.put("fire2", 66, 50);
-  p.put("fire1", 70, 22);
   p.put("police1", 73, 22);
-  p.put("fire1", 42, 57);
   for (const y of [21, 35, 49, 63]) p.bus(34, y, 83, y);
   for (const x of [41, 55, 69]) p.bus(x, 14, x, 70);
 }
@@ -317,8 +315,7 @@ function harbor(p: Pen) {
       p.put("police2", x, y);
       p.put("fire2", x + 3, y);
     }
-  put(p, { fire2: inRow([40, 97], 64), police2: inRow([40, 97], 36) });
-  put(p, { fire2: inRow([43, 90], 36) });
+  put(p, { police2: inRow([40, 97], 36) });
   for (const y of [21, 49, 70]) p.ferry(54, y, 60, y);
   for (const y of [35, 56]) p.bus(4, y, 110, y);
   for (const y of [21, 49]) {
@@ -378,10 +375,9 @@ function metro(p: Pen) {
     [51, 37],
   ] as const) {
     p.put("police3", x, y);
-    p.put("fire3", x, y + 7);
   }
+  put(p, { fire3: inRow([30, 85], 47) });
   p.put("police2", 100, 37);
-  p.put("fire2", 100, 44);
   for (const y of [22, 64]) p.bus(8, y, 113, y);
   for (const x of [29, 85]) p.bus(x, 1, x, 92);
 }
@@ -450,8 +446,8 @@ function island(p: Pen) {
     [8, 58],
   ] as const) {
     p.put("police3", x, y);
-    p.put("fire3", x, y + 7);
   }
+  put(p, { fire3: inRow([35, 85], 47) });
 }
 
 /** Four islands 11 to 16 tiles apart, with long bridges and ferries. */
@@ -556,9 +552,8 @@ function crossing(p: Pen, how: "none" | "ferry" | "bridge" | "both") {
     pump: [...inRow([41, 50], 37), [48, 56]],
     stadium1: [[84, 65]],
     police2: [[47, 20]],
-    fire2: [[61, 20]],
     police1: [[47, 63]],
-    fire1: [[61, 63]],
+    fire1: [...inRow([46, 67], 20), [61, 63]],
   });
 }
 
@@ -618,10 +613,7 @@ function garden(p: Pen) {
       [38, 28],
       [74, 50],
     ],
-    fire2: [
-      [41, 28],
-      [77, 50],
-    ],
+    fire2: [[58, 36]],
   });
   for (const y of [26, 54]) p.bus(23, y, 93, y);
 }
@@ -649,9 +641,8 @@ function compact(p: Pen) {
   p.put("nuclear", 91, 45);
   put(p, { pump: inRow([34, 38, 42, 46], 11) });
   p.put("police3", 42, 30);
-  p.put("fire3", 46, 30);
   p.put("police3", 70, 58);
-  p.put("fire3", 74, 58);
+  p.put("fire3", 60, 45);
   p.put("stadium2", 91, 38);
 }
 
@@ -693,13 +684,7 @@ function downtown(p: Pen) {
       [80, 66],
       [54, 40],
     ],
-    fire2: [
-      [44, 24],
-      [84, 24],
-      [44, 66],
-      [84, 66],
-      [66, 50],
-    ],
+    fire3: [[66, 50]],
   });
 }
 
