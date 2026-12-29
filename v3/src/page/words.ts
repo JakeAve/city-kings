@@ -3,6 +3,7 @@ import {
   type Explain,
   heldBack,
   MINUTE,
+  type Quote,
   type Riders,
   SIZE,
   toolOf,
@@ -148,6 +149,28 @@ export function fareWords({ now, later, fares, net }: Riders): string {
           : `About ${number(change)} more people ride, besides the ${number(now)} now`;
   return `${people}. Fares then bring ${dollars(fares)} a month, and the city has ${signed(net)}`;
 }
+/** What an action would cost or do, or why it is not allowed. */
+export const costs = ({
+  ok,
+  price,
+  upkeep,
+  why,
+  fits,
+  net,
+  serves,
+  riders,
+  asks,
+  undoes,
+}: Quote) => {
+  if (ok && riders) return fareWords(riders);
+  if (ok && net !== undefined)
+    return `The city then has ${signed(net)} a month, before anybody moves`;
+  const now = price < 0 ? `${dollars(-price)} back` : `${dollars(price)} now`;
+  const main = ok || asks ? `${now}, ${signed(upkeep)} upkeep a month` : why;
+  const near =
+    serves && `In reach of ${number(serves.people)} people and ${number(serves.jobs)} jobs`;
+  return [undoes && undoWords(undoes), main, fits, near].filter(Boolean).join(". ");
+};
 /** What undo takes back, and what goes with it. */
 export function undoWords({ action, weeks, lots, people, owed }: Undoes): string {
   const [from, to] = endsOf(action) ?? [];

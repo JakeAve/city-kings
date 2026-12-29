@@ -12,6 +12,9 @@
     "fix": "vp check --fix",
     "test": "vp test"
   },
+  "dependencies": {
+    "@fontsource-variable/lexend": "^5.3.1"
+  },
   "devDependencies": {
     "@sveltejs/ts-content-mapper": "^0.2.2",
     "@sveltejs/vite-plugin-svelte": "^7.4.0",
