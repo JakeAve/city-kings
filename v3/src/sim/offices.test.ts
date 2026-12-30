@@ -1,5 +1,6 @@
 import { expect, test } from "vite-plus/test";
 import { QUICK } from "../../bench/quick";
+import { RULES } from "../balance";
 import {
   act,
   type City,
@@ -78,6 +79,26 @@ test("a city without people of high or middle income has no work for offices", (
   grow(city, 60);
   expect(report(city).filled.offices).toBe(0);
   expect(explain(city, tileAt(56, 39)).lot!.needs).toContain("people of high or middle income");
+});
+
+test("offices that open together on a new street keep to the limit too", () => {
+  const officeWorkers = { middle: 0.02, high: 0.02 };
+  const city = town();
+  act(city, { do: "rules", changes: { ...QUICK, growth: { ...QUICK.growth, officeWorkers } } });
+  act(city, { do: "road", kind: "road", from: [10, 60], to: [80, 60] });
+  act(city, { do: "road", kind: "road", from: [10, 40], to: [10, 60] });
+  act(city, { do: "zone", use: "offices", density: "medium", from: [12, 58], to: [69, 62] });
+  let most = 0;
+  for (let week = 0; week < 60; week++) {
+    step(city);
+    const jobs = [...city.use.keys()].reduce(
+      (sum, i) => sum + (city.office[i] ? RULES.land.holds.shops[city.level[i]!]! : 0),
+      0,
+    );
+    most = Math.max(most, jobs - report(city).people * 0.02);
+  }
+  expect(report(city).filled.offices).toBeGreaterThan(0);
+  expect(most).toBeLessThan(6);
 });
 
 test("offices close a few at a time when the people for them leave", () => {

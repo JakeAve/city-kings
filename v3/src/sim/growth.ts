@@ -461,6 +461,11 @@ export function grow(city: City, rules: Rules, layout: Layout, life: Life, due?:
       const part = come[doorOf(i)]!;
       // Where a few come to each of many, one of them may still do well.
       if (part < rules.growth.workersGrow && roll(city) >= part ** 2) continue;
+      if (city.office[i]) {
+        // Each was looked at without the others.
+        if (totals.offices + moreAt(i) > totals.officeWorkers) continue;
+        totals.offices += moreAt(i);
+      }
       change(i, levelUp(city, rules, i));
     }
   }
