@@ -6,13 +6,14 @@ import {
   type At,
   type BuildingType,
   HEIGHT,
+  type LotUse,
   type Report,
   ROAD_KINDS,
   WIDTH,
 } from "../src/sim";
 import { PLOTS, type Thing } from "../bench/pen";
 import type { Seat } from "./game";
-import type { Habits, LotUse } from "./habits";
+import type { Habits } from "./habits";
 
 /** Streets are this far apart, and the grid starts this far from the edge, so no street runs along it. */
 const [BLOCK, EDGE] = [7, 4];
@@ -53,6 +54,9 @@ const MOST_PROJECTS = 12;
 const WHEN_STUCK = 3;
 /** A town smaller than this is left to settle, whatever its numbers say. */
 const SETTLED = 1_000;
+
+/** It looks at the land of this many free blocks before it marks one for offices. */
+const LOOKS = 12;
 
 type Use = LotUse | "service";
 interface Block {
@@ -108,7 +112,7 @@ export function robot(seat: Seat, habits: Habits): (now: Report) => Outcome {
   let isSaving = false;
   /** The last search for a place by the water found none. */
   let noShore = false;
-  const holds = { homes: 0, shops: 0, works: 0 };
+  const holds = { homes: 0, shops: 0, offices: 0, works: 0 };
   let taxStep = 0;
   let month = 0;
   let [bestPeople, bestMonth] = [0, 0];
@@ -235,7 +239,7 @@ export function robot(seat: Seat, habits: Habits): (now: Report) => Outcome {
   };
   const top = (use: LotUse) => {
     const { land } = rules;
-    return land.holds[use][land[habits.density[use]].top]!;
+    return land.holds[use === "offices" ? "shops" : use][land[habits.density[use]].top]!;
   };
   function actionsFor(block: Block, use: Use): Action[] {
     if (use === "service") return [];
@@ -525,12 +529,44 @@ export function robot(seat: Seat, habits: Habits): (now: Report) => Outcome {
 
   function nextUse(now: Report): LotUse {
     const { mix } = habits;
-    const least = (uses: LotUse[]) =>
-      uses.reduce((a, b) => (holds[b] / mix[b] < holds[a] / mix[a] ? b : a));
-    if (now.people > SETTLED && now.jobless > TOO_JOBLESS) return least(["shops", "works"]);
-    return least(["homes", "shops", "works"]);
+    const works = holds.works + holds.offices;
+    const has = { ...holds, works };
+    const least = (uses: (keyof typeof mix)[]) =>
+      uses.reduce((a, b) => (has[b] / mix[b] < has[a] / mix[a] ? b : a));
+    const isJobless = now.people > SETTLED && now.jobless > TOO_JOBLESS;
+    const use = least(isJobless ? ["shops", "works"] : ["homes", "shops", "works"]);
+    // More offices only while people fill those it has: the city has work in them for few of its people.
+    const wantsOffices =
+      use === "works" &&
+      now.people > SETTLED &&
+      holds.offices < works * habits.offices &&
+      now.filled.offices >= holds.offices * FULL;
+    return wantsOffices ? "offices" : use;
   }
   const goalFor = (use: LotUse) => (use === "works" ? worksMiddle : middle);
+  /** The free block near the middle with the best land, if an office would open there. */
+  function officeBlock(): Block | null {
+    // Free land has no value yet, so it goes by the lots next to it, without the points that only homes get.
+    const valueOf = (block: Block) => {
+      const next = [...used.keys()].filter((b) => apart(b, block) === 1);
+      const values = next.flatMap((b) => {
+        const { lot } = seat.explain(...interior(b).from);
+        if (!lot) return [];
+        const { quiet, commute, shopping } = lot.valueParts;
+        return [lot.landValue - quiet - commute - shopping];
+      });
+      return values.reduce((sum, n) => sum + n, 0) / Math.max(1, values.length);
+    };
+    const { needs, officeLand } = rules.growth;
+    const least = needs.offices[1]! - officeLand[habits.density.offices];
+    const [best] = good
+      .filter((b) => !used.has(b))
+      .sort((a, b) => apart(a, middle) - apart(b, middle))
+      .slice(0, LOOKS)
+      .map((block) => ({ block, value: valueOf(block) }))
+      .sort((a, b) => b.value - a.value);
+    return best && best.value >= least ? best.block : null;
+  }
 
   function begin() {
     act({ do: "taxes", rates: habits.taxes });
@@ -558,8 +594,10 @@ export function robot(seat: Seat, habits: Habits): (now: Report) => Outcome {
     if (isSaving) outcome = "no money";
     for (let n = 0; month && !isSaving && n < MOST_PROJECTS; n++) {
       if (now.people < holds.homes * FULL && !(isStuck && n < WHEN_STUCK)) break;
-      const use = nextUse(now);
-      if (!take(use, goalFor(use))) {
+      const wanted = nextUse(now);
+      const office = wanted === "offices" ? officeBlock() : null;
+      const use = wanted === "offices" && !office ? "works" : wanted;
+      if (!take(use, office ?? goalFor(use))) {
         if (!n) outcome = isShort ? "no money" : "no room";
         break;
       }

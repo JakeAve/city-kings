@@ -100,7 +100,9 @@ table((all) => ({
   "in year": when(all.map((l) => l.poorest.month)),
 }));
 
-console.log("What it did in a month, % of months. And the last year: $ a month, and incomes in %.");
+console.log(
+  "What it did in a month, % of months. And the last year: $ a month, incomes in %, and where people work in %.",
+);
 table((all) => {
   const share = (parts: Record<string, number>[], key: string) =>
     Math.round(mean(parts.map((each) => (100 * each[key]!) / Math.max(1, sum(each)))));
@@ -113,6 +115,14 @@ table((all) => {
     costs: shortest(mean(all.map((l) => sum(l.budget.costs)))),
     net: shortest(mean(all.map((l) => l.budget.net))),
     "low/middle/high": ["low", "middle", "high"].map((who) => share(incomes, who)).join("/"),
+    "retail/office/works": ["shops", "offices", "works"]
+      .map((kind) =>
+        share(
+          all.map((l) => l.filled),
+          kind,
+        ),
+      )
+      .join("/"),
     jobless: `${Math.round(100 * mean(all.map((l) => l.years[years]!.jobless)))}%`,
   };
 });
