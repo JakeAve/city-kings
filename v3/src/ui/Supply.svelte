@@ -21,7 +21,9 @@
     value={used}
     aria-label="{words(kind)} used"
   ></progress>
-  {#if without}<p class="problem">{number(without)} lots without {kind}</p>{/if}
+  {#if without}
+    <p class="problem">{number(without)} {without === 1 ? "lot" : "lots"} without {kind}</p>
+  {/if}
 </div>
 
 <style>
