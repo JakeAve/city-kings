@@ -7,6 +7,8 @@ import type { IconName } from "./icons";
 export interface Kind {
   name: string;
   tools: string[];
+  /** The size of the first tool. Light and small are 0, so ultralight is -1. */
+  from: number;
 }
 export interface Group {
   id: IconName;
@@ -15,14 +17,17 @@ export interface Group {
   kinds: Kind[];
 }
 
-const one = (name: string, tool: string): Kind => ({ name, tools: [tool] });
-const zone = (name: string, use: string): Kind => ({
+const one = (name: string, tool: string): Kind => ({ name, tools: [tool], from: 0 });
+const DENSITIES = ["light", "medium", "heavy"];
+const zone = (name: string, use: string, densities = DENSITIES): Kind => ({
   name,
-  tools: ["light", "medium", "heavy"].map((density) => `${use}: ${density}`),
+  tools: densities.map((density) => `${use}: ${density}`),
+  from: -densities.indexOf("light") || 0,
 });
 const sized = (name: string, type: string): Kind => ({
   name,
   tools: [1, 2, 3].map((size) => `build: ${type}${size}`),
+  from: 0,
 });
 
 export const GROUPS: Group[] = [
@@ -43,8 +48,7 @@ export const GROUPS: Group[] = [
     name: "Zones",
     how: "Drag a box to mark land. The price is for each tile.",
     kinds: [
-      zone("Homes", "homes"),
-      one("Homes, ultralight", "homes: ultralight"),
+      zone("Homes", "homes", ["ultralight", ...DENSITIES]),
       zone("Shops", "shops"),
       zone("Works", "works"),
       one("Farm", "farm"),
@@ -114,13 +118,13 @@ export const GROUPS: Group[] = [
   },
 ];
 
-const SIZES = ["light", "medium", "heavy"];
 const STATIONS = ["small", "medium", "large"];
 
 /** What the player calls a tool: "Road", "Homes, light" or "Police, small". */
 export function labelOf({ name, tools }: Kind, size: number): string {
   if (tools.length === 1) return name;
-  return `${name}, ${(tools[0]!.startsWith("build:") ? STATIONS : SIZES)[size]}`;
+  const tool = tools[size]!;
+  return `${name}, ${tool.startsWith("build:") ? STATIONS[size] : tool.split(": ")[1]}`;
 }
 const LABELS: Record<string, string> = Object.fromEntries(
   GROUPS.flatMap(({ kinds }) =>
