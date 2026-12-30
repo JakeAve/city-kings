@@ -4,6 +4,7 @@
   import { costs, dollars } from "../page/words";
   import { type Group, GROUPS, type Kind, labelOf, priceOf, toolNamed } from "./catalog";
   import Icon from "./Icon.svelte";
+  import Supply from "./Supply.svelte";
 
   let {
     game,
@@ -92,6 +93,10 @@
       </ul>
       <p class="muted">Prices in red cost more than the city has.</p>
     {:else}
+      {#if group.id === "utilities"}
+        <Supply {game} kind="power" />
+        <Supply {game} kind="water" />
+      {/if}
       <div class="row chips">
         {#each group.kinds as each, i (each.name)}
           <button

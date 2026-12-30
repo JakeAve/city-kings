@@ -19,6 +19,7 @@
   import type { Game } from "../page/game.svelte";
   import { LEGENDS, number, reasonWords, words } from "../page/words";
   import Icon from "./Icon.svelte";
+  import Supply from "./Supply.svelte";
 
   let {
     game,
@@ -81,6 +82,9 @@
     </ul>
     <button class="button" onclick={() => (isStops = false)}>Back to filters</button>
   {:else}
+    {#if layer === "power" || layer === "water"}
+      <Supply {game} kind={layer} />
+    {/if}
     {#if heat}
       <div>
         <div class="ramp"></div>
