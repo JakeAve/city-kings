@@ -19,7 +19,7 @@ It was made for version 1, so where it shows a flat map or a fixed header, this 
 - Every value comes from `v2/src/styles/tokens.css`. Add a token there before using a new color or size.
 - Lexend is bundled (`@fontsource-variable/lexend`). No font or asset may load from the network.
 - Headings are bold uppercase (`base.css` does it). Numbers that change use `font-variant-numeric: tabular-nums`.
-- Plain words for the player. Zones are Homes, Shops and Works. No SimCity or DraftKings names, art or wording.
+- Plain words for the player. Zones are Homes, Shops and Works, and in version 3 Homes, Retail, Office and Works (a Shop is what stands on Retail land). No SimCity or DraftKings names, art or wording.
 
 ## Parts
 

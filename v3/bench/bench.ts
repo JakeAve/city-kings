@@ -7,7 +7,7 @@ const HELP = `Grows every kind of city on the real rules and prints how each one
   ... against=origin/main                          compares your files with a commit (its result is made once, then kept)
   ... save=now.json, and later against=now.json    the same with a file
   ... city=my-city.city3                           a city saved from the page. It keeps its own taxes
-  ... density=light, taxes=7/9/13/9/9              the same cities on other land, or with taxes for low/middle/high/Shops/Works
+  ... density=light, taxes=7/9/13/9/9/9              the same cities on other land, or with taxes for low/middle/high/Retail/Office/Works
   ... counting=alike counting.from=0/0/1e9         do two ways of counting agree? How far each number is off, beside other dice
   ... show=riders.train,heldBack.jobs              more numbers of report()`;
 
@@ -73,14 +73,14 @@ function read(args: readonly string[]) {
   if (density && !DENSITIES.includes(density as Density))
     throw new Error(`density is one of ${DENSITIES.join(", ")}`);
   const rates = taxes?.split("/").map(Number);
-  if (rates && (rates.length !== 5 || !rates.every((n) => n >= 0 && n <= RULES.money.mostTax)))
-    throw new Error("taxes has five numbers, such as 7/9/13/9/9");
+  if (rates && (rates.length !== 6 || !rates.every((n) => n >= 0 && n <= RULES.money.mostTax)))
+    throw new Error("taxes has six numbers, such as 7/9/13/9/9/9");
   if (options.counting && options.counting !== "alike") throw new Error("Write counting=alike");
-  const [low, middle, high, shops, works] = rates ?? [];
+  const [low, middle, high, shops, offices, works] = rates ?? [];
   const choices = {
     ...(density && { density: density as Density }),
     ...(options.counting && { traffic: true }),
-    ...(rates && { taxes: { low, middle, high, shops, works } as Taxes }),
+    ...(rates && { taxes: { low, middle, high, shops, offices, works } as Taxes }),
   };
   return { options, choices, cities, seeds, tries: tries.filter((one) => Object.keys(one).length) };
 }

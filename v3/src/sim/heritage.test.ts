@@ -106,7 +106,7 @@ test("no tool changes a heritage site, also when it is empty", () => {
   expect(act(city, mark(false)).ok).toBe(true);
   expect(report(city).heritage).toEqual([]);
   expect(act(city, { do: "clear", what: "surface", from: FROM, to: TO }).ok).toBe(true);
-  expect(act(city, mark(true)).why).toContain("no homes, Shops or Works");
+  expect(act(city, mark(true)).why).toContain("no homes, Shops, offices or Works");
 });
 
 test("a mark can be undone later, and undoing its end brings a building back to the size it kept", () => {

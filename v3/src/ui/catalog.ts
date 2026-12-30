@@ -49,7 +49,8 @@ export const GROUPS: Group[] = [
     how: "Drag a box to mark land. The price is for each tile.",
     kinds: [
       zone("Homes", "homes", ["ultralight", ...DENSITIES]),
-      zone("Shops", "shops"),
+      zone("Retail", "shops"),
+      zone("Office", "offices"),
       zone("Works", "works"),
       one("Farm", "farm"),
     ],
@@ -151,6 +152,7 @@ export function priceOf(rules: Rules, tool: string): { price: number; upkeep: nu
     }
     case "homes":
     case "shops":
+    case "offices":
     case "works":
       return cost(land[which as "light"].price);
     case "track": {

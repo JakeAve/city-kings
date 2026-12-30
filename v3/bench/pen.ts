@@ -24,7 +24,7 @@ import {
   yOf,
 } from "../src/sim/index";
 
-export type Lot = "homes" | "shops" | "works" | "farm" | "park" | "airport" | "seaport";
+export type Lot = "homes" | "shops" | "offices" | "works" | "farm" | "park" | "airport" | "seaport";
 /** What `put` finds a place for: a building, or square land for one runway or one pier. */
 export type Thing = BuildingType | "runway" | "pier";
 export const PLOTS = {
@@ -36,6 +36,7 @@ export type LotKind = readonly [Lot, Density?] | null;
 const USES = {
   homes: Use.Homes,
   shops: Use.Shops,
+  offices: Use.Shops,
   works: Use.Works,
   farm: Use.Farm,
   park: Use.Park,
@@ -58,6 +59,10 @@ export const spread = (from: number, to: number, gap: number) =>
 export class Pen {
   readonly use = new Uint8Array(SIZE);
   readonly kind = new Uint8Array(SIZE);
+  /** 1 on Office land. */
+  readonly office = new Uint8Array(SIZE);
+  /** Every second row of blocks with Shops gets offices instead. */
+  offices = false;
   readonly wet = new Uint8Array(SIZE);
   /** Water that was there before anybody dug or filled. */
   readonly nature = new Uint8Array(SIZE);
@@ -103,6 +108,7 @@ export class Pen {
         const i = tileAt(x, y);
         if (!isIn(x, y) || this.wet[i] || this.use[i] || this.rails.has(i)) continue;
         this.use[i] = USES[lot];
+        this.office[i] = lot === "offices" ? 1 : 0;
         this.kind[i] = density ? DENSITIES.indexOf(density) + 1 : 0;
       }
   }
@@ -126,7 +132,8 @@ export class Pen {
         const [c, r] = [Math.floor((x - x0) / BLOCK), Math.floor((y - y0) / BLOCK)];
         const [a, b] = [x - x0 - c * BLOCK - 1, y - y0 - r * BLOCK - 1];
         const what = a >= 0 && b >= 0 ? lot(c, r, a, b) : null;
-        if (what) this.zone(x, y, x, y, what[0], what[1]);
+        const isOffice = this.offices && what?.[0] === "shops" && r % 2;
+        if (what) this.zone(x, y, x, y, isOffice ? "offices" : what[0], what[1]);
       }
   }
 
@@ -213,11 +220,18 @@ export class Pen {
     const land: Action[] = [];
     for (let i = 0; i < SIZE;) {
       const [use, kind, wet, from] = [this.use[i]!, this.kind[i]!, this.wet[i]!, i];
-      while (++i % WIDTH && this.use[i] === use && this.kind[i] === kind && this.wet[i] === wet);
+      const office = this.office[i]!;
+      while (
+        ++i % WIDTH &&
+        this.use[i] === use &&
+        this.kind[i] === kind &&
+        this.wet[i] === wet &&
+        this.office[i] === office
+      );
       const line = { from: atOf(from), to: atOf(i - 1) };
       if (use === Use.Road && !wet) land.push({ do: "road", kind: ROAD_KINDS[kind - 1]!, ...line });
-      const lot = LOTS.find((each) => USES[each] === use);
-      if (lot && lot !== "homes" && lot !== "shops" && lot !== "works")
+      const lot = office && use === Use.Shops ? "offices" : LOTS.find((each) => USES[each] === use);
+      if (lot && lot !== "homes" && lot !== "shops" && lot !== "offices" && lot !== "works")
         land.push({ do: lot, ...line });
       else if (lot) land.push({ do: "zone", use: lot, density: DENSITIES[kind - 1]!, ...line });
     }

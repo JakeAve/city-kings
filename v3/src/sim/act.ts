@@ -5,13 +5,14 @@ import {
   type Business,
   type City,
   type Density,
+  type LotUse,
   type RoadKind,
   type Taxes,
   tileAt,
   type TrackKind,
 } from "./city";
 import { planReshape } from "./ground";
-import { type ClearWhat, type LotUse, planBuilding, planClear, planLots } from "./land";
+import { type ClearWhat, planBuilding, planClear, planLots } from "./land";
 import { planHeritage } from "./heritage";
 import { type Serves, servesOf } from "./lines";
 import { netIf } from "./money";

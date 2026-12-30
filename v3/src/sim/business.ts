@@ -42,7 +42,7 @@ export interface Trade {
 export interface Businesses {
   trade: Record<Business, Trade>;
   /** What they add to homes, Shops and Works: 0.1 is 10%. */
-  boost: { homes: number; shops: number; works: number };
+  boost: { homes: number; shops: number; offices: number; works: number };
   /** On Shops: shoppers for each job who came by plane, to a stadium nearby, or from elsewhere to something nearby. */
   visitors: Float32Array;
   fromElsewhere: Visitors;
@@ -166,14 +166,14 @@ export function runBusinesses(
       high * flights.high,
     pier: Math.max(0, works - shops * soldHome),
   };
-  const boost = { homes: 0, shops: 0, works: 0 };
+  const boost = { homes: 0, shops: 0, offices: 0, works: 0 };
   const trade = {} as Businesses["trade"];
   for (const kind of KINDS) {
     const can = venues.reduce((sum, each) => sum + (each.business === kind ? each.serves : 0), 0);
     const served = Math.min(can, wants[kind] * (1 - city.prices[kind]));
     trade[kind] = { can, wants: wants[kind], served };
     const share = wants[kind] ? served / wants[kind] : 0;
-    for (const use of ["homes", "shops", "works"] as const)
+    for (const use of ["homes", "shops", "offices", "works"] as const)
       boost[use] += rules.business[kind].boost[use] * share;
   }
   const flownIn = traffic.shopJobs ? trade.runway.served / traffic.shopJobs : 0;

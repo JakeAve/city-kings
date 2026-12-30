@@ -44,7 +44,7 @@ export type BuildingType =
   | ("police1" | "police2" | "police3" | "fire1" | "fire2" | "fire3")
   | ("stadium1" | "stadium2" | "stadium3");
 export type Business = "stadium" | "runway" | "pier";
-export type Taxes = Record<Income | "shops" | "works", number>;
+export type Taxes = Record<Income | "shops" | "offices" | "works", number>;
 
 export const Ground = {
   Land: 0,
@@ -138,7 +138,7 @@ export interface City {
   hardship: Uint8Array;
   /** Points for weeks without power or water: see `outage` in the rules. */
   outage: Uint8Array;
-  /** 1 where an open lot on Shops land is an office. An empty lot has no kind until it opens: see `growth.ts`. */
+  /** 1 on Office land, where `use` is `Shops` too. Zoning sets it, so an empty lot has it as well. */
   office: Uint8Array;
   value: Float32Array;
   track: Uint8Array;
@@ -158,6 +158,15 @@ export const tileAt = (x: number, y: number) => y * WIDTH + x;
 export const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < WIDTH && y < HEIGHT;
 export const isWater = (city: City, i: number) => city.ground[i] === Ground.Water;
 export const roadKind = (city: City, i: number) => ROAD_KINDS[city.kind[i]! - 1]!;
+export type LotUse = "homes" | "shops" | "offices" | "works";
+const LOT_USES: Record<number, LotUse | undefined> = {
+  [Use.Homes]: "homes",
+  [Use.Shops]: "shops",
+  [Use.Works]: "works",
+};
+/** What a lot is zoned for. Only for homes, Shops, offices and Works. */
+export const lotUse = (city: City, i: number): LotUse =>
+  city.office[i] ? "offices" : LOT_USES[city.use[i]!]!;
 export const density = (city: City, i: number) => DENSITIES[city.kind[i]! - 1]!;
 export const incomeOf = (city: City, i: number): Income => INCOMES[(city.income[i] || 2) - 1]!;
 /** Calls `visit` for each tile that touches this one by a side. */

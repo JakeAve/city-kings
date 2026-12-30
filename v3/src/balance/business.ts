@@ -2,9 +2,9 @@
 export const business = {
   /** The part of `most` a new city asks. */
   price: 0.25,
-  stadium: { most: 35, boost: { homes: 0.15, shops: 0.05, works: 0 } },
-  runway: { most: 320, boost: { homes: 0, shops: 0.15, works: 0.04 } },
-  pier: { most: 60, boost: { homes: 0, shops: 0.05, works: 0.2 } },
+  stadium: { most: 35, boost: { homes: 0.15, shops: 0.05, offices: 0.05, works: 0 } },
+  runway: { most: 320, boost: { homes: 0, shops: 0.15, offices: 0.15, works: 0.04 } },
+  pier: { most: 60, boost: { homes: 0, shops: 0.05, offices: 0.05, works: 0.2 } },
   sizes: {
     stadium1: { jobs: 60, serves: 10_000 },
     stadium2: { jobs: 150, serves: 25_000 },

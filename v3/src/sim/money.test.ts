@@ -199,7 +199,7 @@ test("a stadium, airport and seaport have their own books, and the tax of their 
     brings.stadium + brings.runway + brings.pier,
   );
   expect(sum(all.map((each) => each.upkeep))).toBeCloseTo(costs.businesses);
-  const boost = { homes: 0, shops: 0, works: 0 };
+  const boost = { homes: 0, shops: 0, offices: 0, works: 0 };
   const without = { ...life, businesses: { ...life.businesses, boost } };
   const lost = budgetOf(city, rules, layout, life).net - budgetOf(city, rules, layout, without).net;
   expect(lost).toBeGreaterThan(0);

@@ -30,7 +30,7 @@ export function newCity({ name, seed, map, size = MAP, funds, rules = {} }: NewC
     monthSoFar: 0,
     lastMonth: null,
     rules: structuredClone(rules),
-    taxes: { low: 0, middle: 0, high: 0, shops: 0, works: 0 },
+    taxes: { low: 0, middle: 0, high: 0, shops: 0, offices: 0, works: 0 },
     fare: null,
     prices: { stadium: 0, runway: 0, pier: 0 },
     ground: new Uint8Array(SIZE),

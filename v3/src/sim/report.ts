@@ -69,7 +69,7 @@ export interface Report {
   withoutFireCover: number;
   stations: Station[];
   businesses: Record<Business, Trade>;
-  boost: { homes: number; shops: number; works: number };
+  boost: { homes: number; shops: number; offices: number; works: number };
   /** Airports and seaports. `x`, `y` is one of their tiles, `works` the runways or piers that are of use. */
   sites: { zone: Zone; x: number; y: number; units: number; works: number; blocked: number }[];
   /** Pieces of farm land with a farmhouse, those that are worked, their fields, and the mean harvest in percent. */

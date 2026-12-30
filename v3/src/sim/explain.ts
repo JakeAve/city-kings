@@ -286,7 +286,7 @@ export function explain(city: City, tile: number): Explain {
   const problem =
     isHome && street >= 0 ? workProblemOf(city, rules, layout, traffic, street) : null;
   const lacksShoppers =
-    use === Use.Shops && !city.level[tile] && next.find(({ ok }) => !ok)?.need === "shoppers";
+    answer.is === "shops" && !city.level[tile] && next.find(({ ok }) => !ok)?.need === "shoppers";
   const shopless = lacksShoppers ? shoplessWords(city, rules, traffic) : null;
   const needs =
     answer.farm && street >= 0

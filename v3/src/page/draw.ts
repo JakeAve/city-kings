@@ -41,7 +41,7 @@ const ROADS: Color[] = [
 ];
 const LETTERS: Record<number, string> = {
   [Use.Homes]: "H",
-  [Use.Shops]: "S",
+  [Use.Shops]: "R",
   [Use.Works]: "W",
   [Use.Farm]: "F",
   [Use.Park]: "P",

@@ -649,7 +649,7 @@ function compact(p: Pen) {
  * All jobs in a crowded center, and homes around it on narrow streets. Two lines carry people in: rail between the homes,
  * where land is cheap, and subway under the center.
  */
-function downtown(p: Pen) {
+function downtown(p: Pen, middle?: "shops" | "offices") {
   p.water(0, 0, 119, 5);
   p.grid(
     24,
@@ -658,7 +658,9 @@ function downtown(p: Pen) {
     11,
     (c, r) => {
       const far = Math.max(Math.abs(c - 5), Math.abs(r - 5));
-      if (far < 3) return (c + r) % 2 ? shops("heavy") : works("heavy");
+      if (far < 3)
+        return (c + r) % 2 ? shops("heavy") : middle ? [middle, "heavy"] : works("heavy");
+      if (middle && r === 10) return works("heavy");
       if ((c * 3 + r * 5) % 13 === 2) return PARK;
       return far === 4 && (c + r) % 4 === 0 ? shops("medium") : homes("medium");
     },
@@ -749,6 +751,16 @@ function edge(p: Pen) {
   p.zone(34, 76, 83, 92, "farm");
 }
 
+/** The same city, with offices in half of its blocks of Shops. */
+const office = (id: string, draw: Plan["draw"]): Plan => ({
+  id: `${id}-office`,
+  name: "... offices",
+  draw(p) {
+    p.offices = true;
+    draw(p);
+  },
+});
+
 /** Small ones first. */
 export const CITIES: readonly Plan[] = [
   { id: "farms", name: "Farm valley", draw: farms },
@@ -757,6 +769,7 @@ export const CITIES: readonly Plan[] = [
   { id: "crossing-ferry", name: "... ferries", draw: (p) => crossing(p, "ferry"), fails: true },
   { id: "crossing-bridge", name: "... bridge", draw: (p) => crossing(p, "bridge"), fails: true },
   { id: "suburb", name: "Suburb of only houses", draw: (p) => suburb(p, "nothing") },
+  office("suburb", (p) => suburb(p, "nothing")),
   { id: "garden", name: "Garden town", draw: garden },
   { id: "villages", name: "Villages on a railway", draw: villages },
   { id: "river", name: "River town", draw: river },
@@ -771,13 +784,20 @@ export const CITIES: readonly Plan[] = [
   { id: "mixed", name: "Suburb with jobs mixed in", draw: (p) => suburb(p, "shops and works") },
   { id: "commuter", name: "Commuter town", draw: commuter },
   { id: "everyday", name: "Everyday city", draw: everyday },
+  office("everyday", everyday),
   { id: "edge", name: "Everyday city with farms", draw: edge },
   { id: "compact", name: "Compact metro city", draw: compact },
-  { id: "downtown", name: "Crowded downtown", draw: downtown },
+  office("compact", compact),
+  { id: "downtown", name: "Crowded downtown", draw: (p) => downtown(p) },
+  { id: "downtown-shops", name: "... Works at the edge", draw: (p) => downtown(p, "shops") },
+  { id: "downtown-office", name: "... and offices", draw: (p) => downtown(p, "offices") },
   { id: "factory", name: "Factory town", draw: factory },
+  office("factory", factory),
   { id: "islands", name: "Four islands", draw: islands },
   { id: "highways", name: "City on highways", draw: highways },
   { id: "harbor", name: "Harbor city", draw: harbor },
   { id: "metro", name: "Metro city", draw: metro },
+  office("metro", metro),
   { id: "island", name: "Island metropolis", draw: island },
+  office("island", island),
 ];

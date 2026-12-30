@@ -23,7 +23,7 @@ const RISES: Record<string, string | Partial<Record<Explain["is"], string>>> = {
   tax: "a lower tax",
   safe: "less crime",
   green: "more parks or water nearby",
-  calm: "a quieter place, or one with many Shops, parks and little crime",
+  calm: "a quieter place, or one with many Shops, offices, parks and little crime",
   near: "a shorter way to work",
   shops: "more Shops in reach",
   fun: "stadiums",
@@ -105,11 +105,13 @@ export function nextSize(
         ? `people who would come to work here for ${share(needs)} of its jobs, and there are enough for ${share(has)}`
         : `${share(needs)} of the jobs on its street taken, and it is ${share(has)}`,
     shoppers: (has, needs) =>
-      `${needs} shoppers within ${trips.shopMinutes} minutes by car for each Shops job there, and with its new jobs there are ${Math.floor(has * 100) / 100}`,
+      `${needs} shoppers within ${trips.shopMinutes} minutes by car for each Retail job there, and with its new jobs there are ${Math.floor(has * 100) / 100}`,
+    officeWorkers: (has, needs) =>
+      `more people of high or middle income in the city: ${needs} office jobs need them, and there are enough for ${Math.floor(has)}`,
     demand: (has, needs) =>
       isHome
         ? `more jobs: the city has ${has} people, and enough jobs for ${Math.floor(needs)}`
-        : `more people: Shops and Works have ${has} jobs, and there are people for ${Math.floor(needs)}`,
+        : `more people: Retail, Office and Works have ${has} jobs, and there are people for ${Math.floor(needs)}`,
     power: supply("power"),
     water: supply("water"),
   };

@@ -15,7 +15,7 @@ export function planHeritage(city: City, rules: Rules, isOn: boolean, from: At, 
   if (!tiles.length)
     return refuse(
       isOn
-        ? "There are no homes, Shops or Works here that could become heritage"
+        ? "There are no homes, Shops, offices or Works here that could become heritage"
         : "There is no heritage site here",
     );
   return {

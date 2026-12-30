@@ -1,5 +1,5 @@
 import type { Rules } from "../balance";
-import { type City, hash, type Income, incomeOf, INCOMES, Use } from "./city";
+import { type City, hash, type Income, type LotUse, incomeOf, INCOMES, lotUse, Use } from "./city";
 import type { Due } from "./turns";
 import { greenOf, quietOf, valueOf, type ValueParts, valueParts } from "./value";
 import type { Layout, Life } from "./world";
@@ -81,15 +81,15 @@ function homeDesire(
 /** An empty lot goes by the open ones on its street, or it would open and then find the tax too high. */
 const isBusyKnown = (city: City, layout: Layout, life: Life, i: number) =>
   city.level[i]! > 0 ||
-  life.traffic[city.use[i] === Use.Shops ? "countersAt" : "lotJobsAt"][layout.streets.door[i]!]! >
+  life.traffic[lotUse(city, i) === "shops" ? "countersAt" : "lotJobsAt"][layout.streets.door[i]!]! >
     0;
 function firmDesire(city: City, rules: Rules, layout: Layout, life: Life, i: number): Desire {
   const { base, safe, busy, trade } = rules.income.firmWants;
   const door = layout.streets.door[i]!;
-  const isShops = city.use[i] === Use.Shops;
+  const use = lotUse(city, i) as "shops" | "offices" | "works";
   const staffed = life.traffic.staffed[door]!;
   const full =
-    isShops && !city.office[i]
+    use === "shops"
       ? Math.min(staffed, life.traffic.shoppers[door]! + life.businesses.visitors[i]!)
       : staffed;
   const isSafe = Math.max(-1, 1 - life.surroundings.crime[i]! / rules.income.at.crime);
@@ -100,10 +100,10 @@ function firmDesire(city: City, rules: Rules, layout: Layout, life: Life, i: num
       base,
       safe: safe * isSafe,
       busy: busy * isBusy,
-      trade: trade * 100 * life.businesses.boost[isShops ? "shops" : "works"],
+      trade: trade * 100 * life.businesses.boost[use],
       neighbors: rules.income.wants.neighbors * life.surroundings.neighbors[i]!,
     },
-    tax: taxLeaves(rules, "firms", city.taxes[isShops ? "shops" : "works"], gives),
+    tax: taxLeaves(rules, "firms", city.taxes[use], gives),
   };
 }
 type Lot = [city: City, rules: Rules, layout: Layout, life: Life, i: number];
@@ -124,8 +124,7 @@ export function risesOf(...lot: Lot): { part: string; by: number }[] {
   const [city, rules, layout, life, i] = lot;
   const { wants, firmWants: firm } = rules.income;
   const { stadium, runway, pier } = rules.business;
-  const most = (use: "homes" | "shops" | "works") =>
-    100 * (stadium.boost[use] + runway.boost[use] + pier.boost[use]);
+  const most = (use: LotUse) => 100 * (stadium.boost[use] + runway.boost[use] + pier.boost[use]);
   const now = desireOf(...lot);
   let best: Record<string, number>;
   if (city.use[i] === Use.Homes) {
@@ -135,7 +134,7 @@ export function risesOf(...lot: Lot): { part: string; by: number }[] {
   } else {
     best = {
       safe: firm.safe,
-      trade: firm.trade * most(city.use[i] === Use.Shops ? "shops" : "works"),
+      trade: firm.trade * most(lotUse(city, i)),
     };
     if (isBusyKnown(city, layout, life, i)) best.busy = firm.busy;
   }
