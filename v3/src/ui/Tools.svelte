@@ -21,7 +21,7 @@
   } = $props();
 
   let group = $state.raw<Group | null>(null);
-  /** Each group remembers the kind and size that were last used in it. */
+  /** Each group remembers the kind and size that were last used in it. See `Kind.from`. */
   let chosen: Record<string, { kind: number; size: number }> = $state({});
   /** The whole group as a list, in place of the tray. */
   let isList = $state(false);
@@ -29,7 +29,10 @@
   const rules = $derived(withChanges(game.city.rules));
   const at = $derived((group && chosen[group.id]) || { kind: 0, size: 0 });
   const kind = $derived(group?.kinds[at.kind]);
-  const toolIn = (of: Kind, size: number) => of.tools[Math.min(size, of.tools.length - 1)]!;
+  /** Where a remembered size is in a kind, or the nearest it has. */
+  const indexIn = (of: Kind, size: number) =>
+    Math.max(0, Math.min(size - of.from, of.tools.length - 1));
+  const toolIn = (of: Kind, size: number) => of.tools[indexIn(of, size)]!;
 
   function choose(kindAt: number, size: number) {
     chosen[group!.id] = { kind: kindAt, size };
@@ -58,7 +61,7 @@
   <section class="panel tray col" aria-label={group.name}>
     <div class="row between">
       <div class="grow">
-        <h3>{isList ? group.name : labelOf(kind, at.size)}</h3>
+        <h3>{isList ? group.name : labelOf(kind, indexIn(kind, at.size))}</h3>
         {#if !isList}
           <p class="muted">
             {upkeepWords(priceOf(rules, toolIn(kind, at.size)).upkeep)}
@@ -77,7 +80,7 @@
         {#each group.kinds as each, i (each.name)}
           {#each each.tools as tool, size (tool)}
             <li>
-              <button class="entry" onclick={() => choose(i, size)}>
+              <button class="entry" onclick={() => choose(i, size + each.from)}>
                 <span class="grow">
                   <strong>{labelOf(each, size)}</strong>
                   <span class="muted">{upkeepWords(priceOf(rules, tool).upkeep)}</span>
@@ -111,8 +114,8 @@
           {#each kind.tools as tool, size (tool)}
             <button
               class="button grow"
-              aria-pressed={size === at.size}
-              onclick={() => choose(at.kind, size)}
+              aria-pressed={size === indexIn(kind, at.size)}
+              onclick={() => choose(at.kind, size + kind.from)}
             >
               {labelOf(kind, size).split(", ")[1]}
             </button>
