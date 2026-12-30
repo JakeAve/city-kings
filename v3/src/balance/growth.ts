@@ -2,8 +2,7 @@ export const growth = {
   /** Land value Shops and offices need for each level, and the score Works need out of `worksScore`. */
   needs: {
     shops: [0, 10, 30, 60, 80, 95],
-    /** A lot on Shops land that opens where shoppers are missing. */
-    offices: [0, 100, 105, 115, 140, 170],
+    offices: [0, 80, 85, 95, 120, 150],
     works: [0, 15, 45, 65, 75, 85],
   },
   worksScore: 80,
@@ -45,6 +44,13 @@ export const growth = {
   peoplePerJob: 1.05,
   /** Low incomes come where fewer jobs are open. */
   low: { peoplePerJob: 1.05, joblessGrow: 0.3 },
+  /**
+   * The part of the people of each income who can work in an office. The city never gets more office jobs than that, or
+   * nobody would need Works, which pollute and pay less.
+   */
+  officeWorkers: { low: 0, middle: 0.2, high: 0.7 },
+  /** Offices close, a few each week, while the city has this many times as many office jobs as people for them. */
+  officesLeave: 1.1,
   jobsPerPerson: 1.15,
   jobsAhead: 200,
   /** Homes that reach no place with this many open jobs wait for new ones. A new workplace counts on them. */

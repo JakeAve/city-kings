@@ -185,6 +185,9 @@ export function unpack(text: string): City {
   if (problem) throw new Error(problem);
   const city = newCity({ name: "", seed: 0, map: "empty", size });
   for (const key of PLAIN) Object.assign(city, { [key]: body[key] });
+  // Before Office land had its own tax, offices paid that of Shops.
+  const { works, ...others } = city.taxes;
+  city.taxes = { ...others, offices: others.offices ?? others.shops, works };
   // Files from before `hardship` and `outage` don't have them, and nobody lacked anything then.
   for (const key of BYTES) if (key in body) city[key] = toTiles(body[key] as string);
   city.value = new Float32Array(toBytes(body.value as string).buffer);

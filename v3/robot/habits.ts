@@ -35,6 +35,7 @@ const flat = (rate: number): Taxes => ({
   middle: rate,
   high: rate,
   shops: rate,
+  offices: rate,
   works: rate,
 });
 
@@ -79,7 +80,7 @@ export const ROBOTS = {
     ...careful,
     mix: { homes: 1, shops: 0.35, works: 0.1 },
     density: { homes: "light", shops: "light", works: "light" },
-    taxes: { low: 7, middle: 9, high: 13, shops: 9, works: 9 },
+    taxes: { low: 7, middle: 9, high: 13, shops: 9, offices: 9, works: 9 },
     parks: 8,
     plants: ["wind", "solar"],
     waysOut: 4,

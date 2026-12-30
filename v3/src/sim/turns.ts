@@ -29,8 +29,6 @@ export interface Turns {
 export const Waits = {
   /** It has all it needs, and grows in the next week for that. */
   Grows: 1,
-  /** It opens as an office. */
-  AsOffice: 2,
   /** People would move in if they had a job. */
   ForJobs: 4,
 } as const;

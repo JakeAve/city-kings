@@ -10,7 +10,7 @@ import { touch } from "./turns";
 /** Bytes that describe one thing together, so they come back together. */
 const SURFACE = ["use", "kind", "level", "income", "natural", "hardship", "outage", "office"];
 /** These change by themselves every week. Everything else is as the last action left it. */
-const DRIFTS = ["level", "income", "natural", "hardship", "outage", "office"];
+const DRIFTS = ["level", "income", "natural", "hardship", "outage"];
 
 /** Tiles of one of the city's arrays. */
 interface Patch {
@@ -157,7 +157,9 @@ export function planUndo(city: City, rules: Rules): Plan {
 
   const use = last.patches.find(({ name }) => name === "use");
   /** The land gets another use, so what stands on it goes. Otherwise only its density changes. */
-  const turns = (k: number) => use!.before[k] !== use!.after[k];
+  const office = last.patches.find(({ name }) => name === "office");
+  const turns = (k: number) =>
+    use!.before[k] !== use!.after[k] || office!.before[k] !== office!.after[k];
   const built = [...(use?.tiles ?? [])].filter(
     (i, k) => turns(k) && city.level[i] && isLot(city.use[i]),
   );

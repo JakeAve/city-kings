@@ -10,7 +10,7 @@ export interface Tool {
   action: (from: At, to: At) => Action;
 }
 
-const ZONES = ["homes", "shops", "works"] as const;
+const ZONES = ["homes", "shops", "offices", "works"] as const;
 const BUILDINGS = Object.keys(RULES.buildings) as BuildingType[];
 
 export const TOOLS: Tool[] = [

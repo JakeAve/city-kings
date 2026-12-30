@@ -7,6 +7,7 @@ import {
   type City,
   DENSITIES,
   type Density,
+  type LotUse,
   isWater,
   Stop,
   Track,
@@ -21,10 +22,10 @@ import { floodFrom, whatFits } from "./sites";
 import { giveAt } from "./water";
 import { busUpkeep, ferryTiles, ferryUpkeep, trackUpkeep } from "./transit";
 
-export type LotUse = "homes" | "shops" | "works";
 const LOT = {
   homes: Use.Homes,
   shops: Use.Shops,
+  offices: Use.Shops,
   works: Use.Works,
   farm: Use.Farm,
   park: Use.Park,
@@ -53,11 +54,13 @@ export function planLots(
   if (!all) return refuse("That is off the map");
   if (level === "ultralight" && use !== "homes") return refuse("Ultralight land is only for homes");
   const becomes = LOT[use];
+  const office = use === "offices" ? 1 : 0;
+  const isSame = (i: number) => city.use[i] === becomes && city.office[i] === office;
   const kind = level ? DENSITIES.indexOf(level) + 1 : 0;
   // A building too big for a lower density stays as it is.
   const top = level ? rules.land[level].top : Infinity;
   const tiles = all.filter((i) =>
-    city.use[i] === becomes
+    isSame(i)
       ? city.kind[i] !== kind && city.level[i]! <= top && !city.heritage[i]
       : isFree(city, i),
   );
@@ -74,8 +77,9 @@ export function planLots(
         : undefined,
     apply: () => {
       for (const i of tiles) {
-        if (city.use[i] !== becomes) wipe(city, i);
+        if (!isSame(i)) wipe(city, i);
         city.use[i] = becomes;
+        city.office[i] = office;
         city.kind[i] = kind;
       }
     },

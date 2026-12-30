@@ -236,9 +236,9 @@
             ? costs(offer)
             : "point at the map. Drag with the right mouse button to move it, scroll to zoom"}.
         {:else if !now.people}
-          Start with a paved road, and mark land for homes, Shops and Works within {reach} tiles of
-          it. They need each other. To grow bigger they need a power plant and water, also next to a
-          paved road.
+          Start with a paved road, and mark land for Homes, Retail, Office and Works within
+          {reach} tiles of it. They need each other. To grow bigger they need a power plant and
+          water, also next to a paved road.
         {:else}
           Click a tile to read about it. Drag to move the map, scroll to zoom.
         {/if}

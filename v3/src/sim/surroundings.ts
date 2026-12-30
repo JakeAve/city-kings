@@ -12,7 +12,7 @@ import type { Layout } from "./world";
 
 /** What is around each tile. */
 export interface Surroundings {
-  /** Levels of homes and Shops nearby, near ones counting more, and of Shops alone. */
+  /** Levels of homes, Shops and offices nearby, near ones counting more, and of Shops and offices alone. */
   crowd: Float32Array;
   shops: Float32Array;
   /** Points of land value that pollution takes. */
@@ -46,7 +46,7 @@ export function surroundingsOf(
     city.use[i] === Use.Homes || city.use[i] === Use.Shops ? levelOf(i) : 0,
   );
   const shopLevels = each(wider(areas, shopsAround.reach), (i) =>
-    city.use[i] === Use.Shops && !city.office[i] ? levelOf(i) : 0,
+    city.use[i] === Use.Shops ? levelOf(i) : 0,
   );
   // Cars are on the first layer of the network, whose nodes are the tiles themselves.
   const dirty = each(wider(dirtyAreas, dirt.reach), (i) => {

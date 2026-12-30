@@ -41,6 +41,9 @@ const PLAIN: Record<string, string> = {
   "clear: bus": "Clear: Bus routes and stops",
   "heritage: end": "Heritage: Make ordinary again",
 
+  shops: "Retail",
+  offices: "Office",
+
   homesWithoutShop: "Homes without a Shop in reach",
   homesWithoutWork: "Homes without work in reach",
 
@@ -81,6 +84,7 @@ const LABELS: Record<string, string> = {
   monthsLeft: "Months until the money is gone",
   half: "Half travel less than, minutes",
   long: "Nine in ten travel less than, minutes",
+  shopsAround: "Shops and offices around",
   can: "Room for",
   jobless: "Without a job",
   shopless: "Without a Shop",
@@ -103,6 +107,7 @@ const REASONS: Partial<Record<Reason, string>> = {
   jobs: "Too few open jobs in reach",
   workers: "Too few workers",
   shoppers: "Too few shoppers in reach",
+  officeWorkers: "Too few people of high or middle income",
   demand: "The city needs more jobs or people",
   power: "Too little power",
   water: "Too little water",

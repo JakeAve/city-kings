@@ -1,4 +1,7 @@
-/** Lots of homes, Shops and Works by density. A lot opens at level `from`. Levels: `holds[level]` people or jobs. */
+/**
+ * Lots of homes, Shops, offices and Works by density. A lot opens at level `from`. Levels: `holds[level]` people or jobs.
+ * Offices hold as many as Shops.
+ */
 export const land = {
   /** For homes only: farmhouses up to mansions. */
   ultralight: { price: 3, from: 1, top: 1 },

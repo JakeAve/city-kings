@@ -63,7 +63,7 @@ export function taxFrom(city: City, rules: Rules, layout: Layout, life: Life, i:
     case Use.Shops: {
       const kind = city.office[i] ? "offices" : "shops";
       const all = filled * pays[kind] + isUsed * staffed * land[kind];
-      return all * taxes.shops * (1 + boost.shops);
+      return all * taxes[kind] * (1 + boost[kind]);
     }
     case Use.Works:
       return (
@@ -258,7 +258,7 @@ export interface Books {
   /** Visitors and tax, less upkeep. */
   net: number;
   /** What this one adds: 0.1 is 10%. */
-  boost: { homes: number; shops: number; works: number };
+  boost: { homes: number; shops: number; offices: number; works: number };
   /** The part of the tax on Shops, Works and farms that comes from the boost. They pay it, so it is not in `net`. */
   moreTax: number;
 }
@@ -279,13 +279,14 @@ export function booksOf(
   const boost = {
     homes: most.homes * share,
     shops: most.shops * share,
+    offices: most.offices * share,
     works: most.works * share,
   };
   const books: Books = { visitors: 0, jobTax: 0, upkeep: 0, net: 0, boost, moreTax: 0 };
   for (const each of ledgerNow(city)) {
     const dollars = each.dollars / 12;
     if (each.line === "shops" || each.line === "offices")
-      books.moreTax += (dollars * boost.shops) / (1 + all.shops);
+      books.moreTax += (dollars * boost[each.line]) / (1 + all[each.line]);
     if (each.side === "brings" && (each.line === "works" || each.line === "farms"))
       books.moreTax += (dollars * boost.works) / (1 + all.works);
     if (each.of !== of) continue;

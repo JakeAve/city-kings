@@ -90,7 +90,7 @@ function open({ text, seed, tries }: Job): City {
   if (typeof tax === "number")
     set({
       do: "taxes",
-      rates: { low: tax, middle: tax, high: tax, shops: tax, works: tax },
+      rates: { low: tax, middle: tax, high: tax, shops: tax, offices: tax, works: tax },
     });
   if (typeof fare === "number") set({ do: "fare", dollars: fare });
   if (typeof share === "number")

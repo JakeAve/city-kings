@@ -12,6 +12,7 @@ export const value = {
    */
   parks: { reach: { least: 3, grow: 0.67, most: 12 }, each: 1.2, most: 35 },
   water: { reach: 3, each: 1.2, most: 15 },
+  /** For each level of Shops and offices nearby. */
   shopsAround: { reach: 8, each: 0.05, most: 40 },
   crowd: { reach: 8 },
   pollution: {
@@ -29,7 +30,7 @@ export const value = {
    */
   quiet: { most: 20, estate: 55, crowd: 1_600, pollution: 10 },
   /**
-   * A busy place can be as good as a quiet one: up to `most` of it with this many levels of Shops around, everything
+   * A busy place can be as good as a quiet one: up to `most` of it with this many levels of Shops and offices around, everything
    * green and no crime.
    */
   prestige: { most: 1, shops: 600 },
