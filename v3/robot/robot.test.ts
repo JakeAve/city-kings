@@ -23,3 +23,12 @@ test("a start is quick but not instant, and care pays while carelessness only sl
   expect(careless![3]!.people).toBeGreaterThan(1_500);
   expect(careless![3]!.net).toBeGreaterThan(0);
 });
+
+test("the metro robot marks offices where they open, and the careless one never thinks of them", () => {
+  const [metro, careless] = (["metro", "careless"] as const).map((robot) =>
+    play({ robot, seed: 1, years: 3 }),
+  );
+  const jobs = Object.values(metro!.filled).reduce((sum, n) => sum + n, 0);
+  expect(metro!.filled.offices).toBeGreaterThan(0.05 * jobs);
+  expect(careless!.filled.offices).toBe(0);
+});

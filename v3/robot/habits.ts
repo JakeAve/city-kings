@@ -1,12 +1,13 @@
 import type { Thing } from "../bench/pen";
-import type { BuildingType, Density, RoadKind, Taxes } from "../src/sim";
+import type { BuildingType, Density, LotUse, RoadKind, Taxes } from "../src/sim";
 
-export type LotUse = "homes" | "shops" | "works";
 /** How a robot plays. It is no clever player: it does what a person with these habits would. */
 export interface Habits {
   road: RoadKind;
   /** How much of each it wants, counted in people and jobs. */
-  mix: Record<LotUse, number>;
+  mix: Record<Exclude<LotUse, "offices">, number>;
+  /** The part of the jobs of its Works that it would rather have in offices. */
+  offices: number;
   density: Record<LotUse, Density>;
   taxes: Taxes;
   /** How many points it moves its taxes up or down, when few or many lots mind them. */
@@ -42,7 +43,8 @@ const flat = (rate: number): Taxes => ({
 const careful: Habits = {
   road: "road",
   mix: { homes: 1, shops: 0.45, works: 0.55 },
-  density: { homes: "medium", shops: "medium", works: "light" },
+  offices: 0.3,
+  density: { homes: "medium", shops: "medium", offices: "medium", works: "light" },
   taxes: flat(8),
   taxSteps: 3,
   parks: 4,
@@ -64,6 +66,7 @@ export const ROBOTS = {
     ...careful,
     road: "dirt",
     mix: { homes: 1, shops: 0.3, works: 0.3 },
+    offices: 0,
     taxes: flat(7),
     taxSteps: 0,
     parks: 0,
@@ -79,7 +82,8 @@ export const ROBOTS = {
   suburb: {
     ...careful,
     mix: { homes: 1, shops: 0.35, works: 0.1 },
-    density: { homes: "light", shops: "light", works: "light" },
+    offices: 0.5,
+    density: { homes: "light", shops: "light", offices: "light", works: "light" },
     taxes: { low: 7, middle: 9, high: 13, shops: 9, offices: 9, works: 9 },
     parks: 8,
     plants: ["wind", "solar"],
@@ -89,14 +93,16 @@ export const ROBOTS = {
   factory: {
     ...careful,
     mix: { homes: 1, shops: 0.25, works: 0.8 },
-    density: { homes: "medium", shops: "medium", works: "heavy" },
+    offices: 0.1,
+    density: { homes: "medium", shops: "medium", offices: "medium", works: "heavy" },
     tidy: true,
     businesses: { pier: 12_000 },
   },
   metro: {
     ...careful,
     mix: { homes: 1, shops: 0.65, works: 0.4 },
-    density: { homes: "heavy", shops: "heavy", works: "medium" },
+    offices: 0.6,
+    density: { homes: "heavy", shops: "heavy", offices: "heavy", works: "medium" },
     buses: true,
     businesses: { stadium1: 40_000, runway: 40_000, pier: 40_000 },
   },
