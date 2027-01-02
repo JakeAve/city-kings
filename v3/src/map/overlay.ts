@@ -48,8 +48,8 @@ export function drawOver(
     for (let y = Math.max(0, Math.floor(Math.min(...ys))); y < bottom; y++)
       for (let x = Math.max(0, Math.floor(Math.min(...xs))); x < right; x++) {
         const i = tileAt(x, y);
-        // A farm shows what it is.
-        const letter = city.use[i] === Use.Farm ? "" : letterOf(city, i);
+        // A farm shows what it is, unless its crops are hidden.
+        const letter = standing && city.use[i] === Use.Farm ? "" : letterOf(city, i);
         if (!letter) continue;
         const [px, py] = camera.screenAt(x + 0.5, y + 0.5);
         if (!isOn(px, py) || (standing?.tallAt(camera, px, py) ?? -1) >= 0) continue;

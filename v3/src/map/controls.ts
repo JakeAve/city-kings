@@ -77,6 +77,8 @@ export class Controls {
   #act: "pan" | "steer" | "zoom" | "draw" | "two" | null = null;
   #start: At = [0, 0];
   #last: At = [0, 0];
+  /** Where a mouse or trackpad points while nothing is pressed. */
+  #over: At | null = null;
   #isMoved = false;
   #two: { first: Pair; last: Pair; does: "tilt" | "move" | null; twist: number } | null = null;
   #trail: { time: number; at: At }[] = [];
@@ -121,13 +123,17 @@ export class Controls {
       camera.pan(x * ms * KEY_SPEED, y * ms * KEY_SPEED);
     }
     const edge = this.#act === "draw" && this.#edgeUnder();
-    if (edge) {
-      camera.pan(-edge[0] * ms * EDGE_SPEED, -edge[1] * ms * EDGE_SPEED);
-      this.#hand.drag(this.#last);
-    }
+    if (edge) camera.pan(-edge[0] * ms * EDGE_SPEED, -edge[1] * ms * EDGE_SPEED);
     const isBusy = !!(this.#glide || this.#swipe || this.#held.size || edge);
+    // Also after the last step. Without one the same tile is no news.
+    this.#follow();
     this.#before = isBusy ? now : null;
     return isBusy;
+  }
+  /** The map moved under a pointer that is still. */
+  #follow() {
+    if (this.#act === "draw") this.#hand.drag(this.#last);
+    else if (!this.#act && this.#over) this.#hand.point(this.#over);
   }
   #stop() {
     this.#glide = this.#swipe = null;
@@ -179,6 +185,8 @@ export class Controls {
     return true;
   }
   release({ code }: KeyboardEvent) {
+    // While Cmd is down a Mac doesn't say that a letter came up.
+    if (code.startsWith("Meta")) return this.releaseAll();
     this.#held.delete(code);
     if (code === "Space") this.#hasSpace = false;
   }
@@ -225,10 +233,11 @@ export class Controls {
   move = (event: PointerEvent) => {
     const at = this.#at(event);
     if (!this.#pointers.has(event.pointerId)) {
-      if (event.pointerType !== "touch") this.#hand.point(at);
+      if (event.pointerType !== "touch") this.#hand.point((this.#over = at));
       return;
     }
     this.#pointers.set(event.pointerId, at);
+    if (this.#over) this.#over = at;
     if (this.#act === "two") return this.#moveTwo();
     if (!this.#isMoved && far(this.#start, at) < SLIP) return;
     // The few pixels before it was a drag count too, or the ground slips from under the finger.
@@ -288,8 +297,13 @@ export class Controls {
   cancel = (event: PointerEvent) => {
     if (!this.#pointers.delete(event.pointerId)) return;
     if (this.#act === "draw") this.#hand.cancel();
-    if (this.#pointers.size !== 2) this.#two = null;
+    if (this.#pointers.size === 2) this.#beginTwo();
+    else this.#two = null;
     if (!this.#pointers.size) this.#act = null;
+  };
+
+  leave = () => {
+    this.#over = null;
   };
 
   #beginTwo() {
@@ -336,7 +350,7 @@ export class Controls {
     else if (event.metaKey)
       this.#camera.zoomTo(zoom * Math.exp(-limit(y, MOST_WHEEL.wheel) * WHEEL_ZOOM), ...at);
     else this.#camera.pan(-x, -y);
-    if (this.#act === "draw") this.#hand.drag(this.#last);
+    this.#follow();
   };
   gesture = (event: Event) => {
     event.preventDefault();
@@ -358,6 +372,7 @@ export class Controls {
     this.#camera.zoom = this.#camera.zoomWithin((this.#camera.zoom * scale) / gesture.scale);
     gesture.scale = scale;
     this.#camera.hold(ground, ...at);
+    this.#follow();
   };
 }
 

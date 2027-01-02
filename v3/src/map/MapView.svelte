@@ -287,7 +287,10 @@
     onpointermove={controls?.move}
     onpointerup={controls?.up}
     onpointercancel={controls?.cancel}
-    onpointerleave={() => !aim.from && forget()}
+    onpointerleave={() => {
+      controls?.leave();
+      if (!aim.from) forget();
+    }}
     onwheel={controls?.wheel}
     oncontextmenu={(event) => event.preventDefault()}
     {@attach listen}

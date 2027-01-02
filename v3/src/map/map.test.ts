@@ -1,6 +1,7 @@
-import { expect, test } from "vite-plus/test";
+import { expect, test, vi } from "vite-plus/test";
 import { act, type Action, type At, type City, newCity, sites, tileAt, Use } from "../sim";
 import { Camera } from "./camera.svelte";
+import { Controls } from "./controls";
 import designs from "./designs.json";
 import { facing, Look, PER_COPY, PER_SQUARE, place, tallAt } from "./place";
 
@@ -97,4 +98,34 @@ test("the top of a tower is the tower, not the land behind it", () => {
   expect([tileAt(13, 18), tileAt(13, 19)]).toContain(pick(top));
   // In front of it is the ground.
   expect(pick(camera.screenAt(13.5, 21.5))).toBeNull();
+});
+
+test("keys move the map under a still pointer, and letting go of Cmd stops them", () => {
+  const camera = cameraAt(40, 30);
+  const point = vi.fn();
+  const nothing = () => {};
+  const canvas = { getBoundingClientRect: () => ({ left: 0, top: 0 }) };
+  const controls = new Controls(canvas as unknown as HTMLCanvasElement, camera, {
+    hasTool: () => true,
+    choose: nothing,
+    begin: nothing,
+    drag: nothing,
+    drop: nothing,
+    cancel: nothing,
+    point,
+    wake: nothing,
+  });
+  controls.move({ clientX: 5, clientY: 6, pointerId: 1, pointerType: "mouse" } as PointerEvent);
+  controls.press({ code: "KeyD" } as KeyboardEvent);
+  const before = camera.x;
+  expect(controls.step(0)).toBe(true);
+  expect(camera.x).not.toBe(before);
+  expect(point).toHaveBeenCalledTimes(2);
+  expect(point).toHaveBeenLastCalledWith([5, 6]);
+  // A Mac says nothing when D comes up before Cmd.
+  controls.release({ code: "MetaLeft" } as KeyboardEvent);
+  expect(controls.step(16)).toBe(false);
+  controls.leave();
+  controls.step(32);
+  expect(point).toHaveBeenCalledTimes(3);
 });
