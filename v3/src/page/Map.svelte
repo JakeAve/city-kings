@@ -3,7 +3,6 @@
   import {
     type Action,
     type At,
-    type BuildingType,
     builtPart,
     HEIGHT,
     inside,
@@ -12,11 +11,11 @@
     type Tool,
     WIDTH,
     wholeMap,
-    withChanges,
     xOf,
     yOf,
   } from "../sim";
-  import { type Circle, draw, type Mark, paint, type View } from "./draw";
+  import { circlesOf, markOf, reachOf } from "./aim";
+  import { draw, paint, type View } from "./draw";
   import type { Game } from "./game.svelte";
 
   let {
@@ -85,10 +84,7 @@
   const isSame = (a: At, b: At | null) => a[0] === b?.[0] && a[1] === b[1];
   const ends = $derived.by((): [At, At] | null => {
     if (!tool || !at || (!from && isSame(at, built))) return null;
-    if (!from || tool.drag === "tile") return [at, at];
-    if (tool.drag !== "line") return [from, at];
-    const isAcross = Math.abs(at[0] - from[0]) >= Math.abs(at[1] - from[1]);
-    return [from, isAcross ? [at[0], from[1]] : [from[0], at[1]]];
+    return reachOf(tool, from ?? at, at);
   });
   const action = $derived(tool && ends && tool.action(...ends));
   // svelte-ignore state_referenced_locally
@@ -98,35 +94,8 @@
     offer = answer;
   });
 
-  const mark = $derived.by((): Mark | null => {
-    if (!ends || !action) return null;
-    const [a, b] = ends;
-    const size =
-      action.do === "build" ? withChanges(game.city.rules).buildings[action.type].size : 1;
-    return {
-      from: a,
-      to: [b[0] + size - 1, b[1] + size - 1],
-      ok: answer && (answer.ok || !!answer.asks),
-    };
-  });
-  /** The area of a station before it is built, and of the one that is chosen. */
-  const circles = $derived.by((): Circle[] => {
-    const { buildings, cover } = withChanges(game.city.rules);
-    const around = (type: BuildingType, x: number, y: number): Circle[] => {
-      if (!(type in cover)) return [];
-      const half = buildings[type].size / 2;
-      return [{ x: x + half, y: y + half, reach: cover[type as keyof typeof cover].reach }];
-    };
-    const [a, b] = chosen === null ? [-1, -1] : [xOf(chosen), yOf(chosen)];
-    const old = game.city.buildings.find(({ type, x, y }) => {
-      const { size } = buildings[type];
-      return a >= x && b >= y && a < x + size && b < y + size;
-    });
-    return [
-      ...(old ? around(old.type, old.x, old.y) : []),
-      ...(action?.do === "build" ? around(action.type, ...action.at) : []),
-    ];
-  });
+  const mark = $derived(ends && action && markOf(game.city, ends, action, answer));
+  const circles = $derived(circlesOf(game.city, chosen, action));
   const tiles = $derived(paint(game.city, heat));
   $effect(() => {
     // The canvas has to be painted again when its size changes.

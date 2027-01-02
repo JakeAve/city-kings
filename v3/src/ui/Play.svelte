@@ -3,10 +3,11 @@
   import { type Action, type Quote, toolOf, type Tool, WEEKS_A_MONTH } from "../sim";
   import FareChoice from "../page/FareChoice.svelte";
   import { type Game, SPEEDS, WEEKS_A_YEAR } from "../page/game.svelte";
-  import Map from "../page/Map.svelte";
+  import MapView, { type Pending } from "../map/MapView.svelte";
   import { costs, dollars, number, signed } from "../page/words";
   import Budget from "./Budget.svelte";
   import { toolLabel } from "./catalog";
+  import { runKey, tooltip } from "./commands";
   import Filters, { layerOf } from "./Filters.svelte";
   import Icon from "./Icon.svelte";
   import Tile from "./Tile.svelte";
@@ -18,6 +19,7 @@
   let layer = $state("");
   let chosen: number | null = $state(null);
   let offer: Quote | null = $state.raw(null);
+  let pending: Pending | null = $state.raw(null);
   /** What the last action did, or why not. */
   let said = $state("");
   let sheet: "filters" | "budget" | null = $state(null);
@@ -55,16 +57,6 @@
     else said = "Nothing was built.";
   }
   const undo = async () => done(await game.act({ do: "undo" }), { do: "undo" });
-  function key(event: KeyboardEvent) {
-    const isUndo = (event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey;
-    if (!isUndo || event.key.toLowerCase() !== "z") return;
-    // What a dialog covers is left alone.
-    if (document.querySelector("dialog:modal")) return;
-    // A box has its own undo.
-    if ((event.target as Element).closest?.("input, textarea, select")) return;
-    event.preventDefault();
-    if (!event.repeat) void undo();
-  }
   function pick(next: Tool | null) {
     tool = next;
     said = "";
@@ -89,7 +81,7 @@
 </script>
 
 <svelte:window
-  onkeydown={key}
+  onkeydown={(event) => runKey(event, { undo })}
   onbeforeunload={(event) => {
     if (!game.isDirty) return;
     void game.save();
@@ -106,7 +98,7 @@
 {#if waiting}<FareChoice onchoose={chooseFare} />{/if}
 
 <main>
-  <Map {game} {tool} heat={seen.heat.now} bind:chosen bind:offer ondone={built} />
+  <MapView {game} {tool} heat={seen.heat.now} bind:chosen bind:offer bind:pending ondone={built} />
 
   <header class="col">
     <div class="panel row">
@@ -170,7 +162,7 @@
     <button
       class="button square"
       aria-label="Undo"
-      title="{seen.undo.now ? `${costs(seen.undo.now)}. ` : ''}Cmd+Z or Ctrl+Z"
+      title="{seen.undo.now ? `${costs(seen.undo.now)}. ` : ''}{tooltip('undo')}"
       onclick={undo}
     >
       <Icon name="undo" />
@@ -183,7 +175,7 @@
     <Tile {game} tile={chosen} onclose={() => (chosen = null)} />
   {/if}
 
-  <Tools {game} {offer} {said} onpick={pick} />
+  <Tools {game} {offer} {pending} {said} onpick={pick} />
 
   {#if sheet === "budget"}
     <Budget {game} onshow={show} onclose={() => (sheet = null)} />

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { type Quote, type Tool, withChanges } from "../sim";
+  import type { Pending } from "../map/MapView.svelte";
   import type { Game } from "../page/game.svelte";
   import { costs, dollars } from "../page/words";
   import { type Group, GROUPS, type Kind, labelOf, priceOf, toolNamed } from "./catalog";
@@ -9,12 +10,15 @@
   let {
     game,
     offer,
+    pending,
     said,
     onpick,
   }: {
     game: Game;
     /** What the tool would cost where the pointer is. */
     offer: Quote | null;
+    /** What was drawn with a finger and waits for a yes. */
+    pending: Pending | null;
     /** What the last action did. */
     said: string;
     onpick: (tool: Tool | null) => void;
@@ -123,6 +127,18 @@
         </div>
       {/if}
       <output class="muted">{offer ? costs(offer) : said || group.how}</output>
+      {#if pending}
+        <div class="row">
+          <button class="button grow" onclick={pending.cancel}>Cancel</button>
+          <button
+            class="button primary grow"
+            disabled={!offer || (!offer.ok && !offer.asks)}
+            onclick={pending.build}
+          >
+            Build
+          </button>
+        </div>
+      {/if}
     {/if}
   </section>
 {/if}
