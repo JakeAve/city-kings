@@ -19,7 +19,7 @@ const CROP = 12;
 const LOOKS = 3;
 
 /** How a square is drawn. The renderer's shader knows these numbers. */
-export const Look = { Ground: 0, Block: 1, Frame: 2, Dot: 3 } as const;
+export const Look = { Ground: 0, Block: 1, Frame: 2, Dot: 3, Grid: 6 } as const;
 /** Numbers a square: x, y, across, down, red, green, blue, `Look`. */
 export const PER_SQUARE = 8;
 /** Numbers a copy of a design: the middle's x and y, and quarter turns. */

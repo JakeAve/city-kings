@@ -16,6 +16,7 @@ export const COMMANDS = {
   "zoom-out": { label: "Zoom out", keys: ["-"], isHeld: true },
   "turn-left": { label: "Turn left", keys: ["KeyQ"] },
   "turn-right": { label: "Turn right", keys: ["KeyE"] },
+  grid: { label: "Gridlines", keys: ["g"] },
 } satisfies Record<string, Command>;
 export type CommandId = keyof typeof COMMANDS;
 
@@ -50,6 +51,9 @@ export function runKey(event: KeyboardEvent, actions: Partial<Record<CommandId, 
 /** For a button's `title`: "Undo (⌘Z)". */
 export function tooltip(id: CommandId): string {
   const { label, keys } = COMMANDS[id];
-  const key = keys[0].replace(/^Key/, "").replace("mod+z", isMac() ? "⌘Z" : "Ctrl+Z");
+  const key = keys[0]
+    .replace(/^Key/, "")
+    .replace("mod+z", isMac() ? "⌘Z" : "Ctrl+Z")
+    .replace(/^[a-z]$/, (letter) => letter.toUpperCase());
   return `${label} (${key})`;
 }

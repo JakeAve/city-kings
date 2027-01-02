@@ -47,6 +47,10 @@ const MARGIN = 4;
 const ROUND = { triangles: 18, largest: 0.4, least: 0.09, fatter: 0.56 };
 /** What is no higher than this casts no shadow. */
 const FLAT = 0.02;
+/** The lines between tiles: their color, how solid they are and how wide in screen pixels. */
+const GRID = { color: "808080", solid: 0.5, width: 1 };
+/** Screen pixels a tile, from which the grid shows, and over how many more it gets to full strength. */
+const [GRID_FROM, GRID_FADE] = [6, 10];
 /** Floats in a corner of a design: place, direction, color and which solid. */
 const PER_CORNER = 8;
 const FLOAT = 4;
@@ -120,12 +124,19 @@ const SQUARE = [
   uniform sampler2D ground, uses;
   uniform vec3 line;
   uniform bool isLayer;
+  uniform vec4 grid; // color, strength
+  uniform float thick; // of a grid line, in pixels
   out vec4 seen;
   void main() {
     if (kind == ${Look.Ground}) {
       vec2 most = size - 1.;
       int use = int(texelFetch(uses, ivec2(clamp(tile, vec2(0), most)), 0).r * 255. + .5);
       seen = vec4(texture(ground, tile / size).rgb, float(1 + use) / 255.);
+      return;
+    }
+    if (kind == ${Look.Grid}) {
+      vec2 away = abs(fract(tile + .5) - .5) / fwidth(tile);
+      seen = vec4(grid.rgb, grid.a * clamp((thick + 1.) * .5 - min(away.x, away.y), 0., 1.));
       return;
     }
     // Under a layer a building is only its edge, or it would hide the colors.
@@ -446,7 +457,7 @@ export class Renderer {
   }
 
   /** `isLayer` when the ground shows a layer of the map: nothing stands on it then. */
-  draw(camera: Camera, isLayer: boolean) {
+  draw(camera: Camera, isLayer: boolean, hasGrid: boolean) {
     const gl = this.#gl;
     if (gl.isContextLost()) return;
     const { width, height, zoom, turn, tilt } = camera;
@@ -535,6 +546,26 @@ export class Renderer {
         gl.disable(gl.BLEND);
         gl.disable(gl.STENCIL_TEST);
       }
+    }
+
+    const fade = Math.max(0, Math.min(1, (zoom - GRID_FROM) / GRID_FADE));
+    if (hasGrid && fade) {
+      // Last, over the ground and its shadows. What stands higher hides it.
+      const at = use(square);
+      const color = [0, 2, 4].map((n) => parseInt(GRID.color.slice(n, n + 2), 16) / 255) as Vector;
+      gl.uniform4f(at.grid!, ...color, GRID.solid * fade);
+      gl.uniform1f(at.thick!, GRID.width * density);
+      gl.bindVertexArray(this.#squares.array);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.#squares.copies);
+      const all = Float32Array.of(0, 0, WIDTH, HEIGHT, 0, 0, 0, Look.Grid);
+      gl.bufferData(gl.ARRAY_BUFFER, all, gl.DYNAMIC_DRAW);
+      gl.enable(gl.BLEND);
+      // The alpha says what a pixel is, for the lines around things: it stays.
+      gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
+      gl.depthMask(false);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 1);
+      gl.depthMask(true);
+      gl.disable(gl.BLEND);
     }
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
