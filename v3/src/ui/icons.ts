@@ -8,6 +8,7 @@ export const PATHS = {
   minus: "M5 12h14",
   left: "M4 5v5h5M4 10a8 8 0 1 1 0 5",
   right: "M20 5v5h-5M20 10a8 8 0 1 0 0 5",
+  grid: "M4 4h16v16H4zM4 9.3h16M4 14.7h16M9.3 4v16M14.7 4v16",
   north: "M12 3 7 20l5-4 5 4z",
   above: "M4 4h16v16H4zM4 12h16M12 4v16",
   view: "M2 12c5-8 15-8 20 0-5 8-15 8-20 0zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6",

@@ -58,6 +58,8 @@
   const ZOOM_STEP = 1.5;
 
   const camera = new Camera();
+  let hasGrid = $state(false);
+  const toggleGrid = () => (hasGrid = !hasGrid);
   let canvas: HTMLCanvasElement;
   let over: HTMLCanvasElement;
   let designs: Designs | null = $state.raw(null);
@@ -72,7 +74,7 @@
       frame = 0;
       const isBusy = controls?.step(now);
       if (renderer && camera.width && camera.height) {
-        renderer.draw(camera, !!heat);
+        renderer.draw(camera, !!heat, hasGrid);
         drawOver(over, camera, game.city, heat ? null : renderer, mark, chosen, circles);
       }
       if (isBusy) wake();
@@ -119,7 +121,7 @@
   });
   $effect(() => renderer?.place(game.city, game.parts));
   $effect(() => {
-    void [renderer, tiles, game.parts, mark, chosen, circles, camera.matrix];
+    void [renderer, tiles, game.parts, mark, chosen, circles, camera.matrix, hasGrid];
     wake();
   });
 
@@ -257,6 +259,7 @@
       "zoom-out": zoomOut,
       "turn-left": turnLeft,
       "turn-right": turnRight,
+      grid: toggleGrid,
     });
     if (event.metaKey || event.ctrlKey || event.altKey || !isFree(event)) return;
     // Space presses the button that the keyboard is on.
@@ -335,6 +338,15 @@
     onclick={() => controls?.tiltTo(isAbove ? TILT : 0)}
   >
     <Icon name="above" />
+  </button>
+  <button
+    class="button square"
+    aria-label={COMMANDS.grid.label}
+    title={tooltip("grid")}
+    aria-pressed={hasGrid}
+    onclick={toggleGrid}
+  >
+    <Icon name="grid" />
   </button>
 </div>
 
