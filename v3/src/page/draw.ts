@@ -17,10 +17,10 @@ import {
 import type { Shown } from "./host";
 import { words } from "./words";
 
-type Color = [red: number, green: number, blue: number];
+export type Color = [red: number, green: number, blue: number];
 const WATER: Color = [96, 150, 200];
 const LAND: Color = [222, 226, 200];
-const COLORS: Record<number, Color> = {
+export const COLORS: Record<number, Color> = {
   [Use.Homes]: [70, 160, 70],
   [Use.Shops]: [60, 110, 220],
   [Use.Works]: [215, 165, 30],
@@ -84,10 +84,10 @@ export interface Circle {
 const mix = (a: Color, b: Color, share: number) =>
   a.map((from, i) => from + (b[i]! - from) * share) as Color;
 
-function colorOf(city: Shown, i: number): Color {
+function colorOf(city: Shown, i: number, land: Color): Color {
   const use = city.use[i]!;
   if (use === Use.Road) return ROADS[city.kind[i]! - 1]!;
-  if (use === Use.Empty) return city.ground[i] === Ground.Water ? WATER : LAND;
+  if (use === Use.Empty) return city.ground[i] === Ground.Water ? WATER : land;
   const color = city.office[i] ? OFFICES : COLORS[use]!;
   const isLot = use >= Use.Homes && use <= Use.Farm;
   // Land that is still empty is pale, and gets stronger with each level.
@@ -112,8 +112,20 @@ function heatOf(city: Shown, i: number, value: number, top: number): number {
   return HEAT[Math.round(SHADES * Math.min(1, Math.max(0, value / top)))]!;
 }
 
-/** One pixel a tile: the city, or one layer of it. */
-export function paint(city: Shown, layer: Float32Array | null): OffscreenCanvas {
+/** What a lot or road is, in one or two letters and its level. Empty for what has a name or nothing to say. */
+export function letterOf(city: Shown, i: number): string {
+  const use = city.use[i]!;
+  if (use === Use.Empty || use >= Use.Building) return "";
+  if (use === Use.Road) return ROAD_LETTERS[city.kind[i]! - 1]!;
+  const letter = city.office[i] ? "O" : LETTERS[use]!;
+  if (use > Use.Works) return letter;
+  // A heritage site that isn't full also says its size.
+  const [kept, now] = [city.heritage[i]!, city.level[i]!];
+  return letter + (kept && kept !== now ? `${now}/${kept}` : now);
+}
+
+/** One pixel a tile: the city, or one layer of it. `land` is the color where nothing is. */
+export function paint(city: Shown, layer: Float32Array | null, land = LAND): OffscreenCanvas {
   const canvas = new OffscreenCanvas(WIDTH, HEIGHT);
   const image = new ImageData(WIDTH, HEIGHT);
   const pixels = new Uint32Array(image.data.buffer);
@@ -131,7 +143,7 @@ export function paint(city: Shown, layer: Float32Array | null): OffscreenCanvas 
         (size << 12) | (use[i]! << 8) | (kind[i]! << 4) | (office[i]! << 1) | ground[i]!;
       if (looks !== last) {
         last = looks;
-        color = known.get(looks) ?? pixel(colorOf(city, i));
+        color = known.get(looks) ?? pixel(colorOf(city, i, land));
         known.set(looks, color);
       }
       pixels[i] = color;
@@ -161,7 +173,6 @@ export function draw(
   on.imageSmoothingEnabled = false;
   on.drawImage(tiles, 0, 0, WIDTH * zoom, HEIGHT * zoom);
 
-  const middle = (i: number): At => [(xOf(i) + 0.5) * zoom, (yOf(i) + 0.5) * zoom];
   const left = Math.max(0, Math.floor(-view.x / zoom));
   const right = Math.min(WIDTH, Math.ceil((canvas.clientWidth - view.x) / zoom));
   const top = Math.max(0, Math.floor(-view.y / zoom));
@@ -199,20 +210,10 @@ export function draw(
         on.lineWidth = Math.max(1, zoom / 8);
         on.strokeRect(a + zoom * 0.1, b + zoom * 0.1, zoom * 0.8, zoom * 0.8);
       }
-      const use = city.use[i]!;
-      if (zoom < LETTERS_FROM || use === Use.Empty || use >= Use.Building) continue;
-      const isRoad = use === Use.Road;
-      const isLot = use >= Use.Homes && use <= Use.Works;
-      const letter = isRoad
-        ? ROAD_LETTERS[city.kind[i]! - 1]!
-        : city.office[i]
-          ? "O"
-          : LETTERS[use]!;
-      on.fillStyle = isRoad ? "#fff" : "#000";
-      // A heritage site that isn't full also says its size.
-      const now = city.level[i]!;
-      const level = kept && kept !== now ? `${now}/${kept}` : now;
-      on.fillText(isLot ? `${letter}${level}` : letter, a + zoom / 2, b + zoom / 2, zoom);
+      const letter = zoom < LETTERS_FROM ? "" : letterOf(city, i);
+      if (!letter) continue;
+      on.fillStyle = city.use[i] === Use.Road ? "#fff" : "#000";
+      on.fillText(letter, a + zoom / 2, b + zoom / 2, zoom);
     }
 
   on.lineWidth = 1;
@@ -238,6 +239,21 @@ export function draw(
     if (across * zoom > 30)
       on.fillText(name, (x + across / 2) * zoom, (y + down / 2) * zoom, across * zoom);
   }
+  drawMarks(on, city, zoom, mark, chosen, circles);
+}
+
+/** What goes over the city: areas of stations, ferries, the chosen tile and what is being built. The map's corner is at 0, 0. */
+export function drawMarks(
+  on: CanvasRenderingContext2D,
+  city: Shown,
+  zoom: number,
+  mark: Mark | null,
+  chosen: number | null,
+  circles: Circle[],
+) {
+  const middle = (i: number): At => [(xOf(i) + 0.5) * zoom, (yOf(i) + 0.5) * zoom];
+  on.lineWidth = 1;
+  on.strokeStyle = "#000";
   for (const { x, y, reach } of circles) {
     on.beginPath();
     on.arc(x * zoom, y * zoom, reach * zoom, 0, 2 * Math.PI);
