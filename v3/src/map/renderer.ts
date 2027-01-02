@@ -5,17 +5,10 @@ import { HEIGHT, type Part, WIDTH } from "../sim";
 import type { Color } from "../page/draw";
 import type { Shown } from "../page/host";
 import type { Camera } from "./camera.svelte";
+import { joined, type Solid } from "./join";
 import { Look, PER_COPY, PER_SQUARE, place, type Placed, tallAt } from "./place";
 
 type Vector = [number, number, number];
-interface Solid {
-  /** A row of `tones`. */
-  color: number;
-  /** x to the right, y away and z up, one after the other, in tiles from the lot's near left corner. */
-  points: number[];
-  /** Places in `points`, three for each. */
-  triangles: number[];
-}
 /** `designs.json`. Colors are from 0 to 1. */
 export interface Designs {
   designs: Record<string, { size: [number, number]; solids: Solid[] }>;
@@ -58,6 +51,8 @@ const FLOAT = 4;
 const THICK = "0.1";
 /** The solid number of the grass under a design, which gets no line around it. */
 const LAWN = -1;
+/** And that of what fields have in common. */
+const SHARED = -2;
 const LAWN_HEIGHT = -0.0005;
 
 const SCENE = `
@@ -83,7 +78,9 @@ const DESIGN = [
     // The light stays where it is when a building turns.
     facing = vec3(turn * normal.xy, normal.z);
     color = int(tag.x);
-    solid = isShadow ? 0 : tag.y < 0. ? 1 : numberAt(copy.xy, int(tag.y));
+    // Below -1: shared by all fields that face the same way, by color.
+    solid = isShadow ? 0 : tag.y < -1.5 ? numberAt(vec2(copy.z * .5, 0), color)
+      : tag.y < 0. ? 1 : numberAt(copy.xy, int(tag.y));
     gl_Position = view * vec4(at, 1);
   }`,
   `
@@ -214,7 +211,7 @@ function simpler(solids: Solid[]): Solid[] {
 function cornersOf([across, down]: [number, number], solids: Solid[], grass: number) {
   const corners: number[] = [];
   const isUp = (solid: Solid) => heightOf(solid) > FLAT;
-  const add = ({ color, points, triangles }: Solid, number: number) => {
+  const add = ({ color, points, triangles, isShared }: Solid, number: number) => {
     const point = (i: number) => points.slice(i * 3, i * 3 + 3) as Vector;
     for (let t = 0; t < triangles.length; t += 3) {
       const [a, b, c] = [0, 1, 2].map((n) => point(triangles[t + n]!)) as [Vector, Vector, Vector];
@@ -227,7 +224,7 @@ function cornersOf([across, down]: [number, number], solids: Solid[], grass: num
           z,
           ...normal.map((n) => n / long),
           color,
-          number,
+          isShared ? SHARED : number,
         );
     }
   };
@@ -291,10 +288,11 @@ export class Renderer {
     );
     this.#highest = Math.max(...this.#heights.values());
     this.#meshes = new Map(
-      all.map(([name, { size, solids }]) => [
-        name,
-        { fine: this.#mesh(size, solids), coarse: this.#mesh(size, simpler(solids)) },
-      ]),
+      all.map(([name, design]) => {
+        const solids = joined(name, design.solids);
+        const coarse = this.#mesh(design.size, simpler(solids));
+        return [name, { fine: this.#mesh(design.size, solids), coarse }];
+      }),
     );
     const copies = gl.createBuffer();
     const array = gl.createVertexArray();

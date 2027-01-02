@@ -3,6 +3,7 @@ import { act, type Action, type At, type City, newCity, sites, tileAt, Use } fro
 import { Camera } from "./camera.svelte";
 import { Controls } from "./controls";
 import designs from "./designs.json";
+import { joined } from "./join";
 import { facing, Look, PER_COPY, PER_SQUARE, place, tallAt } from "./place";
 
 function cityWith(...actions: Action[]): City {
@@ -128,4 +129,22 @@ test("keys move the map under a still pointer, and letting go of Cmd stops them"
   controls.leave();
   controls.step(32);
   expect(point).toHaveBeenCalledTimes(3);
+});
+
+test("a field's soil and rows reach the sides of its lot, and there is no tractor on it", () => {
+  for (const [name, { size, solids }] of Object.entries(designs.designs)) {
+    if (!name.startsWith("wide_")) continue;
+    const all = joined(name, solids);
+    const shared = all.filter(({ isShared }) => isShared);
+    expect(shared.length, name).toBeGreaterThan(3);
+    // A row's ends have no width: they are at one side or the other.
+    for (const { points } of shared)
+      for (const x of points.filter((_, i) => i % 3 === 0)) expect([0, size[0]]).toContain(x);
+    // Nothing outside the lot, and no color of the tractor.
+    for (const { points } of all)
+      for (const [i, n] of points.entries())
+        if (i % 3 < 2) expect(n >= 0 && n <= size[i % 3]!, `${name} ${n}`).toBe(true);
+    const colors = new Set(all.map(({ color }) => color));
+    if (name === "wide_wheat") expect(colors.size).toBe(3);
+  }
 });
